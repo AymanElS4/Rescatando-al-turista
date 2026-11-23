@@ -5,6 +5,7 @@ from .models import Ejercicio, Nivel
 from .serializers import (
     EjercicioCreateSerializer,
     EjercicioSerializer,
+    EjercicioUpdateSerializer,
     NivelDetailSerializer,
     NivelSerializer,
 )
@@ -45,9 +46,13 @@ class EjercicioListView(StaffWriteAuthenticatedReadMixin, generics.ListCreateAPI
         return self.serializer_class
 
 
-class EjercicioDetailView(generics.RetrieveAPIView):
+class EjercicioDetailView(StaffWriteAuthenticatedReadMixin, generics.RetrieveUpdateAPIView):
     serializer_class = EjercicioSerializer
-    permission_classes = (IsAuthenticated,)
     queryset = Ejercicio.objects.all().prefetch_related("opciones", "audios").select_related("nivel")
     lookup_field = "ejercicio_id"
+
+    def get_serializer_class(self):
+        if self.request.method not in SAFE_METHODS:
+            return EjercicioUpdateSerializer
+        return self.serializer_class
 

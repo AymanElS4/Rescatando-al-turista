@@ -4,7 +4,12 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .models import Avatar, AvatarElemento, RegistroInsignia
-from .serializers import AvatarElementoSerializer, AvatarSerializer, RegistroInsigniaSerializer
+from .serializers import (
+    AvatarElementoSerializer,
+    AvatarElementoUpdateSerializer,
+    AvatarSerializer,
+    RegistroInsigniaSerializer,
+)
 
 
 class AvatarMeView(APIView):
@@ -44,6 +49,15 @@ class AvatarElementoCreateView(APIView):
             "elemento": AvatarElementoSerializer(elemento).data,
             "nuevo": created,
         })
+
+
+class AvatarElementoUpdateView(generics.UpdateAPIView):
+    permission_classes = (permissions.IsAuthenticated,)
+    serializer_class = AvatarElementoUpdateSerializer
+    lookup_field = "avatar_elemento_id"
+
+    def get_queryset(self):
+        return AvatarElemento.objects.filter(avatar__jugador=self.request.user)
 
 
 class MyBadgesView(generics.ListAPIView):

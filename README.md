@@ -37,6 +37,10 @@ Variables opcionales:
 
 No se requiere Supabase ni PostgreSQL para el modo SQLite local. Vosk requiere un modelo local configurado; si no existe, la API devuelve `503` sin simular una evaluación fonética.
 
+## Pruebas
+
+Desde `backend`, ejecuta `python manage.py test`. La prueba de voz procesa el archivo `backend/record_out.wav` con el modelo Vosk configurado en `VOSK_MODEL_PATH`.
+
 ## Endpoints principales
 
 - `POST /api/v1/accounts/register/`
@@ -49,6 +53,7 @@ No se requiere Supabase ni PostgreSQL para el modo SQLite local. Vosk requiere u
 - `PUT/PATCH /api/v1/content/levels/<nivel_id>/` (solo staff)
 - `GET /api/v1/content/exercises/`
 - `POST /api/v1/content/exercises/` (solo staff; acepta `opciones` y `audios` anidados)
+- `PUT/PATCH /api/v1/content/exercises/<ejercicio_id>/` (solo staff; no editable tras registrar intentos; `opciones` y `audios` se agregan/actualizan por ID sin borrar los omitidos)
 - `GET /api/v1/progress/levels/`
 - `POST /api/v1/progress/levels/<nivel_id>/start/`
 - `POST /api/v1/progress/attempts/submit/`
@@ -59,5 +64,6 @@ No se requiere Supabase ni PostgreSQL para el modo SQLite local. Vosk requiere u
 - `GET /api/v1/avatars/me/`
 - `POST /api/v1/avatars/me/` (crea el avatar del usuario; idempotente)
 - `POST /api/v1/avatars/elements/`
+- `PUT/PATCH /api/v1/avatars/elements/<avatar_elemento_id>/` (solo modifica elementos del usuario autenticado)
 - `GET /api/v1/avatars/badges/`
 - `GET /api/v1/analytics/dashboard/`
