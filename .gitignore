@@ -9,6 +9,16 @@ env/
 .env.*
 !.env.example
 
+# Postman
+postman/.postman/
+.postman/
+postman/local/
+postman/private/
+postman
+
+# Exportaciones locales de Postman
+*local.postman_environment.json
+
 # Archivos Python temporales
 __pycache__/
 *.py[cod]
@@ -30,6 +40,12 @@ htmlcov/
 # Sistema operativo
 .DS_Store
 Thumbs.db
+
+# Modelos de IA
+models/
+*.onnx
+*.pt
+*.pth
 
 # Dependencias frontend
 node_modules/

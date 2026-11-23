@@ -19,13 +19,17 @@ class MyAttemptListView(generics.ListAPIView):
     serializer_class = IntentoSerializer
     permission_classes = (permissions.IsAuthenticated,)
     def get_queryset(self):
-        return Intento.objects.filter(jugador=self.request.user).select_related("ejercicio")
+        return Intento.objects.filter(jugador=self.request.user).select_related(
+            "ejercicio"
+        ).order_by("-fecha_hora", "-intento_id")
 
 class MyLevelRecordsView(generics.ListAPIView):
     serializer_class = RegistroNivelSerializer
     permission_classes = (permissions.IsAuthenticated,)
     def get_queryset(self):
-        return RegistroNivel.objects.filter(jugador=self.request.user).select_related("nivel")
+        return RegistroNivel.objects.filter(jugador=self.request.user).select_related(
+            "nivel"
+        ).order_by("-fecha_finalizacion", "-registro_id")
 
 class StartLevelView(APIView):
     permission_classes = (permissions.IsAuthenticated,)

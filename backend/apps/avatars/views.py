@@ -1,10 +1,15 @@
-from rest_framework import generics, permissions
+from rest_framework import generics, permissions, status
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .models import Avatar, AvatarElemento, RegistroInsignia
-from .serializers import AvatarElementoSerializer, AvatarSerializer, RegistroInsigniaSerializer
+from .serializers import (
+    AvatarElementoSerializer,
+    AvatarElementoUpdateSerializer,
+    AvatarSerializer,
+    RegistroInsigniaSerializer,
+)
 
 
 class AvatarMeView(APIView):
@@ -13,6 +18,13 @@ class AvatarMeView(APIView):
     def get(self, request):
         avatar, _ = Avatar.objects.get_or_create(jugador=request.user)
         return Response(AvatarSerializer(avatar).data)
+
+    def post(self, request):
+        avatar, created = Avatar.objects.get_or_create(jugador=request.user)
+        return Response(
+            AvatarSerializer(avatar).data,
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
 
 
 class AvatarElementoCreateView(APIView):
@@ -37,6 +49,15 @@ class AvatarElementoCreateView(APIView):
             "elemento": AvatarElementoSerializer(elemento).data,
             "nuevo": created,
         })
+
+
+class AvatarElementoUpdateView(generics.UpdateAPIView):
+    permission_classes = (permissions.IsAuthenticated,)
+    serializer_class = AvatarElementoUpdateSerializer
+    lookup_field = "avatar_elemento_id"
+
+    def get_queryset(self):
+        return AvatarElemento.objects.filter(avatar__jugador=self.request.user)
 
 
 class MyBadgesView(generics.ListAPIView):

@@ -165,12 +165,13 @@ SIMPLE_JWT = {
     "ROTATE_REFRESH_TOKENS": True,
     "BLACKLIST_AFTER_ROTATION": False,
     "AUTH_HEADER_TYPES": ("Bearer",),
+    "USER_ID_FIELD": "jugador_id",
 }
 
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
 SUPABASE_BUCKET = os.getenv("SUPABASE_BUCKET", "game-assets")
 SUPABASE_SERVICE_ROLE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
-VOSK_MODEL_PATH = BASE_DIR / "models" / "vosk-model-small-en-us-0.15"
+VOSK_MODEL_PATH = (BASE_DIR / "models" / "vosk-model-small-en-us-0.15" / "vosk-model-small-en-us-0.15")
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 

@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from rest_framework import status
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
@@ -14,6 +16,51 @@ from apps.progress.models import (
     ResultadoVerificacionOral,
 )
 from apps.progress.services import ProgressService
+
+
+class ReconocerAudioView(APIView):
+    permission_classes = (IsAuthenticated,)
+    parser_classes = (MultiPartParser, FormParser)
+
+    def post(self, request):
+        audio = request.FILES.get("audio")
+
+        if not audio:
+            return Response(
+                {"error": "Debes enviar un archivo de audio."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if audio.size > 10 * 1024 * 1024:
+            return Response(
+                {"error": "El archivo supera los 10 MB permitidos."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if Path(audio.name).suffix.lower() != ".wav":
+            return Response(
+                {"error": "Por ahora solamente se aceptan archivos WAV."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            result = VoskService().transcribe_wav(audio)
+        except InvalidAudio as exc:
+            return Response(
+                {"error": str(exc)},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        except SpeechModelUnavailable as exc:
+            return Response(
+                {"error": str(exc)},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        return Response({
+            "transcripcion": result["text"],
+            "confianza_reconocimiento": result["confidence"],
+        })
+
 
 class EvaluateSpeechView(APIView):
     permission_classes = (IsAuthenticated,)
