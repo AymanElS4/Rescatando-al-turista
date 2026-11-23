@@ -1,0 +1,36 @@
+
+# Entornos virtuales de Python
+.venv/
+venv/
+env/
+
+# Variables de entorno y secretos
+.env
+.env.*
+!.env.example
+
+# Archivos Python temporales
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Archivos de Django
+db.sqlite3
+media/
+
+# Archivos de testing
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Configuración de editores
+.vscode/
+.idea/
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+
+# Dependencias frontend
+node_modules/
+dist/
