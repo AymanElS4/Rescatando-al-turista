@@ -165,6 +165,7 @@ SIMPLE_JWT = {
     "ROTATE_REFRESH_TOKENS": True,
     "BLACKLIST_AFTER_ROTATION": False,
     "AUTH_HEADER_TYPES": ("Bearer",),
+    "USER_ID_FIELD": "jugador_id",
 }
 
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
