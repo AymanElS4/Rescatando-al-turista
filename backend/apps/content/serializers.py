@@ -1,3 +1,5 @@
+from django.db import transaction
+
 from rest_framework import serializers
 
 from .models import AudioMaterial, Ejercicio, Nivel, Opcion
@@ -33,6 +35,52 @@ class EjercicioSerializer(serializers.ModelSerializer):
             "opciones",
             "audios",
         )
+
+
+class OpcionCreateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Opcion
+        fields = ("texto", "es_correcta", "explicacion_es")
+
+
+class AudioMaterialCreateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = AudioMaterial
+        fields = ("ruta_recurso", "formato", "duracion_segundos", "idioma")
+
+
+class EjercicioCreateSerializer(serializers.ModelSerializer):
+    opciones = OpcionCreateSerializer(many=True, required=False)
+    audios = AudioMaterialCreateSerializer(many=True, required=False)
+
+    class Meta:
+        model = Ejercicio
+        fields = (
+            "ejercicio_id",
+            "nivel",
+            "tipo",
+            "orden",
+            "enunciado",
+            "instruccion",
+            "obligatorio",
+            "idioma",
+            "opciones",
+            "audios",
+        )
+        read_only_fields = ("ejercicio_id",)
+
+    @transaction.atomic
+    def create(self, validated_data):
+        opciones = validated_data.pop("opciones", [])
+        audios = validated_data.pop("audios", [])
+        ejercicio = Ejercicio.objects.create(**validated_data)
+
+        for opcion in opciones:
+            Opcion.objects.create(ejercicio=ejercicio, **opcion)
+        for audio in audios:
+            AudioMaterial.objects.create(ejercicio=ejercicio, **audio)
+
+        return ejercicio
 
 
 class NivelSerializer(serializers.ModelSerializer):

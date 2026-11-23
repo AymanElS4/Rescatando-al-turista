@@ -1,4 +1,4 @@
-from rest_framework import generics, permissions
+from rest_framework import generics, permissions, status
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -13,6 +13,13 @@ class AvatarMeView(APIView):
     def get(self, request):
         avatar, _ = Avatar.objects.get_or_create(jugador=request.user)
         return Response(AvatarSerializer(avatar).data)
+
+    def post(self, request):
+        avatar, created = Avatar.objects.get_or_create(jugador=request.user)
+        return Response(
+            AvatarSerializer(avatar).data,
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
 
 
 class AvatarElementoCreateView(APIView):
