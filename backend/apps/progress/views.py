@@ -1,3 +1,58 @@
-from django.shortcuts import render
+from rest_framework import generics, permissions, status
+from rest_framework.exceptions import ValidationError
+from rest_framework.response import Response
+from rest_framework.views import APIView
 
-# Create your views here.
+from apps.content.models import Nivel
+
+from .models import Intento, ProgresoNivel, RegistroNivel
+from .serializers import IntentoCreateSerializer, IntentoSerializer, ProgresoNivelSerializer, RegistroNivelSerializer
+from .services import ProgressService
+
+class MyProgressListView(generics.ListAPIView):
+    serializer_class = ProgresoNivelSerializer
+    permission_classes = (permissions.IsAuthenticated,)
+    def get_queryset(self):
+        return ProgresoNivel.objects.filter(jugador=self.request.user).select_related("nivel")
+
+class MyAttemptListView(generics.ListAPIView):
+    serializer_class = IntentoSerializer
+    permission_classes = (permissions.IsAuthenticated,)
+    def get_queryset(self):
+        return Intento.objects.filter(jugador=self.request.user).select_related("ejercicio")
+
+class MyLevelRecordsView(generics.ListAPIView):
+    serializer_class = RegistroNivelSerializer
+    permission_classes = (permissions.IsAuthenticated,)
+    def get_queryset(self):
+        return RegistroNivel.objects.filter(jugador=self.request.user).select_related("nivel")
+
+class StartLevelView(APIView):
+    permission_classes = (permissions.IsAuthenticated,)
+    def post(self, request, nivel_id):
+        try:
+            level = Nivel.objects.get(nivel_id=nivel_id)
+        except Nivel.DoesNotExist:
+            return Response({"detail": "Nivel no encontrado."}, status=status.HTTP_404_NOT_FOUND)
+        progress = ProgressService.start_level(request.user, level)
+        return Response(ProgresoNivelSerializer(progress).data)
+
+class SubmitAttemptView(APIView):
+    permission_classes = (permissions.IsAuthenticated,)
+    def post(self, request):
+        serializer = IntentoCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        attempt, created = ProgressService.submit_attempt(request.user, serializer.validated_data)
+        data = IntentoSerializer(attempt).data
+        data["created"] = created
+        return Response(data, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
+
+class FinalizeLevelView(APIView):
+    permission_classes = (permissions.IsAuthenticated,)
+    def post(self, request, nivel_id):
+        try:
+            level = Nivel.objects.get(nivel_id=nivel_id)
+        except Nivel.DoesNotExist:
+            return Response({"detail": "Nivel no encontrado."}, status=status.HTTP_404_NOT_FOUND)
+        record = ProgressService.finalize_level(request.user, level)
+        return Response(RegistroNivelSerializer(record).data, status=status.HTTP_201_CREATED)
