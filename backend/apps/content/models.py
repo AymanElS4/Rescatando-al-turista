@@ -1,5 +1,5 @@
 import uuid
-
+#from django.contrib.postgres.fields import ArrayField, tal vez revisar posteriormente
 from django.db import models
 
 
@@ -21,6 +21,8 @@ class Ejercicio(models.Model):
         SELECCION = "SELECCION", "Selección"
         TEXTO_ALTERNATIVO = "TEXTO_ALTERNATIVO", "Texto alternativo"
         ORAL = "ORAL", "Oral"
+        SOPA_DE_LETRAS = "SOPA_DE_LETRAS", "Sopa de letras"
+        UNIR_CON_LINEAS = "UNIR_CON_LINEAS", "Unir con lineas"
 
     ejercicio_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     nivel = models.ForeignKey(Nivel, on_delete=models.CASCADE, related_name="ejercicios")
@@ -29,6 +31,7 @@ class Ejercicio(models.Model):
     enunciado = models.TextField()
     instruccion = models.TextField(blank=True)
     obligatorio = models.BooleanField(default=True)
+    contenido = models.JSONField(default=list)
     idioma = models.CharField(max_length=10, default="es")
 
     class Meta:
@@ -59,3 +62,13 @@ class AudioMaterial(models.Model):
     formato = models.CharField(max_length=20)
     duracion_segundos = models.DecimalField(max_digits=7, decimal_places=2)
     idioma = models.CharField(max_length=10, default="es")
+
+class SopadeLetras(models.Model):
+    sopa_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False )
+    matriz = models.JSONField(default=list)
+    palabras_clave= models.JSONField(default=list)
+
+
+class UnirconLineas(models.Model):
+    unir_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable = False)
+    patron = models.JSONField(default=list)

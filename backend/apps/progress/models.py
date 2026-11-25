@@ -85,6 +85,8 @@ class IntentoOral(models.Model):
     aceptado = models.BooleanField(default=False)
 
 
+
+
 class ResultadoVerificacionOral(models.Model):
     resultado_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     intento = models.OneToOneField(

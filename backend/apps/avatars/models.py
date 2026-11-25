@@ -20,11 +20,10 @@ class Avatar(models.Model):
 class AvatarElemento(models.Model):
     avatar_elemento_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     avatar = models.ForeignKey(Avatar, on_delete=models.CASCADE, related_name="elementos")
-    elemento_id = models.UUIDField()
+    elemento_id = models.ForeignKey(Elemento, on_delete=models.CASCADE, related_name= "recurso")
     fecha_seleccion = models.DateTimeField(auto_now_add=True)
     nombre = models.CharField(max_length=80)
     categoria = models.CharField(max_length=40)
-    recurso_visual = models.CharField(max_length=255)
 
     class Meta:
         constraints = [
@@ -54,3 +53,8 @@ class RegistroInsignia(models.Model):
         constraints = [
             models.UniqueConstraint(fields=("jugador", "insignia"), name="unique_jugador_insignia"),
         ]
+
+class Elemento(models.Model):
+    elemento_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    recurso_visual= models.CharField(max_length=255)
+    
