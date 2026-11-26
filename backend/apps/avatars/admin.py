@@ -1,12 +1,25 @@
 from django.contrib import admin
 
-from .models import Avatar, AvatarElemento, Insignia, RegistroInsignia
+from .models import Avatar, AvatarElemento, Elemento, Insignia, RegistroInsignia, Tienda
 
 
 @admin.register(Avatar)
 class AvatarAdmin(admin.ModelAdmin):
-    list_display = ("jugador", "actualizado_en")
+    list_display = ("jugador", "soles", "actualizado_en")
     search_fields = ("jugador__email",)
+
+
+@admin.register(Tienda)
+class TiendaAdmin(admin.ModelAdmin):
+    list_display = ("nombre",)
+    search_fields = ("nombre",)
+
+
+@admin.register(Elemento)
+class ElementoAdmin(admin.ModelAdmin):
+    list_display = ("nombre", "categoria", "tienda", "precio_soles")
+    list_filter = ("tienda", "categoria")
+    search_fields = ("nombre", "categoria")
 
 
 @admin.register(AvatarElemento)

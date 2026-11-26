@@ -16,3 +16,54 @@ class OfflinePackageSerializer(serializers.ModelSerializer):
     class Meta:
         model = Nivel
         fields = ("nivel_id", "numero", "titulo", "descripcion", "ejercicios")
+
+
+class OfflineValidationPackageSerializer(serializers.ModelSerializer):
+    ejercicios = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Nivel
+        fields = ("nivel_id", "ejercicios")
+
+    def get_ejercicios(self, level):
+        result = []
+        for exercise in level.ejercicios.all():
+            item = {
+                "ejercicio_id": str(exercise.ejercicio_id),
+                "tipo": exercise.tipo,
+                "recompensa_soles": exercise.recompensa_soles,
+            }
+            if exercise.tipo == exercise.Tipo.SOPA_DE_LETRAS:
+                item["palabras"] = [
+                    {
+                        "palabra_id": str(word.palabra_id),
+                        "fila_inicio": word.fila_inicio,
+                        "columna_inicio": word.columna_inicio,
+                        "fila_fin": word.fila_fin,
+                        "columna_fin": word.columna_fin,
+                    }
+                    for word in exercise.sopa_letras.palabras.all()
+                ]
+            elif exercise.tipo == exercise.Tipo.UNIR_CON_LINEAS:
+                item["soluciones"] = [
+                    {
+                        "enunciado_union_id": str(sentence.enunciado_union_id),
+                        "personaje": str(sentence.solucion.personaje_id),
+                        "ocupacion": str(sentence.solucion.ocupacion_id),
+                        "lugar": str(sentence.solucion.lugar_id),
+                    }
+                    for sentence in exercise.unir_lineas.enunciados.all()
+                ]
+            elif exercise.tipo == exercise.Tipo.BUSCAR_OBJETOS:
+                item["objetos"] = [
+                    {
+                        "objeto_id": str(obj.objeto_id),
+                        "x": str(obj.x),
+                        "y": str(obj.y),
+                        "ancho": str(obj.ancho),
+                        "alto": str(obj.alto),
+                    }
+                    for obj in exercise.busqueda_objetos.objetos.all()
+                ]
+            result.append(item)
+        return result

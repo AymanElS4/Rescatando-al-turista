@@ -1,3 +1,6 @@
+import uuid
+from decimal import Decimal
+
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError
 from django.test import TestCase
@@ -6,7 +9,21 @@ from rest_framework.test import APIClient
 
 from apps.progress.models import Intento
 
-from .models import AudioMaterial, Ejercicio, Nivel, Opcion
+from .activity_serializers import EjercicioActivityAdminSerializer
+from .models import (
+    AudioMaterial,
+    BusquedaObjetos,
+    Ejercicio,
+    ElementoUnion,
+    EnunciadoUnion,
+    Nivel,
+    ObjetoBuscable,
+    Opcion,
+    PalabraSopaDeLetras,
+    SopaDeLetras,
+    SolucionEnunciadoUnion,
+    UnirConLineas,
+)
 
 
 class NivelModelTests(TestCase):
@@ -191,4 +208,342 @@ class ContentManagementAPITests(TestCase):
         )
 
         self.assertEqual(response.status_code, 403)
+
+    def sopa_payload(self, level, order=1):
+        return {
+            "nivel": str(level.nivel_id),
+            "tipo": Ejercicio.Tipo.SOPA_DE_LETRAS,
+            "orden": order,
+            "enunciado": "Encuentra la palabra.",
+            "sopa_letras": {
+                "filas": 2,
+                "columnas": 4,
+                "matriz": [["G", "A", "T", "O"], ["X", "X", "X", "X"]],
+                "palabras": [{
+                    "palabra": "GATO",
+                    "traduccion": "cat",
+                    "pista": "Animal doméstico",
+                    "recurso_visual": "images/gato.png",
+                    "orden": 1,
+                    "fila_inicio": 0,
+                    "columna_inicio": 0,
+                    "fila_fin": 0,
+                    "columna_fin": 3,
+                }],
+            },
+        }
+
+    def test_sopa_create_returns_admin_solution_but_player_response_hides_coordinates(self):
+        level = Nivel.objects.create(numero=1, titulo="Nivel inicial")
+        response = self.client.post(reverse("exercise-list"), self.sopa_payload(level), format="json")
+
+        self.assertEqual(response.status_code, 201, response.data)
+        exercise_id = response.data["ejercicio_id"]
+        word = response.data["sopa_letras"]["palabras"][0]
+        self.assertEqual(word["columna_fin"], 3)
+        self.assertEqual(SopaDeLetras.objects.get(ejercicio_id=exercise_id).palabras.count(), 1)
+
+        player = get_user_model().objects.create_user(
+            email="sopa-player@example.com",
+            password="secure-password-123",
+            nombre="Jugador",
+        )
+        player_client = APIClient()
+        player_client.force_authenticate(player)
+        player_response = player_client.get(
+            reverse("exercise-detail", kwargs={"ejercicio_id": exercise_id})
+        )
+        self.assertEqual(player_response.status_code, 200)
+        player_word = player_response.data["sopa_letras"]["palabras"][0]
+        self.assertNotIn("fila_inicio", player_word)
+        self.assertNotIn("columna_fin", player_word)
+
+    def test_sopa_rejects_coordinates_that_do_not_spell_the_word(self):
+        level = Nivel.objects.create(numero=1, titulo="Nivel inicial")
+        payload = self.sopa_payload(level)
+        payload["sopa_letras"]["palabras"][0]["columna_fin"] = 2
+
+        response = self.client.post(reverse("exercise-list"), payload, format="json")
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(Ejercicio.objects.exists())
+
+    def test_patch_sopa_preserves_omitted_words_and_updates_existing_word(self):
+        level = Nivel.objects.create(numero=1, titulo="Nivel inicial")
+        created = self.client.post(reverse("exercise-list"), self.sopa_payload(level), format="json")
+        exercise_id = created.data["ejercicio_id"]
+        word_id = created.data["sopa_letras"]["palabras"][0]["palabra_id"]
+
+        response = self.client.patch(
+            reverse("exercise-detail", kwargs={"ejercicio_id": exercise_id}),
+            {
+                "sopa_letras": {
+                    "palabras": [{"palabra_id": word_id, "pista": "Pista actualizada"}],
+                },
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200, response.data)
+        exercise = Ejercicio.objects.get(ejercicio_id=exercise_id)
+        self.assertEqual(exercise.sopa_letras.palabras.count(), 1)
+        self.assertEqual(exercise.sopa_letras.palabras.get().pista, "Pista actualizada")
+
+    def test_nested_uuid_from_another_activity_is_rejected(self):
+        level = Nivel.objects.create(numero=1, titulo="Nivel inicial")
+        first_response = self.client.post(reverse("exercise-list"), self.sopa_payload(level, 1), format="json")
+        second_response = self.client.post(reverse("exercise-list"), self.sopa_payload(level, 2), format="json")
+        first_id = first_response.data["ejercicio_id"]
+        foreign_word_id = second_response.data["sopa_letras"]["palabras"][0]["palabra_id"]
+
+        response = self.client.patch(
+            reverse("exercise-detail", kwargs={"ejercicio_id": first_id}),
+            {"sopa_letras": {"palabras": [{"palabra_id": foreign_word_id, "pista": "Inyección"}]}},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        word = PalabraSopaDeLetras.objects.get(sopa__ejercicio_id=first_id)
+        self.assertNotEqual(word.pista, "Inyección")
+
+    def test_unir_create_requires_correct_categories_and_player_does_not_receive_solutions(self):
+        level = Nivel.objects.create(numero=1, titulo="Nivel inicial")
+        character_id, occupation_id, place_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+        response = self.client.post(
+            reverse("exercise-list"),
+            {
+                "nivel": str(level.nivel_id),
+                "tipo": Ejercicio.Tipo.UNIR_CON_LINEAS,
+                "orden": 1,
+                "enunciado": "Relaciona la oración.",
+                "unir_lineas": {
+                    "mezclar_elementos": True,
+                    "elementos": [
+                        {"elemento_id": str(character_id), "categoria": "PERSONAJE", "contenido": "Ana", "orden": 1},
+                        {"elemento_id": str(occupation_id), "categoria": "OCUPACION", "contenido": "Médica", "orden": 1},
+                        {"elemento_id": str(place_id), "categoria": "LUGAR", "contenido": "Hospital", "orden": 1},
+                    ],
+                    "enunciados": [{
+                        "texto": "Ana trabaja en un hospital.",
+                        "orden": 1,
+                        "solucion": {
+                            "personaje": str(character_id),
+                            "ocupacion": str(occupation_id),
+                            "lugar": str(place_id),
+                        },
+                    }],
+                },
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(len(response.data["unir_lineas"]["enunciados"][0]["solucion"]), 4)
+        sentence = response.data["unir_lineas"]["enunciados"][0]
+        elements = {
+            element["categoria"]: element
+            for element in response.data["unir_lineas"]["elementos"]
+        }
+        updated_character_id = str(uuid.uuid4())
+        updated = self.client.patch(
+            reverse("exercise-detail", kwargs={"ejercicio_id": response.data["ejercicio_id"]}),
+            {
+                "unir_lineas": {
+                    "elementos": [
+                        {
+                            "elemento_id": updated_character_id,
+                            "categoria": "PERSONAJE",
+                            "contenido": "Ana María",
+                            "orden": 1,
+                        },
+                        {
+                            "elemento_id": elements["OCUPACION"]["elemento_id"],
+                            "contenido": "Doctora",
+                        },
+                        {
+                            "elemento_id": elements["LUGAR"]["elemento_id"],
+                            "contenido": "Clínica",
+                        },
+                    ],
+                    "enunciados": [{
+                        "enunciado_union_id": sentence["enunciado_union_id"],
+                        "texto": "Ana María trabaja en una clínica.",
+                        "solucion": {
+                            "personaje": updated_character_id,
+                            "ocupacion": elements["OCUPACION"]["elemento_id"],
+                            "lugar": elements["LUGAR"]["elemento_id"],
+                        },
+                    }],
+                },
+            },
+            format="json",
+        )
+        self.assertEqual(updated.status_code, 200, updated.data)
+        solution = SolucionEnunciadoUnion.objects.get(enunciado__ejercicio_union__ejercicio_id=response.data["ejercicio_id"])
+        self.assertEqual(str(solution.personaje_id), updated_character_id)
+        self.assertEqual(
+            ElementoUnion.objects.filter(ejercicio_union__ejercicio_id=response.data["ejercicio_id"]).count(),
+            3,
+        )
+
+        player = get_user_model().objects.create_user(
+            email="unir-player@example.com",
+            password="secure-password-123",
+            nombre="Jugador",
+        )
+        player_client = APIClient()
+        player_client.force_authenticate(player)
+        player_response = player_client.get(
+            reverse("exercise-detail", kwargs={"ejercicio_id": response.data["ejercicio_id"]})
+        )
+        sentence = player_response.data["unir_lineas"]["enunciados"][0]
+        self.assertNotIn("solucion", sentence)
+
+    def test_unir_rejects_solution_element_with_wrong_category(self):
+        level = Nivel.objects.create(numero=1, titulo="Nivel inicial")
+        character_id, occupation_id, place_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+        payload = {
+            "nivel": str(level.nivel_id),
+            "tipo": Ejercicio.Tipo.UNIR_CON_LINEAS,
+            "orden": 1,
+            "enunciado": "Relaciona la oración.",
+            "unir_lineas": {
+                "mezclar_elementos": True,
+                "elementos": [
+                    {"elemento_id": str(character_id), "categoria": "PERSONAJE", "contenido": "Ana", "orden": 1},
+                    {"elemento_id": str(occupation_id), "categoria": "OCUPACION", "contenido": "Médica", "orden": 1},
+                    {"elemento_id": str(place_id), "categoria": "LUGAR", "contenido": "Hospital", "orden": 1},
+                ],
+                "enunciados": [{
+                    "texto": "Ana trabaja en un hospital.",
+                    "orden": 1,
+                    "solucion": {
+                        "personaje": str(occupation_id),
+                        "ocupacion": str(character_id),
+                        "lugar": str(place_id),
+                    },
+                }],
+            },
+        }
+
+        response = self.client.post(reverse("exercise-list"), payload, format="json")
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(Ejercicio.objects.exists())
+
+    def test_search_objects_must_fit_inside_relative_scene(self):
+        level = Nivel.objects.create(numero=1, titulo="Nivel inicial")
+        payload = {
+            "nivel": str(level.nivel_id),
+            "tipo": Ejercicio.Tipo.BUSCAR_OBJETOS,
+            "orden": 1,
+            "enunciado": "Encuentra el objeto.",
+            "busqueda_objetos": {
+                "escena_recurso": "scenes/cocina.png",
+                "objetos": [{
+                    "nombre": "Taza",
+                    "pista": "Está sobre la mesa.",
+                    "x": "0.80000",
+                    "y": "0.80000",
+                    "ancho": "0.20000",
+                    "alto": "0.20000",
+                    "orden": 1,
+                }],
+            },
+        }
+        response = self.client.post(reverse("exercise-list"), payload, format="json")
+
+        self.assertEqual(response.status_code, 201, response.data)
+        obj = ObjetoBuscable.objects.get(busqueda__ejercicio_id=response.data["ejercicio_id"])
+        self.assertEqual(obj.x + obj.ancho, 1)
+        update = self.client.patch(
+            reverse("exercise-detail", kwargs={"ejercicio_id": response.data["ejercicio_id"]}),
+            {
+                "busqueda_objetos": {
+                    "objetos": [{"objeto_id": str(obj.objeto_id), "x": "0.79000"}],
+                },
+            },
+            format="json",
+        )
+        self.assertEqual(update.status_code, 200, update.data)
+        obj.refresh_from_db()
+        self.assertEqual(obj.x, Decimal("0.79000"))
+
+        player = get_user_model().objects.create_user(
+            email="search-player@example.com",
+            password="secure-password-123",
+            nombre="Jugador",
+        )
+        player_client = APIClient()
+        player_client.force_authenticate(player)
+        player_response = player_client.get(
+            reverse("exercise-detail", kwargs={"ejercicio_id": response.data["ejercicio_id"]})
+        )
+        player_object = player_response.data["busqueda_objetos"]["objetos"][0]
+        self.assertNotIn("x", player_object)
+        self.assertNotIn("ancho", player_object)
+
+    def test_offline_validation_is_separate_from_normal_offline_package(self):
+        level = Nivel.objects.create(numero=1, titulo="Nivel inicial")
+        created = self.client.post(reverse("exercise-list"), self.sopa_payload(level), format="json")
+        player = get_user_model().objects.create_user(
+            email="offline-player@example.com",
+            password="secure-password-123",
+            nombre="Jugador",
+        )
+        player_client = APIClient()
+        player_client.force_authenticate(player)
+
+        package = player_client.get(
+            reverse("offline-level-package", kwargs={"nivel_id": level.nivel_id})
+        )
+        validation = player_client.get(
+            reverse("offline-level-validation", kwargs={"nivel_id": level.nivel_id})
+        )
+
+        self.assertEqual(package.status_code, 200)
+        self.assertNotIn("fila_inicio", package.data["ejercicios"][0]["sopa_letras"]["palabras"][0])
+        self.assertEqual(validation.status_code, 200)
+        self.assertEqual(validation.data["ejercicios"][0]["palabras"][0]["columna_fin"], 3)
+
+    def test_delete_exercise_and_reject_delete_after_attempt_exists(self):
+        level = Nivel.objects.create(numero=1, titulo="Nivel inicial")
+        exercise = Ejercicio.objects.create(
+            nivel=level,
+            tipo=Ejercicio.Tipo.SELECCION,
+            orden=1,
+            enunciado="Pregunta",
+        )
+        response = self.client.delete(
+            reverse("exercise-detail", kwargs={"ejercicio_id": exercise.ejercicio_id})
+        )
+        self.assertEqual(response.status_code, 204)
+        self.assertFalse(Ejercicio.objects.filter(pk=exercise.pk).exists())
+
+        protected = Ejercicio.objects.create(
+            nivel=level,
+            tipo=Ejercicio.Tipo.SELECCION,
+            orden=2,
+            enunciado="Pregunta protegida",
+        )
+        Intento.objects.create(jugador=self.admin, ejercicio=protected, tipo_intento=protected.tipo)
+        response = self.client.delete(
+            reverse("exercise-detail", kwargs={"ejercicio_id": protected.ejercicio_id})
+        )
+        self.assertEqual(response.status_code, 409)
+        self.assertTrue(Ejercicio.objects.filter(pk=protected.pk).exists())
+
+    def test_create_rolls_back_exercise_when_nested_write_fails(self):
+        level = Nivel.objects.create(numero=1, titulo="Nivel inicial")
+        serializer = EjercicioActivityAdminSerializer(data=self.sopa_payload(level))
+        self.assertTrue(serializer.is_valid(), serializer.errors)
+        from unittest.mock import patch
+        with patch(
+            "apps.content.activity_serializers.PalabraSopaDeLetras.objects.create",
+            side_effect=RuntimeError("fallo simulado al guardar la palabra"),
+        ):
+            with self.assertRaises(RuntimeError):
+                serializer.save()
+        self.assertFalse(Ejercicio.objects.exists())
+        self.assertFalse(PalabraSopaDeLetras.objects.exists())
 

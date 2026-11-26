@@ -9,7 +9,9 @@ from rest_framework.test import APIClient
 
 from apps.content.models import Ejercicio, Nivel, Opcion
 
-from .models import Intento, ProgresoNivel, RegistroNivel
+from apps.avatars.models import Avatar
+
+from .models import Intento, ProgresoNivel, RegistroNivel, RecompensaEjercicio
 
 
 class ProgresoNivelTests(TestCase):
@@ -86,6 +88,8 @@ class ProgressWorkflowAPITests(TestCase):
         self.assertEqual(submit_response.status_code, 201)
         self.assertTrue(submit_response.data["created"])
         self.assertEqual(Decimal(submit_response.data["puntuacion"]), Decimal("100.00"))
+        self.assertEqual(submit_response.data["soles_ganados"], exercise.recompensa_soles)
+        self.assertEqual(Avatar.objects.get(jugador=self.user).soles, exercise.recompensa_soles)
 
         retry_response = self.client.post(
             reverse("submit-attempt"),
@@ -94,6 +98,7 @@ class ProgressWorkflowAPITests(TestCase):
         )
         self.assertEqual(retry_response.status_code, 200)
         self.assertFalse(retry_response.data["created"])
+        self.assertEqual(retry_response.data["soles_ganados"], 0)
         self.assertEqual(Intento.objects.filter(jugador=self.user).count(), 1)
 
         finalize_response = self.client.post(
@@ -114,6 +119,22 @@ class ProgressWorkflowAPITests(TestCase):
             ProgresoNivel.Estado.DISPONIBLE,
         )
 
+        another_attempt = self.client.post(
+            reverse("submit-attempt"),
+            {
+                "ejercicio": str(exercise.ejercicio_id),
+                "opcion_seleccionada": str(correct_option.opcion_id),
+            },
+            format="json",
+        )
+        self.assertEqual(another_attempt.status_code, 201)
+        self.assertEqual(another_attempt.data["soles_ganados"], 0)
+        self.assertEqual(Avatar.objects.get(jugador=self.user).soles, exercise.recompensa_soles)
+        self.assertEqual(
+            RecompensaEjercicio.objects.filter(jugador=self.user, ejercicio=exercise).count(),
+            1,
+        )
+
         unlocked_response = self.client.post(
             reverse("start-level", kwargs={"nivel_id": next_level.nivel_id}),
             format="json",
@@ -123,6 +144,6 @@ class ProgressWorkflowAPITests(TestCase):
         attempts_response = self.client.get(reverse("my-attempts"))
         records_response = self.client.get(reverse("level-records"))
         self.assertEqual(attempts_response.status_code, 200)
-        self.assertEqual(len(attempts_response.data["results"]), 1)
+        self.assertEqual(len(attempts_response.data["results"]), 2)
         self.assertEqual(records_response.status_code, 200)
         self.assertEqual(len(records_response.data["results"]), 1)

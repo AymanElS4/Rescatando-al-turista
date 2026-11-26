@@ -11,16 +11,44 @@ class Avatar(models.Model):
         on_delete=models.CASCADE,
         related_name="avatar",
     )
+    soles = models.PositiveIntegerField(default=0)
     actualizado_en = models.DateTimeField(auto_now=True)
 
     def __str__(self):
         return f"Avatar de {self.jugador.email}"
 
 
+class Tienda(models.Model):
+    tienda_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    nombre = models.CharField(max_length=100)
+    descripcion = models.TextField(blank=True)
+
+    def __str__(self):
+        return self.nombre
+
+
+class Elemento(models.Model):
+    elemento_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tienda = models.ForeignKey(
+        Tienda,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="elementos",
+    )
+    nombre = models.CharField(max_length=80, blank=True)
+    categoria = models.CharField(max_length=40, blank=True)
+    recurso_visual = models.CharField(max_length=255)
+    precio_soles = models.PositiveIntegerField(default=50)
+
+    def __str__(self):
+        return self.nombre or self.recurso_visual
+
+
 class AvatarElemento(models.Model):
     avatar_elemento_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     avatar = models.ForeignKey(Avatar, on_delete=models.CASCADE, related_name="elementos")
-    elemento_id = models.ForeignKey(Elemento, on_delete=models.CASCADE, related_name= "recurso")
+    elemento_id = models.ForeignKey(Elemento, on_delete=models.CASCADE, related_name="recurso")
     fecha_seleccion = models.DateTimeField(auto_now_add=True)
     nombre = models.CharField(max_length=80)
     categoria = models.CharField(max_length=40)
@@ -53,8 +81,3 @@ class RegistroInsignia(models.Model):
         constraints = [
             models.UniqueConstraint(fields=("jugador", "insignia"), name="unique_jugador_insignia"),
         ]
-
-class Elemento(models.Model):
-    elemento_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    recurso_visual= models.CharField(max_length=255)
-    

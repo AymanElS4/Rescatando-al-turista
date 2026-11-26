@@ -3,8 +3,7 @@ import uuid
 from django.conf import settings
 from django.db import models
 from django.core.validators import MinValueValidator
-
-from apps.content.models import Ejercicio, Opcion
+from apps.content.models import Ejercicio, Opcion, ObjetoBuscable
 
 
 class RegistroNivel(models.Model):
@@ -66,6 +65,35 @@ class Intento(models.Model):
         return f"Intento {self.intento_id}"
 
 
+class RecompensaEjercicio(models.Model):
+    recompensa_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    jugador = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="recompensas_ejercicio",
+    )
+    ejercicio = models.ForeignKey(
+        Ejercicio,
+        on_delete=models.PROTECT,
+        related_name="recompensas",
+    )
+    intento = models.OneToOneField(
+        Intento,
+        on_delete=models.PROTECT,
+        related_name="recompensa",
+    )
+    monto_soles = models.PositiveIntegerField()
+    fecha_obtencion = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("jugador", "ejercicio"),
+                name="unique_recompensa_jugador_ejercicio",
+            ),
+        ]
+
+
 class IntentoSeleccion(models.Model):
     intento = models.OneToOneField(Intento, primary_key=True, on_delete=models.CASCADE, related_name="seleccion")
     opcion = models.ForeignKey(Opcion, on_delete=models.PROTECT, related_name="intentos_seleccion")
@@ -105,3 +133,24 @@ class Retroalimentacion(models.Model):
     tipo = models.CharField(max_length=20)
     mensaje_es = models.TextField()
     explicacion = models.TextField(blank=True)
+
+
+class ObjetoEncontrado(models.Model):
+
+    registro_id = models.UUIDField(primary_key=True, default=uuid.uuid4,
+                                   editable=False)
+    intento = models.ForeignKey("progress.Intento",
+                                on_delete=models.CASCADE,
+                                related_name="objetos_encontrados")
+    objeto = models.ForeignKey("content.ObjetoBuscable",
+                               on_delete=models.CASCADE,
+                               related_name="registros_encontrado")
+    fecha_encontrado = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("intento", "objeto"),
+                name="uq_objeto_encontrado_intento"
+            )
+        ]

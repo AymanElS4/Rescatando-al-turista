@@ -49,6 +49,7 @@ class SubmitAttemptView(APIView):
         attempt, created = ProgressService.submit_attempt(request.user, serializer.validated_data)
         data = IntentoSerializer(attempt).data
         data["created"] = created
+        data["soles_ganados"] = getattr(attempt, "soles_ganados", 0)
         return Response(data, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
 
 class FinalizeLevelView(APIView):

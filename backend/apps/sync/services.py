@@ -43,6 +43,11 @@ class SyncService:
             return Nivel.objects.prefetch_related(
                 "ejercicios__opciones",
                 "ejercicios__audios",
+                "ejercicios__sopa_letras__palabras",
+                "ejercicios__unir_lineas__elementos",
+                "ejercicios__unir_lineas__enunciados__audio",
+                "ejercicios__unir_lineas__enunciados__solucion",
+                "ejercicios__busqueda_objetos__objetos",
             ).get(nivel_id=nivel_id)
         except Nivel.DoesNotExist:
             raise ValidationError("El nivel no existe.")

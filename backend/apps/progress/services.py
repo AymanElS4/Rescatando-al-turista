@@ -6,6 +6,7 @@ from django.db.models import Sum
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, ValidationError
 
+from apps.avatars.models import Avatar
 from apps.content.models import Ejercicio, Nivel
 
 from .models import (
@@ -13,6 +14,7 @@ from .models import (
     IntentoSeleccion,
     IntentoTextoAlternativo,
     ProgresoNivel,
+    RecompensaEjercicio,
     RegistroNivel,
 )
 
@@ -101,6 +103,21 @@ class ProgressService:
                 respuesta_texto=data.get("respuesta_texto", ""),
                 validacion_textual=is_correct,
             )
+
+        avatar, _ = Avatar.objects.get_or_create(jugador=user)
+        avatar = Avatar.objects.select_for_update().get(pk=avatar.pk)
+        reward, reward_created = RecompensaEjercicio.objects.get_or_create(
+            jugador=user,
+            ejercicio=exercise,
+            defaults={
+                "intento": attempt,
+                "monto_soles": exercise.recompensa_soles,
+            },
+        )
+        if reward_created:
+            avatar.soles += reward.monto_soles
+            avatar.save(update_fields=("soles", "actualizado_en"))
+        attempt.soles_ganados = reward.monto_soles if reward_created else 0
 
         if progress.estado == ProgresoNivel.Estado.DISPONIBLE:
             progress.estado = ProgresoNivel.Estado.EN_PROGRESO

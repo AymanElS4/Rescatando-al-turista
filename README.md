@@ -16,7 +16,7 @@ Aplicaciones:
 - `sync`: paquetes offline e intentos idempotentes.
 - `analytics`: estadísticas derivadas.
 
-`ProgresoNivel` usa una clave primaria UUID y una restricción única sobre (`jugador`, `nivel`) para evitar registros duplicados sin usar una clave compuesta. `AvatarElemento` usa una clave UUID sustituta y una restricción única sobre (`avatar`, `elemento_id`) porque el diagrama no contiene una entidad independiente `Elemento`.
+`ProgresoNivel` usa una clave primaria UUID y una restricción única sobre (`jugador`, `nivel`) para evitar registros duplicados sin usar una clave compuesta. `AvatarElemento` representa los elementos comprados por cada avatar y evita duplicados con una restricción única sobre (`avatar`, `elemento_id`). `Tienda` agrupa el catálogo estético; cada `Elemento` tiene un precio en soles.
 
 ## Configuración
 
@@ -52,8 +52,11 @@ Desde `backend`, ejecuta `python manage.py test`. La prueba de voz procesa el ar
 - `GET /api/v1/content/levels/<nivel_id>/`
 - `PUT/PATCH /api/v1/content/levels/<nivel_id>/` (solo staff)
 - `GET /api/v1/content/exercises/`
-- `POST /api/v1/content/exercises/` (solo staff; acepta `opciones` y `audios` anidados)
-- `PUT/PATCH /api/v1/content/exercises/<ejercicio_id>/` (solo staff; no editable tras registrar intentos; `opciones` y `audios` se agregan/actualizan por ID sin borrar los omitidos)
+- `POST /api/v1/content/exercises/` (solo staff; acepta configuración anidada de sopa, unir y búsqueda, además de `opciones` y `audios`)
+- `GET /api/v1/content/exercises/<ejercicio_id>/` (jugadores reciben datos sin coordenadas/soluciones; staff recibe la configuración completa)
+- `PUT/PATCH /api/v1/content/exercises/<ejercicio_id>/` (solo staff; no editable tras registrar intentos)
+- `DELETE /api/v1/content/exercises/<ejercicio_id>/` (solo staff; responde `409` si hay intentos)
+- `GET /api/v1/sync/levels/<nivel_id>/validation/` (paquete explícito de claves para validación offline; no se incluye en el paquete normal)
 - `GET /api/v1/progress/levels/`
 - `POST /api/v1/progress/levels/<nivel_id>/start/`
 - `POST /api/v1/progress/attempts/submit/`
@@ -63,7 +66,15 @@ Desde `backend`, ejecuta `python manage.py test`. La prueba de voz procesa el ar
 - `POST /api/v1/sync/attempts/`
 - `GET /api/v1/avatars/me/`
 - `POST /api/v1/avatars/me/` (crea el avatar del usuario; idempotente)
-- `POST /api/v1/avatars/elements/`
+- `GET /api/v1/avatars/shop/` (tiendas y elementos estéticos con sus precios)
+- `POST /api/v1/avatars/shop/elements/<elemento_id>/purchase/` (compra con soles)
+- `POST /api/v1/avatars/elements/` (alias compatible para comprar indicando `elemento_id`)
 - `PUT/PATCH /api/v1/avatars/elements/<avatar_elemento_id>/` (solo modifica elementos del usuario autenticado)
+
+Cada ejercicio otorga por defecto 10 soles al completarse por primera vez; se puede ajustar `recompensa_soles` al configurar el ejercicio. El saldo está en el avatar y la recompensa se registra una sola vez por jugador y ejercicio, incluso si se reintenta.
 - `GET /api/v1/avatars/badges/`
 - `GET /api/v1/analytics/dashboard/`
+
+Las configuraciones de `sopa_letras`, `unir_lineas` y `busqueda_objetos` se envían dentro del ejercicio. Si se omite una configuración o su colección en un `PATCH`, se conserva sin cambios. Si se incluye una colección especializada, esta se reemplaza por los elementos enviados; los UUID existentes actualizan elementos y los elementos omitidos se eliminan. `opciones` y `audios` conservan el comportamiento compatible de agregar/actualizar por UUID sin borrar los omitidos.
+
+Las respuestas normales para jugadores y el paquete offline omiten las coordenadas solución de la sopa y búsqueda, así como las asociaciones correctas de unir. Para validación local, el cliente descarga por separado el endpoint `/api/v1/sync/levels/<nivel_id>/validation/`.
