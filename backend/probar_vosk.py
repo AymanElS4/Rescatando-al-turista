@@ -8,7 +8,7 @@ os.environ.setdefault(
 )
 
 django.setup()
-from apps.speech.services.vosk_services import VoskService
+from backend.apps.speech.services.voice_services import VoskService
 
 # Probar el audio
 with open("record_out.wav", "rb") as archivo:

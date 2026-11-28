@@ -8,7 +8,7 @@ from rest_framework.views import APIView
 
 from .serializers import AudioEvaluationInputSerializer
 from .services.speech_evaluator import SpeechEvaluator
-from .services.vosk_services import InvalidAudio, SpeechModelUnavailable, VoskService
+from .services.voice_services import InvalidAudio, SpeechModelUnavailable, VoskService
 
 from apps.progress.models import (
     Intento,
