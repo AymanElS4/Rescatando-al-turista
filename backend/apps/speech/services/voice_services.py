@@ -9,6 +9,8 @@ from vosk import KaldiRecognizer, SetLogLevel
 model_path = settings.VOSK_MODEL_PATH
 
 SetLogLevel(-1)
+
+
 class SpeechModelUnavailable(Exception):
     pass
 

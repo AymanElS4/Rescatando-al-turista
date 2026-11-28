@@ -36,7 +36,9 @@ from .models import (
 
 class ProgresoNivelTests(TestCase):
     def test_un_solo_progreso_por_jugador_y_nivel(self):
-        user = get_user_model().objects.create_user(email="jugador@example.com", password="ClaveSegura123", nombre="Jugador")
+        user = get_user_model().objects.create_user(
+            email="jugador@example.com",
+            password="ClaveSegura123", nombre="Jugador")
         nivel = Nivel.objects.create(numero=1, titulo="Primer nivel")
         ProgresoNivel.objects.create(jugador=user, nivel=nivel)
         with self.assertRaises(IntegrityError):
@@ -148,9 +150,12 @@ class ProgressWorkflowAPITests(TestCase):
         )
         self.assertEqual(submit_response.status_code, 201)
         self.assertTrue(submit_response.data["created"])
-        self.assertEqual(Decimal(submit_response.data["puntuacion"]), Decimal("100.00"))
-        self.assertEqual(submit_response.data["soles_ganados"], exercise.recompensa_soles)
-        self.assertEqual(Avatar.objects.get(jugador=self.user).soles, exercise.recompensa_soles)
+        self.assertEqual(Decimal(submit_response.data["puntuacion"]),
+                         Decimal("100.00"))
+        self.assertEqual(submit_response.data["soles_ganados"],
+                         exercise.recompensa_soles)
+        self.assertEqual(Avatar.objects.get(jugador=self.user).soles,
+                         exercise.recompensa_soles)
 
         retry_response = self.client.post(
             reverse("submit-attempt"),
@@ -171,7 +176,8 @@ class ProgressWorkflowAPITests(TestCase):
             format="json",
         )
         self.assertEqual(repeated_exercise.status_code, 400)
-        self.assertEqual(Avatar.objects.get(jugador=self.user).soles, exercise.recompensa_soles)
+        self.assertEqual(Avatar.objects.get(jugador=self.user).soles,
+                         exercise.recompensa_soles)
 
         finalize_response = self.client.post(
             reverse("finalize-level", kwargs={"nivel_id": first_level.nivel_id}),
@@ -196,7 +202,8 @@ class ProgressWorkflowAPITests(TestCase):
             format="json",
         )
         self.assertEqual(finalize_response.status_code, 201)
-        self.assertEqual(Decimal(finalize_response.data["puntaje_total"]), Decimal("400.00"))
+        self.assertEqual(Decimal(finalize_response.data["puntaje_total"]),
+                         Decimal("400.00"))
         self.assertEqual(finalize_response.data["cantidad_aciertos"], 4)
         self.assertEqual(finalize_response.data["cantidad_errores"], 1)
         self.assertEqual(RegistroNivel.objects.filter(jugador=self.user).count(), 1)
@@ -220,7 +227,8 @@ class ProgressWorkflowAPITests(TestCase):
         self.assertEqual(another_attempt.status_code, 400)
         self.assertEqual(Avatar.objects.get(jugador=self.user).soles, 40)
         self.assertEqual(
-            RecompensaEjercicio.objects.filter(jugador=self.user, ejercicio=exercise).count(),
+            RecompensaEjercicio.objects.filter(jugador=self.user,
+                                               ejercicio=exercise).count(),
             1,
         )
 
@@ -432,14 +440,17 @@ class ProgressWorkflowAPITests(TestCase):
         )
 
         self.assertEqual(soup_response.status_code, 201, soup_response.data)
-        self.assertEqual(wrong_join_response.status_code, 201, wrong_join_response.data)
+        self.assertEqual(wrong_join_response.status_code, 201,
+                         wrong_join_response.data)
         self.assertFalse(wrong_join_response.data["completado"])
         self.assertTrue(wrong_join_response.data["retroalimentaciones"])
-        self.assertEqual(wrong_search_response.status_code, 201, wrong_search_response.data)
+        self.assertEqual(wrong_search_response.status_code, 201,
+                         wrong_search_response.data)
         self.assertFalse(wrong_search_response.data["completado"])
         self.assertTrue(wrong_search_response.data["retroalimentaciones"])
         self.assertEqual(join_response.status_code, 201, join_response.data)
-        self.assertEqual(search_response.status_code, 201, search_response.data)
+        self.assertEqual(search_response.status_code, 201,
+                         search_response.data)
         for response in (soup_response, join_response, search_response):
             self.assertTrue(response.data["completado"])
             self.assertEqual(response.data["soles_ganados"], 10)
@@ -490,7 +501,8 @@ class ProgressWorkflowAPITests(TestCase):
                 format="multipart",
             )
 
-        self.assertEqual(failed_oral_response.status_code, 201, failed_oral_response.data)
+        self.assertEqual(failed_oral_response.status_code, 201,
+                         failed_oral_response.data)
         self.assertFalse(failed_oral_response.data["completado"])
         self.assertEqual(failed_oral_response.data["soles_ganados"], 0)
         self.assertTrue(failed_oral_response.data["retroalimentaciones"])
@@ -502,8 +514,10 @@ class ProgressWorkflowAPITests(TestCase):
             reverse("finalize-level", kwargs={"nivel_id": level.nivel_id}),
             format="json",
         )
-        self.assertEqual(finalize_response.status_code, 201, finalize_response.data)
-        self.assertEqual(Decimal(finalize_response.data["puntaje_total"]), Decimal("385.00"))
+        self.assertEqual(finalize_response.status_code, 201,
+                         finalize_response.data)
+        self.assertEqual(Decimal(finalize_response.data["puntaje_total"]),
+                         Decimal("385.00"))
         self.assertEqual(finalize_response.data["cantidad_aciertos"], 4)
         self.assertEqual(finalize_response.data["cantidad_errores"], 4)
 
@@ -519,7 +533,8 @@ class ProgressWorkflowAPITests(TestCase):
             for order in range(1, 3)
         ]
         options = [
-            Opcion.objects.create(ejercicio=exercise, texto="Sí", es_correcta=True)
+            Opcion.objects.create(ejercicio=exercise, texto="Sí",
+                                  es_correcta=True)
             for exercise in exercises
         ]
         self.client.post(
