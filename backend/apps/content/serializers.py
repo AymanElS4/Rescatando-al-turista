@@ -4,6 +4,11 @@ from rest_framework import serializers
 from rest_framework.exceptions import APIException
 
 from .models import AudioMaterial, Ejercicio, Nivel, Opcion
+from .activity_serializers import (
+    BusquedaObjetosJugadorSerializer,
+    SopaDeLetrasJugadorSerializer,
+    UnirConLineasJugadorSerializer,
+)
 
 
 class OpcionSerializer(serializers.ModelSerializer):
@@ -22,6 +27,9 @@ class AudioMaterialSerializer(serializers.ModelSerializer):
 class EjercicioSerializer(serializers.ModelSerializer):
     opciones = OpcionSerializer(many=True, read_only=True)
     audios = AudioMaterialSerializer(many=True, read_only=True)
+    sopa_letras = SopaDeLetrasJugadorSerializer(read_only=True)
+    unir_lineas = UnirConLineasJugadorSerializer(read_only=True)
+    busqueda_objetos = BusquedaObjetosJugadorSerializer(read_only=True)
 
     class Meta:
         model = Ejercicio
@@ -30,11 +38,20 @@ class EjercicioSerializer(serializers.ModelSerializer):
             "tipo",
             "orden",
             "enunciado",
+            "recompensa_soles",
             "instruccion",
             "obligatorio",
+            "contenido",
             "idioma",
+            "introduccion_titulo",
+            "introduccion_contenido",
+            "objetivo_aprendizaje",
+            "introduccion_recurso_visual",
             "opciones",
             "audios",
+            "sopa_letras",
+            "unir_lineas",
+            "busqueda_objetos",
         )
 
 
@@ -64,8 +81,10 @@ class EjercicioCreateSerializer(serializers.ModelSerializer):
             "tipo",
             "orden",
             "enunciado",
+            "recompensa_soles",
             "instruccion",
             "obligatorio",
+            "contenido",
             "idioma",
             "opciones",
             "audios",
@@ -88,7 +107,7 @@ class EjercicioCreateSerializer(serializers.ModelSerializer):
 
 class ExerciseHasAttempts(APIException):
     status_code = 409
-    default_detail = "No se puede editar un ejercicio que ya tiene intentos registrados."
+    default_detail = "No se puede editar ni eliminar un ejercicio que ya tiene intentos registrados."
     default_code = "exercise_has_attempts"
 
 
@@ -150,6 +169,7 @@ class EjercicioUpdateSerializer(serializers.ModelSerializer):
             "enunciado",
             "instruccion",
             "obligatorio",
+            "contenido",
             "idioma",
             "opciones",
             "audios",

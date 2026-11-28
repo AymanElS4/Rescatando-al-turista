@@ -1,16 +1,26 @@
 from rest_framework import serializers
 
-from .models import Avatar, AvatarElemento, Insignia, RegistroInsignia
+from .models import Avatar, AvatarElemento, Elemento, Insignia, RegistroInsignia, Tienda
 
 
 class AvatarElementoSerializer(serializers.ModelSerializer):
+    recurso_visual = serializers.CharField(
+        source="elemento_id.recurso_visual",
+        read_only=True,
+    )
+
     class Meta:
         model = AvatarElemento
-        fields = ("avatar_elemento_id", "elemento_id", "fecha_seleccion", "nombre", "categoria", "recurso_visual")
+        fields = ("avatar_elemento_id", "elemento_id", "fecha_seleccion", "nombre", "categoria", "equipado", "recurso_visual")
         read_only_fields = fields
 
 
 class AvatarElementoUpdateSerializer(serializers.ModelSerializer):
+    recurso_visual = serializers.CharField(
+        source="elemento_id.recurso_visual",
+        read_only=True,
+    )
+
     class Meta:
         model = AvatarElemento
         fields = (
@@ -19,6 +29,7 @@ class AvatarElementoUpdateSerializer(serializers.ModelSerializer):
             "fecha_seleccion",
             "nombre",
             "categoria",
+            "equipado",
             "recurso_visual",
         )
         read_only_fields = ("avatar_elemento_id", "elemento_id", "fecha_seleccion")
@@ -29,7 +40,23 @@ class AvatarSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Avatar
-        fields = ("avatar_id", "actualizado_en", "elementos")
+        fields = ("avatar_id", "soles", "actualizado_en", "elementos")
+        read_only_fields = fields
+
+
+class ElementoTiendaSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Elemento
+        fields = ("elemento_id", "nombre", "categoria", "recurso_visual", "precio_soles")
+        read_only_fields = fields
+
+
+class TiendaSerializer(serializers.ModelSerializer):
+    elementos = ElementoTiendaSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Tienda
+        fields = ("tienda_id", "nombre", "descripcion", "elementos")
         read_only_fields = fields
 
 

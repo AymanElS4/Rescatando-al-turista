@@ -27,6 +27,8 @@ __pycache__/
 # Archivos de Django
 db.sqlite3
 media/
+postgres
+migration-data.json
 
 # Archivos de testing
 .pytest_cache/

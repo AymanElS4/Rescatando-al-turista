@@ -3,7 +3,11 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework import generics, status
 from apps.content.models import Nivel
-from .serializers import SyncBatchInputSerializer, OfflinePackageSerializer
+from .serializers import (
+    SyncBatchInputSerializer,
+    OfflinePackageSerializer,
+    OfflineValidationPackageSerializer,
+)
 from .models import LoteSincronizacion
 from .services import SyncService
 
@@ -31,6 +35,13 @@ class OfflineLevelPackageView(APIView):
     def get(self, request, nivel_id):
         level = SyncService.offline_package(nivel_id)
         return Response(OfflinePackageSerializer(level).data)
+
+class OfflineLevelValidationView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request, nivel_id):
+        level = SyncService.offline_package(nivel_id)
+        return Response(OfflineValidationPackageSerializer(level).data)
 
 class SyncHistoryView(generics.ListAPIView):
     permission_classes = (IsAuthenticated,)

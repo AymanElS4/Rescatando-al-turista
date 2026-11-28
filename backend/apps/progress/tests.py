@@ -1,15 +1,37 @@
 import uuid
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
 from rest_framework.test import APIClient
 
-from apps.content.models import Ejercicio, Nivel, Opcion
+from apps.content.models import (
+    BusquedaObjetos,
+    Ejercicio,
+    ElementoUnion,
+    EnunciadoUnion,
+    Nivel,
+    ObjetoBuscable,
+    Opcion,
+    PalabraSopaDeLetras,
+    SolucionEnunciadoUnion,
+    SopaDeLetras,
+    UnirConLineas,
+)
 
-from .models import Intento, ProgresoNivel, RegistroNivel
+from apps.avatars.models import Avatar
+
+from .models import (
+    Intento,
+    ProgresoNivel,
+    RegistroNivel,
+    RecompensaEjercicio,
+    ReinicioProgreso,
+)
 
 
 class ProgresoNivelTests(TestCase):
@@ -44,17 +66,31 @@ class ProgressWorkflowAPITests(TestCase):
     def test_level_gate_attempt_idempotency_and_completion(self):
         first_level = Nivel.objects.create(numero=1, titulo="Primero")
         next_level = Nivel.objects.create(numero=2, titulo="Segundo")
-        exercise = Ejercicio.objects.create(
-            nivel=first_level,
-            tipo=Ejercicio.Tipo.SELECCION,
-            orden=1,
-            enunciado="Selecciona la respuesta correcta.",
-        )
-        correct_option = Opcion.objects.create(
-            ejercicio=exercise,
-            texto="Correcta",
-            es_correcta=True,
-        )
+        exercises = []
+        correct_options = []
+        incorrect_option = None
+        for order in range(1, 5):
+            exercise = Ejercicio.objects.create(
+                nivel=first_level,
+                tipo=Ejercicio.Tipo.SELECCION,
+                orden=order,
+                enunciado=f"Selecciona la respuesta correcta {order}.",
+            )
+            exercises.append(exercise)
+            correct_options.append(Opcion.objects.create(
+                ejercicio=exercise,
+                texto="Correcta",
+                es_correcta=True,
+            ))
+            if order == 1:
+                incorrect_option = Opcion.objects.create(
+                    ejercicio=exercise,
+                    texto="Incorrecta",
+                    es_correcta=False,
+                    explicacion_es="Revisa el enunciado antes de responder.",
+                )
+        exercise = exercises[0]
+        correct_option = correct_options[0]
 
         blocked_response = self.client.post(
             reverse("start-level", kwargs={"nivel_id": next_level.nivel_id}),
@@ -78,6 +114,33 @@ class ProgressWorkflowAPITests(TestCase):
             "ejercicio": str(exercise.ejercicio_id),
             "opcion_seleccionada": str(correct_option.opcion_id),
         }
+        out_of_order_response = self.client.post(
+            reverse("submit-attempt"),
+            {
+                "ejercicio": str(exercises[1].ejercicio_id),
+                "opcion_seleccionada": str(correct_options[1].opcion_id),
+            },
+            format="json",
+        )
+        self.assertEqual(out_of_order_response.status_code, 400)
+
+        failed_response = self.client.post(
+            reverse("submit-attempt"),
+            {
+                "ejercicio": str(exercise.ejercicio_id),
+                "opcion_seleccionada": str(incorrect_option.opcion_id),
+            },
+            format="json",
+        )
+        self.assertEqual(failed_response.status_code, 201)
+        self.assertFalse(failed_response.data["completado"])
+        self.assertFalse(failed_response.data["es_correcto"])
+        self.assertEqual(failed_response.data["soles_ganados"], 0)
+        self.assertEqual(
+            failed_response.data["retroalimentaciones"][0]["mensaje_es"],
+            "Revisa el enunciado antes de responder.",
+        )
+
         submit_response = self.client.post(
             reverse("submit-attempt"),
             attempt_payload,
@@ -86,6 +149,8 @@ class ProgressWorkflowAPITests(TestCase):
         self.assertEqual(submit_response.status_code, 201)
         self.assertTrue(submit_response.data["created"])
         self.assertEqual(Decimal(submit_response.data["puntuacion"]), Decimal("100.00"))
+        self.assertEqual(submit_response.data["soles_ganados"], exercise.recompensa_soles)
+        self.assertEqual(Avatar.objects.get(jugador=self.user).soles, exercise.recompensa_soles)
 
         retry_response = self.client.post(
             reverse("submit-attempt"),
@@ -94,16 +159,46 @@ class ProgressWorkflowAPITests(TestCase):
         )
         self.assertEqual(retry_response.status_code, 200)
         self.assertFalse(retry_response.data["created"])
-        self.assertEqual(Intento.objects.filter(jugador=self.user).count(), 1)
+        self.assertEqual(retry_response.data["soles_ganados"], 0)
+        self.assertEqual(Intento.objects.filter(jugador=self.user).count(), 2)
+
+        repeated_exercise = self.client.post(
+            reverse("submit-attempt"),
+            {
+                "ejercicio": str(exercise.ejercicio_id),
+                "opcion_seleccionada": str(correct_option.opcion_id),
+            },
+            format="json",
+        )
+        self.assertEqual(repeated_exercise.status_code, 400)
+        self.assertEqual(Avatar.objects.get(jugador=self.user).soles, exercise.recompensa_soles)
+
+        finalize_response = self.client.post(
+            reverse("finalize-level", kwargs={"nivel_id": first_level.nivel_id}),
+            format="json",
+        )
+        self.assertEqual(finalize_response.status_code, 400)
+        self.assertEqual(RegistroNivel.objects.filter(jugador=self.user).count(), 0)
+
+        for exercise, option in zip(exercises[1:], correct_options[1:]):
+            response = self.client.post(
+                reverse("submit-attempt"),
+                {
+                    "ejercicio": str(exercise.ejercicio_id),
+                    "opcion_seleccionada": str(option.opcion_id),
+                },
+                format="json",
+            )
+            self.assertEqual(response.status_code, 201, response.data)
 
         finalize_response = self.client.post(
             reverse("finalize-level", kwargs={"nivel_id": first_level.nivel_id}),
             format="json",
         )
         self.assertEqual(finalize_response.status_code, 201)
-        self.assertEqual(Decimal(finalize_response.data["puntaje_total"]), Decimal("100.00"))
-        self.assertEqual(finalize_response.data["cantidad_aciertos"], 1)
-        self.assertEqual(finalize_response.data["cantidad_errores"], 0)
+        self.assertEqual(Decimal(finalize_response.data["puntaje_total"]), Decimal("400.00"))
+        self.assertEqual(finalize_response.data["cantidad_aciertos"], 4)
+        self.assertEqual(finalize_response.data["cantidad_errores"], 1)
         self.assertEqual(RegistroNivel.objects.filter(jugador=self.user).count(), 1)
         self.assertEqual(
             ProgresoNivel.objects.get(jugador=self.user, nivel=first_level).estado,
@@ -112,6 +207,21 @@ class ProgressWorkflowAPITests(TestCase):
         self.assertEqual(
             ProgresoNivel.objects.get(jugador=self.user, nivel=next_level).estado,
             ProgresoNivel.Estado.DISPONIBLE,
+        )
+
+        another_attempt = self.client.post(
+            reverse("submit-attempt"),
+            {
+                "ejercicio": str(exercises[0].ejercicio_id),
+                "opcion_seleccionada": str(correct_option.opcion_id),
+            },
+            format="json",
+        )
+        self.assertEqual(another_attempt.status_code, 400)
+        self.assertEqual(Avatar.objects.get(jugador=self.user).soles, 40)
+        self.assertEqual(
+            RecompensaEjercicio.objects.filter(jugador=self.user, ejercicio=exercise).count(),
+            1,
         )
 
         unlocked_response = self.client.post(
@@ -123,6 +233,355 @@ class ProgressWorkflowAPITests(TestCase):
         attempts_response = self.client.get(reverse("my-attempts"))
         records_response = self.client.get(reverse("level-records"))
         self.assertEqual(attempts_response.status_code, 200)
-        self.assertEqual(len(attempts_response.data["results"]), 1)
+        self.assertEqual(len(attempts_response.data["results"]), 5)
         self.assertEqual(records_response.status_code, 200)
         self.assertEqual(len(records_response.data["results"]), 1)
+
+    def test_all_activity_types_use_the_same_attempt_and_reward_flow(self):
+        level = Nivel.objects.create(numero=1, titulo="Actividades")
+
+        soup_exercise = Ejercicio.objects.create(
+            nivel=level,
+            tipo=Ejercicio.Tipo.SOPA_DE_LETRAS,
+            orden=1,
+            enunciado="Encuentra la palabra.",
+        )
+        soup = SopaDeLetras.objects.create(
+            ejercicio=soup_exercise,
+            filas=1,
+            columnas=1,
+            matriz=[["A"]],
+        )
+        word = PalabraSopaDeLetras.objects.create(
+            sopa=soup,
+            palabra="A",
+            recurso_visual="a.png",
+            orden=1,
+            fila_inicio=0,
+            columna_inicio=0,
+            fila_fin=0,
+            columna_fin=0,
+        )
+
+        join_exercise = Ejercicio.objects.create(
+            nivel=level,
+            tipo=Ejercicio.Tipo.UNIR_CON_LINEAS,
+            orden=2,
+            enunciado="Relaciona los elementos.",
+        )
+        join = UnirConLineas.objects.create(ejercicio=join_exercise)
+        character = ElementoUnion.objects.create(
+            ejercicio_union=join,
+            categoria=ElementoUnion.Categoria.PERSONAJE,
+            contenido="Ana",
+            orden=1,
+        )
+        occupation = ElementoUnion.objects.create(
+            ejercicio_union=join,
+            categoria=ElementoUnion.Categoria.OCUPACION,
+            contenido="Doctora",
+            orden=1,
+        )
+        place = ElementoUnion.objects.create(
+            ejercicio_union=join,
+            categoria=ElementoUnion.Categoria.LUGAR,
+            contenido="Hospital",
+            orden=1,
+        )
+        sentence = EnunciadoUnion.objects.create(
+            ejercicio_union=join,
+            texto="Ana trabaja en el hospital.",
+            orden=1,
+        )
+        SolucionEnunciadoUnion.objects.create(
+            enunciado=sentence,
+            personaje=character,
+            ocupacion=occupation,
+            lugar=place,
+        )
+
+        search_exercise = Ejercicio.objects.create(
+            nivel=level,
+            tipo=Ejercicio.Tipo.BUSCAR_OBJETOS,
+            orden=3,
+            enunciado="Encuentra el objeto.",
+        )
+        search = BusquedaObjetos.objects.create(
+            ejercicio=search_exercise,
+            escena_recurso="escena.png",
+        )
+        target = ObjetoBuscable.objects.create(
+            busqueda=search,
+            nombre="Libro",
+            recurso_visual="libro.png",
+            x=Decimal("0.2"),
+            y=Decimal("0.2"),
+            ancho=Decimal("0.4"),
+            alto=Decimal("0.4"),
+            orden=1,
+        )
+
+        oral_exercise = Ejercicio.objects.create(
+            nivel=level,
+            tipo=Ejercicio.Tipo.ORAL,
+            orden=4,
+            enunciado="Hola.",
+        )
+        self.client.post(
+            reverse("start-level", kwargs={"nivel_id": level.nivel_id}),
+            format="json",
+        )
+
+        wrong_word = self.client.post(
+            reverse("submit-attempt"),
+            {
+                "ejercicio": str(soup_exercise.ejercicio_id),
+                "palabras_encontradas": [{
+                    "palabra_id": str(word.palabra_id),
+                    "fila_inicio": 0,
+                    "columna_inicio": 0,
+                    "fila_fin": 1,
+                    "columna_fin": 1,
+                }],
+            },
+            format="json",
+        )
+        self.assertEqual(wrong_word.status_code, 201, wrong_word.data)
+        self.assertFalse(wrong_word.data["completado"])
+        self.assertEqual(wrong_word.data["soles_ganados"], 0)
+        self.assertTrue(wrong_word.data["retroalimentaciones"])
+
+        out_of_order_response = self.client.post(
+            reverse("submit-attempt"),
+            {
+                "ejercicio": str(join_exercise.ejercicio_id),
+                "respuestas_union": [{
+                    "enunciado_union_id": str(sentence.enunciado_union_id),
+                    "personaje": str(character.elemento_id),
+                    "ocupacion": str(occupation.elemento_id),
+                    "lugar": str(occupation.elemento_id),
+                }],
+            },
+            format="json",
+        )
+        self.assertEqual(out_of_order_response.status_code, 400)
+
+        soup_response = self.client.post(
+            reverse("submit-attempt"),
+            {
+                "ejercicio": str(soup_exercise.ejercicio_id),
+                "palabras_encontradas": [{
+                    "palabra_id": str(word.palabra_id),
+                    "fila_inicio": 0,
+                    "columna_inicio": 0,
+                    "fila_fin": 0,
+                    "columna_fin": 0,
+                }],
+            },
+            format="json",
+        )
+        wrong_join_response = self.client.post(
+            reverse("submit-attempt"),
+            {
+                "ejercicio": str(join_exercise.ejercicio_id),
+                "respuestas_union": [{
+                    "enunciado_union_id": str(sentence.enunciado_union_id),
+                    "personaje": str(character.elemento_id),
+                    "ocupacion": str(occupation.elemento_id),
+                    "lugar": str(occupation.elemento_id),
+                }],
+            },
+            format="json",
+        )
+        join_response = self.client.post(
+            reverse("submit-attempt"),
+            {
+                "ejercicio": str(join_exercise.ejercicio_id),
+                "respuestas_union": [{
+                    "enunciado_union_id": str(sentence.enunciado_union_id),
+                    "personaje": str(character.elemento_id),
+                    "ocupacion": str(occupation.elemento_id),
+                    "lugar": str(place.elemento_id),
+                }],
+            },
+            format="json",
+        )
+        wrong_search_response = self.client.post(
+            reverse("submit-attempt"),
+            {
+                "ejercicio": str(search_exercise.ejercicio_id),
+                "objetos_encontrados": [{
+                    "objeto_id": str(target.objeto_id),
+                    "x": "0.80000",
+                    "y": "0.80000",
+                }],
+            },
+            format="json",
+        )
+        search_response = self.client.post(
+            reverse("submit-attempt"),
+            {
+                "ejercicio": str(search_exercise.ejercicio_id),
+                "objetos_encontrados": [{
+                    "objeto_id": str(target.objeto_id),
+                    "x": "0.40000",
+                    "y": "0.40000",
+                }],
+            },
+            format="json",
+        )
+
+        self.assertEqual(soup_response.status_code, 201, soup_response.data)
+        self.assertEqual(wrong_join_response.status_code, 201, wrong_join_response.data)
+        self.assertFalse(wrong_join_response.data["completado"])
+        self.assertTrue(wrong_join_response.data["retroalimentaciones"])
+        self.assertEqual(wrong_search_response.status_code, 201, wrong_search_response.data)
+        self.assertFalse(wrong_search_response.data["completado"])
+        self.assertTrue(wrong_search_response.data["retroalimentaciones"])
+        self.assertEqual(join_response.status_code, 201, join_response.data)
+        self.assertEqual(search_response.status_code, 201, search_response.data)
+        for response in (soup_response, join_response, search_response):
+            self.assertTrue(response.data["completado"])
+            self.assertEqual(response.data["soles_ganados"], 10)
+
+        with (
+            patch(
+                "apps.speech.views.VoskService.transcribe_wav",
+                return_value={"text": "hola", "confidence": 0.9},
+            ),
+            patch(
+                "apps.speech.views.SpeechEvaluator.evaluate",
+                return_value={"score": Decimal("60.00")},
+            ),
+        ):
+            failed_oral_response = self.client.post(
+                reverse("evaluate-speech"),
+                {
+                    "ejercicio": str(oral_exercise.ejercicio_id),
+                    "audio": SimpleUploadedFile(
+                        "respuesta-fallida.wav",
+                        b"audio",
+                        content_type="audio/wav",
+                    ),
+                },
+                format="multipart",
+            )
+
+        with (
+            patch(
+                "apps.speech.views.VoskService.transcribe_wav",
+                return_value={"text": "hola", "confidence": 0.9},
+            ),
+            patch(
+                "apps.speech.views.SpeechEvaluator.evaluate",
+                return_value={"score": Decimal("85.00")},
+            ),
+        ):
+            oral_response = self.client.post(
+                reverse("evaluate-speech"),
+                {
+                    "ejercicio": str(oral_exercise.ejercicio_id),
+                    "audio": SimpleUploadedFile(
+                        "respuesta-correcta.wav",
+                        b"audio",
+                        content_type="audio/wav",
+                    ),
+                },
+                format="multipart",
+            )
+
+        self.assertEqual(failed_oral_response.status_code, 201, failed_oral_response.data)
+        self.assertFalse(failed_oral_response.data["completado"])
+        self.assertEqual(failed_oral_response.data["soles_ganados"], 0)
+        self.assertTrue(failed_oral_response.data["retroalimentaciones"])
+        self.assertEqual(oral_response.status_code, 201, oral_response.data)
+        self.assertEqual(oral_response.data["soles_ganados"], 10)
+        self.assertEqual(Avatar.objects.get(jugador=self.user).soles, 40)
+
+        finalize_response = self.client.post(
+            reverse("finalize-level", kwargs={"nivel_id": level.nivel_id}),
+            format="json",
+        )
+        self.assertEqual(finalize_response.status_code, 201, finalize_response.data)
+        self.assertEqual(Decimal(finalize_response.data["puntaje_total"]), Decimal("385.00"))
+        self.assertEqual(finalize_response.data["cantidad_aciertos"], 4)
+        self.assertEqual(finalize_response.data["cantidad_errores"], 4)
+
+    def test_reset_current_level_preserves_attempt_history_and_wallet(self):
+        level = Nivel.objects.create(numero=1, titulo="Nivel reiniciable")
+        exercises = [
+            Ejercicio.objects.create(
+                nivel=level,
+                tipo=Ejercicio.Tipo.SELECCION,
+                orden=order,
+                enunciado=f"Pregunta {order}.",
+            )
+            for order in range(1, 3)
+        ]
+        options = [
+            Opcion.objects.create(ejercicio=exercise, texto="Sí", es_correcta=True)
+            for exercise in exercises
+        ]
+        self.client.post(
+            reverse("start-level", kwargs={"nivel_id": level.nivel_id}),
+            format="json",
+        )
+        first_attempt = self.client.post(
+            reverse("submit-attempt"),
+            {
+                "ejercicio": str(exercises[0].ejercicio_id),
+                "opcion_seleccionada": str(options[0].opcion_id),
+            },
+            format="json",
+        )
+        self.assertEqual(first_attempt.status_code, 201)
+        self.assertEqual(Avatar.objects.get(jugador=self.user).soles, 10)
+
+        reset_response = self.client.post(
+            reverse("reset-level", kwargs={"nivel_id": level.nivel_id}),
+            format="json",
+        )
+
+        self.assertEqual(reset_response.status_code, 201, reset_response.data)
+        self.assertEqual(reset_response.data["reinicio"]["ejercicios_completados"], 1)
+        self.assertEqual(reset_response.data["reinicio"]["ejercicios_totales"], 2)
+        self.assertEqual(reset_response.data["progreso"]["estado"], ProgresoNivel.Estado.DISPONIBLE)
+        self.assertEqual(reset_response.data["progreso"]["ejercicios_completados"], 0)
+        self.assertEqual(Intento.objects.filter(jugador=self.user).count(), 1)
+        self.assertEqual(Avatar.objects.get(jugador=self.user).soles, 10)
+        self.assertEqual(ReinicioProgreso.objects.filter(jugador=self.user).count(), 1)
+
+        self.client.post(
+            reverse("start-level", kwargs={"nivel_id": level.nivel_id}),
+            format="json",
+        )
+        replay_response = self.client.post(
+            reverse("submit-attempt"),
+            {
+                "ejercicio": str(exercises[0].ejercicio_id),
+                "opcion_seleccionada": str(options[0].opcion_id),
+            },
+            format="json",
+        )
+        second_response = self.client.post(
+            reverse("submit-attempt"),
+            {
+                "ejercicio": str(exercises[1].ejercicio_id),
+                "opcion_seleccionada": str(options[1].opcion_id),
+            },
+            format="json",
+        )
+        self.assertEqual(replay_response.data["soles_ganados"], 0)
+        self.assertEqual(second_response.data["soles_ganados"], 10)
+        self.assertEqual(Avatar.objects.get(jugador=self.user).soles, 20)
+        self.assertEqual(
+            self.client.get(reverse("progress-reset-history")).data["results"][0]["nivel_numero"],
+            1,
+        )
+        self.assertEqual(
+            self.client.post(
+                reverse("finalize-level", kwargs={"nivel_id": level.nivel_id}),
+                format="json",
+            ).status_code,
+            201,
+        )

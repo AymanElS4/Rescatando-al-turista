@@ -1,14 +1,16 @@
-from rest_framework import generics, permissions, status
-from rest_framework.exceptions import ValidationError
+from django.db import transaction
+from rest_framework import generics, permissions, serializers, status
+from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Avatar, AvatarElemento, RegistroInsignia
+from .models import Avatar, AvatarElemento, Elemento, RegistroInsignia, Tienda
 from .serializers import (
     AvatarElementoSerializer,
     AvatarElementoUpdateSerializer,
     AvatarSerializer,
     RegistroInsigniaSerializer,
+    TiendaSerializer,
 )
 
 
@@ -27,27 +29,75 @@ class AvatarMeView(APIView):
         )
 
 
+class AvatarElementoCreateInputSerializer(serializers.Serializer):
+    elemento_id = serializers.UUIDField()
+
+
+@transaction.atomic
+def purchase_element(user, elemento):
+    if elemento.tienda_id is None:
+        raise ValidationError({"elemento_id": "Este elemento no está disponible en la tienda."})
+
+    avatar, _ = Avatar.objects.get_or_create(jugador=user)
+    avatar = Avatar.objects.select_for_update().get(pk=avatar.pk)
+    owned_element = AvatarElemento.objects.filter(
+        avatar=avatar,
+        elemento_id=elemento,
+    ).first()
+    if owned_element:
+        return avatar, owned_element, False
+    if avatar.soles < elemento.precio_soles:
+        raise ValidationError({"soles": "No tienes suficientes soles para comprar este elemento."})
+
+    owned_element = AvatarElemento.objects.create(
+        avatar=avatar,
+        elemento_id=elemento,
+        nombre=elemento.nombre or "Elemento estético",
+        categoria=elemento.categoria or "ESTETICO",
+    )
+    avatar.soles -= elemento.precio_soles
+    avatar.save(update_fields=("soles", "actualizado_en"))
+    return avatar, owned_element, True
+
+
+class ShopListView(generics.ListAPIView):
+    permission_classes = (permissions.IsAuthenticated,)
+    serializer_class = TiendaSerializer
+    queryset = Tienda.objects.prefetch_related("elementos").order_by("nombre")
+
+
+class ElementoPurchaseView(APIView):
+    permission_classes = (permissions.IsAuthenticated,)
+
+    @transaction.atomic
+    def post(self, request, elemento_id):
+        try:
+            elemento = Elemento.objects.get(pk=elemento_id)
+        except Elemento.DoesNotExist:
+            raise NotFound("Elemento no encontrado.")
+        avatar, owned_element, purchased = purchase_element(request.user, elemento)
+        return Response({
+            "elemento": AvatarElementoSerializer(owned_element).data,
+            "comprado": purchased,
+            "soles": avatar.soles,
+        })
+
+
 class AvatarElementoCreateView(APIView):
     permission_classes = (permissions.IsAuthenticated,)
 
     def post(self, request):
-        required = ("elemento_id", "nombre", "categoria", "recurso_visual")
-        missing = [field for field in required if field not in request.data]
-        if missing:
-            raise ValidationError({field: "Este campo es obligatorio." for field in missing})
-        avatar, _ = Avatar.objects.get_or_create(jugador=request.user)
-        elemento, created = AvatarElemento.objects.get_or_create(
-            avatar=avatar,
-            elemento_id=request.data["elemento_id"],
-            defaults={
-                "nombre": request.data["nombre"],
-                "categoria": request.data["categoria"],
-                "recurso_visual": request.data["recurso_visual"],
-            },
-        )
+        input_serializer = AvatarElementoCreateInputSerializer(data=request.data)
+        input_serializer.is_valid(raise_exception=True)
+        try:
+            elemento = Elemento.objects.get(pk=input_serializer.validated_data["elemento_id"])
+        except Elemento.DoesNotExist:
+            raise NotFound("Elemento no encontrado.")
+        avatar, owned_element, purchased = purchase_element(request.user, elemento)
         return Response({
-            "elemento": AvatarElementoSerializer(elemento).data,
-            "nuevo": created,
+            "elemento": AvatarElementoSerializer(owned_element).data,
+            "nuevo": purchased,
+            "soles": avatar.soles,
         })
 
 

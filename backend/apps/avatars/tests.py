@@ -3,7 +3,7 @@ from django.test import TestCase
 from django.urls import reverse
 from rest_framework.test import APIClient
 
-from .models import Avatar, AvatarElemento
+from .models import Avatar, AvatarElemento, Elemento, Tienda
 
 
 class AvatarCreationAPITests(TestCase):
@@ -49,28 +49,33 @@ class AvatarCreationAPITests(TestCase):
             nombre="Other",
         )
         avatar = Avatar.objects.create(jugador=owner)
-        element = AvatarElemento.objects.create(
-            avatar=avatar,
+        catalog_element = Elemento.objects.create(
             elemento_id="12345678-1234-5678-1234-567812345678",
-            nombre="Sombrero",
-            categoria="accesorio",
             recurso_visual="hat.png",
         )
+        element = AvatarElemento.objects.create(
+            avatar=avatar,
+            elemento_id=catalog_element,
+            nombre="Sombrero",
+            categoria="accesorio",
+        )
         client = self.authenticated_client(owner, "secure-password-123")
+        self.assertFalse(element.equipado)
 
         response = client.patch(
             reverse(
                 "avatar-element-update",
                 kwargs={"avatar_elemento_id": element.avatar_elemento_id},
             ),
-            {"nombre": "Sombrero azul", "recurso_visual": "blue-hat.png"},
+            {"nombre": "Sombrero azul", "recurso_visual": "blue-hat.png", "equipado": True},
             format="json",
         )
 
         self.assertEqual(response.status_code, 200)
         element.refresh_from_db()
         self.assertEqual(element.nombre, "Sombrero azul")
-        self.assertEqual(element.recurso_visual, "blue-hat.png")
+        self.assertTrue(element.equipado)
+        self.assertEqual(element.elemento_id.recurso_visual, "hat.png")
 
         client = self.authenticated_client(other_user, "secure-password-123")
         unauthorized_response = client.patch(
@@ -85,3 +90,103 @@ class AvatarCreationAPITests(TestCase):
         self.assertEqual(unauthorized_response.status_code, 404)
         element.refresh_from_db()
         self.assertEqual(element.nombre, "Sombrero azul")
+
+    def test_user_can_purchase_store_element_with_soles(self):
+        user = get_user_model().objects.create_user(
+            email="element-owner@example.com",
+            password="secure-password-123",
+            nombre="Owner",
+        )
+        avatar = Avatar.objects.create(jugador=user, soles=75)
+        shop = Tienda.objects.get(nombre="Tienda")
+        catalog_element = Elemento.objects.create(
+            tienda=shop,
+            nombre="Sombrero",
+            categoria="accesorio",
+            recurso_visual="hat.png",
+            precio_soles=25,
+        )
+        client = self.authenticated_client(user, "secure-password-123")
+
+        response = client.post(
+            reverse("avatar-element-create"),
+            {
+                "elemento_id": str(catalog_element.elemento_id),
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertTrue(response.data["nuevo"])
+        self.assertEqual(
+            str(response.data["elemento"]["elemento_id"]),
+            str(catalog_element.elemento_id),
+        )
+        self.assertEqual(response.data["elemento"]["recurso_visual"], "hat.png")
+        self.assertEqual(response.data["soles"], 50)
+        avatar.refresh_from_db()
+        self.assertEqual(avatar.soles, 50)
+        self.assertEqual(AvatarElemento.objects.filter(avatar__jugador=user).count(), 1)
+
+    def test_shop_lists_elements_and_repeat_purchase_does_not_charge_twice(self):
+        user = get_user_model().objects.create_user(
+            email="catalog-owner@example.com",
+            password="secure-password-123",
+            nombre="Owner",
+        )
+        avatar = Avatar.objects.create(jugador=user, soles=30)
+        shop = Tienda.objects.get(nombre="Tienda")
+        catalog_element = Elemento.objects.create(
+            tienda=shop,
+            nombre="Gorra",
+            categoria="accesorio",
+            recurso_visual="cap.png",
+            precio_soles=20,
+        )
+        client = self.authenticated_client(user, "secure-password-123")
+
+        shop_response = client.get(reverse("shop-list"))
+        first_purchase = client.post(
+            reverse("shop-element-purchase", kwargs={"elemento_id": catalog_element.elemento_id}),
+            {},
+            format="json",
+        )
+        repeat_purchase = client.post(
+            reverse("shop-element-purchase", kwargs={"elemento_id": catalog_element.elemento_id}),
+            {},
+            format="json",
+        )
+
+        self.assertEqual(shop_response.status_code, 200)
+        self.assertEqual(
+            shop_response.data["results"][0]["elementos"][0]["nombre"],
+            "Gorra",
+        )
+        self.assertEqual(first_purchase.status_code, 200, first_purchase.data)
+        self.assertTrue(first_purchase.data["comprado"])
+        self.assertEqual(first_purchase.data["soles"], 10)
+        self.assertEqual(repeat_purchase.status_code, 200, repeat_purchase.data)
+        self.assertFalse(repeat_purchase.data["comprado"])
+        avatar.refresh_from_db()
+        self.assertEqual(avatar.soles, 10)
+
+    def test_user_cannot_acquire_catalog_item_outside_the_shop(self):
+        user = get_user_model().objects.create_user(
+            email="non-shop-owner@example.com",
+            password="secure-password-123",
+            nombre="Owner",
+        )
+        avatar = Avatar.objects.create(jugador=user, soles=100)
+        catalog_element = Elemento.objects.create(recurso_visual="hat.png")
+        client = self.authenticated_client(user, "secure-password-123")
+
+        response = client.post(
+            reverse("avatar-element-create"),
+            {"elemento_id": str(catalog_element.elemento_id)},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        avatar.refresh_from_db()
+        self.assertEqual(avatar.soles, 100)
+        self.assertFalse(AvatarElemento.objects.filter(avatar=avatar).exists())

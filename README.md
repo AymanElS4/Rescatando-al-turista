@@ -16,7 +16,7 @@ Aplicaciones:
 - `sync`: paquetes offline e intentos idempotentes.
 - `analytics`: estadísticas derivadas.
 
-`ProgresoNivel` usa una clave primaria UUID y una restricción única sobre (`jugador`, `nivel`) para evitar registros duplicados sin usar una clave compuesta. `AvatarElemento` usa una clave UUID sustituta y una restricción única sobre (`avatar`, `elemento_id`) porque el diagrama no contiene una entidad independiente `Elemento`.
+`ProgresoNivel` usa una clave primaria UUID y una restricción única sobre (`jugador`, `nivel`) para evitar registros duplicados sin usar una clave compuesta. `AvatarElemento` representa los elementos comprados por cada avatar y evita duplicados con una restricción única sobre (`avatar`, `elemento_id`). `Tienda` agrupa el catálogo estético; cada `Elemento` tiene un precio en soles.
 
 ## Configuración
 
@@ -52,18 +52,35 @@ Desde `backend`, ejecuta `python manage.py test`. La prueba de voz procesa el ar
 - `GET /api/v1/content/levels/<nivel_id>/`
 - `PUT/PATCH /api/v1/content/levels/<nivel_id>/` (solo staff)
 - `GET /api/v1/content/exercises/`
-- `POST /api/v1/content/exercises/` (solo staff; acepta `opciones` y `audios` anidados)
-- `PUT/PATCH /api/v1/content/exercises/<ejercicio_id>/` (solo staff; no editable tras registrar intentos; `opciones` y `audios` se agregan/actualizan por ID sin borrar los omitidos)
+- `POST /api/v1/content/exercises/` (solo staff; acepta configuración anidada de sopa, unir y búsqueda, además de `opciones` y `audios`)
+- `GET /api/v1/content/exercises/<ejercicio_id>/` (jugadores reciben datos sin coordenadas/soluciones; staff recibe la configuración completa)
+- `PUT/PATCH /api/v1/content/exercises/<ejercicio_id>/` (solo staff; no editable tras registrar intentos)
+- `DELETE /api/v1/content/exercises/<ejercicio_id>/` (solo staff; responde `409` si hay intentos)
+- `GET /api/v1/sync/levels/<nivel_id>/validation/` (paquete explícito de claves para validación offline; no se incluye en el paquete normal)
 - `GET /api/v1/progress/levels/`
 - `POST /api/v1/progress/levels/<nivel_id>/start/`
 - `POST /api/v1/progress/attempts/submit/`
 - `POST /api/v1/progress/levels/<nivel_id>/finalize/`
+- `POST /api/v1/progress/levels/<nivel_id>/reset/` (reinicia el nivel actual y conserva sus intentos anteriores)
+- `GET /api/v1/progress/resets/` (historial de reinicios y avance previo)
 - `POST /api/v1/speech/evaluate/`
 - `GET /api/v1/sync/levels/<nivel_id>/package/`
 - `POST /api/v1/sync/attempts/`
 - `GET /api/v1/avatars/me/`
 - `POST /api/v1/avatars/me/` (crea el avatar del usuario; idempotente)
-- `POST /api/v1/avatars/elements/`
+- `GET /api/v1/avatars/shop/` (tiendas y elementos estéticos con sus precios)
+- `POST /api/v1/avatars/shop/elements/<elemento_id>/purchase/` (compra con soles)
+- `POST /api/v1/avatars/elements/` (alias compatible para comprar indicando `elemento_id`)
 - `PUT/PATCH /api/v1/avatars/elements/<avatar_elemento_id>/` (solo modifica elementos del usuario autenticado)
+
+Cada ejercicio otorga por defecto 10 soles al completarse correctamente por primera vez; se puede ajustar `recompensa_soles` al configurar el ejercicio. Los intentos incorrectos quedan registrados, devuelven retroalimentación y no dan soles. El saldo está en el avatar y la recompensa se registra una sola vez por jugador y ejercicio, incluso si se reintenta o se reinicia un nivel.
 - `GET /api/v1/avatars/badges/`
 - `GET /api/v1/analytics/dashboard/`
+
+Las configuraciones de `sopa_letras`, `unir_lineas` y `busqueda_objetos` se envían dentro del ejercicio. Si se omite una configuración o su colección en un `PATCH`, se conserva sin cambios. Si se incluye una colección especializada, esta se reemplaza por los elementos enviados; los UUID existentes actualizan elementos y los elementos omitidos se eliminan. `opciones` y `audios` conservan el comportamiento compatible de agregar/actualizar por UUID sin borrar los omitidos.
+
+Las respuestas normales para jugadores y el paquete offline omiten las respuestas correctas. Para validación local, el endpoint `/api/v1/sync/levels/<nivel_id>/validation/` entrega claves para selección (`opciones_correctas`), texto alternativo (`respuestas_aceptadas`, normalizadas con `trim` y comparación sin distinguir mayúsculas), sopa de letras, unir y búsqueda de objetos. Los ejercicios orales no se validan offline.
+
+El envío de `POST /api/v1/progress/attempts/submit/` varía por tipo: selección usa `opcion_seleccionada`; texto usa `respuesta_texto`; sopa usa `palabras_encontradas` con el UUID y coordenadas inicial/final; unir usa `respuestas_union` con el UUID del enunciado y las tres asociaciones; búsqueda usa `objetos_encontrados` con el UUID del objeto y la posición normalizada `x`/`y`. Los ejercicios orales se evalúan en `/api/v1/speech/evaluate/`. Se deben realizar en orden: un intento incorrecto devuelve `completado: false` y `retroalimentaciones`, permite repetir ese mismo ejercicio y no permite enviar el siguiente hasta resolverlo correctamente. El nivel solo se finaliza cuando todos sus ejercicios tienen un intento correcto; el backend no fija el número en cuatro, sino que valida todos los ejercicios configurados.
+
+El reinicio se realiza en el backend para mantener consistentes los intentos y el desbloqueo de niveles. Solo reinicia el nivel indicado si está disponible o en progreso: conserva intentos y registros anteriores, guarda cuántos ejercicios estaban completados y reinicia el contador del ciclo actual. No modifica la cuenta, los soles, las insignias ni los elementos del jugador.
