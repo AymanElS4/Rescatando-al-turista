@@ -2,7 +2,7 @@ import uuid
 from decimal import Decimal
 
 from django.db import transaction
-from django.db.models import Sum
+from django.db.models import Max, Sum
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, ValidationError
 
@@ -11,33 +11,40 @@ from apps.content.models import Ejercicio, Nivel
 
 from .models import (
     Intento,
+    IntentoOral,
     IntentoSeleccion,
     IntentoTextoAlternativo,
+    ObjetoEncontrado,
     ProgresoNivel,
     RecompensaEjercicio,
     RegistroNivel,
+    Retroalimentacion,
+    ReinicioProgreso,
+    ResultadoVerificacionOral,
 )
 
 
 class ProgressService:
     @staticmethod
     def get_or_create_progress(user, level):
+        first_level = Nivel.objects.order_by("numero").first()
         initial_state = (
             ProgresoNivel.Estado.DISPONIBLE
-            if level.numero == Nivel.objects.order_by("numero").first().numero
+            if first_level and level.pk == first_level.pk
             else ProgresoNivel.Estado.BLOQUEADO
         )
-        obj, _ = ProgresoNivel.objects.get_or_create(
+        progress, _ = ProgresoNivel.objects.get_or_create(
             jugador=user,
             nivel=level,
             defaults={"estado": initial_state},
         )
-        return obj
+        return progress
 
     @staticmethod
     @transaction.atomic
     def start_level(user, level):
         progress = ProgressService.get_or_create_progress(user, level)
+        progress = ProgresoNivel.objects.select_for_update().get(pk=progress.pk)
         if progress.estado == ProgresoNivel.Estado.BLOQUEADO:
             previous = Nivel.objects.filter(numero__lt=level.numero).order_by("-numero").first()
             if previous:
@@ -52,43 +59,257 @@ class ProgressService:
         return progress
 
     @staticmethod
-    @transaction.atomic
-    def submit_attempt(user, data, sync_status=Intento.EstadoSincronizacion.SINCRONIZADO):
-        exercise = data["ejercicio_obj"]
-        client_id = data.get("intento_id") or uuid.uuid4()
+    def _existing_attempt(user, exercise, client_id):
+        if not client_id:
+            return None
         existing = Intento.objects.filter(pk=client_id).first()
+        if not existing:
+            return None
+        if existing.jugador_id != user.pk:
+            raise ValidationError("El identificador de intento ya pertenece a otro usuario.")
+        if existing.ejercicio_id != exercise.pk:
+            raise ValidationError("El identificador de intento ya fue utilizado para otro ejercicio.")
+        existing.soles_ganados = 0
+        return existing
+
+    @staticmethod
+    def _score(correct, total):
+        if not total:
+            return Decimal("0.00")
+        return (Decimal(correct) * Decimal("100") / Decimal(total)).quantize(Decimal("0.01"))
+
+    @staticmethod
+    def _evaluate_exercise(exercise, data):
+        if exercise.tipo == Ejercicio.Tipo.SELECCION:
+            option = data["opcion_obj"]
+            is_correct = option.es_correcta
+            return {
+                "puntuacion": Decimal("100.00") if is_correct else Decimal("0.00"),
+                "es_correcto": is_correct,
+                "completado": is_correct,
+                "respuestas": {},
+                "retroalimentacion": None if is_correct else (
+                    option.explicacion_es or "Esa respuesta no es correcta. Revisa la explicación e inténtalo de nuevo."
+                ),
+            }
+
+        if exercise.tipo == Ejercicio.Tipo.TEXTO_ALTERNATIVO:
+            answer = data["respuesta_texto"].strip()
+            correct_option = next(
+                (
+                    option for option in exercise.opciones.all()
+                    if option.es_correcta and option.texto.strip().casefold() == answer.casefold()
+                ),
+                None,
+            )
+            is_correct = correct_option is not None
+            explanation = exercise.opciones.filter(
+                es_correcta=True,
+            ).exclude(explicacion_es="").values_list("explicacion_es", flat=True).first()
+            return {
+                "puntuacion": Decimal("100.00") if is_correct else Decimal("0.00"),
+                "es_correcto": is_correct,
+                "completado": is_correct,
+                "respuestas": {},
+                "retroalimentacion": None if is_correct else (
+                    explanation or "La respuesta no coincide. Inténtalo nuevamente."
+                ),
+            }
+
+        if exercise.tipo == Ejercicio.Tipo.SOPA_DE_LETRAS:
+            config = getattr(exercise, "sopa_letras", None)
+            words = list(config.palabras.all()) if config else []
+            if not words:
+                raise ValidationError({"ejercicio": "La sopa de letras no tiene palabras configuradas."})
+            answers = {item["palabra_id"]: item for item in data["palabras_encontradas"]}
+            correct_count = 0
+            incorrect_words = []
+            for word in words:
+                answer = answers.get(word.pk)
+                if not answer:
+                    incorrect_words.append(word)
+                    continue
+                direct = (
+                    answer["fila_inicio"] == word.fila_inicio
+                    and answer["columna_inicio"] == word.columna_inicio
+                    and answer["fila_fin"] == word.fila_fin
+                    and answer["columna_fin"] == word.columna_fin
+                )
+                reverse = (
+                    answer["fila_inicio"] == word.fila_fin
+                    and answer["columna_inicio"] == word.columna_fin
+                    and answer["fila_fin"] == word.fila_inicio
+                    and answer["columna_fin"] == word.columna_inicio
+                )
+                found = direct or reverse
+                correct_count += int(found)
+                if not found:
+                    incorrect_words.append(word)
+            is_correct = correct_count == len(words)
+            return {
+                "puntuacion": ProgressService._score(correct_count, len(words)),
+                "es_correcto": is_correct,
+                "completado": is_correct,
+                "respuestas": {
+                    "palabras_encontradas": [
+                        {key: str(value) for key, value in item.items()}
+                        for item in data["palabras_encontradas"]
+                    ],
+                },
+                "retroalimentacion": None if is_correct else (
+                    next((word.pista for word in incorrect_words if word.pista), "")
+                    or "Aún quedan palabras por encontrar. Corrige las selecciones e inténtalo de nuevo."
+                ),
+            }
+
+        if exercise.tipo == Ejercicio.Tipo.UNIR_CON_LINEAS:
+            config = getattr(exercise, "unir_lineas", None)
+            sentences = list(config.enunciados.select_related("solucion").all()) if config else []
+            if not sentences:
+                raise ValidationError({"ejercicio": "La actividad de unir no tiene enunciados configurados."})
+            answers = {item["enunciado_union_id"]: item for item in data["respuestas_union"]}
+            correct_count = 0
+            incorrect_sentences = []
+            for sentence in sentences:
+                answer = answers.get(sentence.pk)
+                if answer and (
+                    answer["personaje"] == sentence.solucion.personaje_id
+                    and answer["ocupacion"] == sentence.solucion.ocupacion_id
+                    and answer["lugar"] == sentence.solucion.lugar_id
+                ):
+                    correct_count += 1
+                else:
+                    incorrect_sentences.append(sentence)
+            is_correct = correct_count == len(sentences)
+            return {
+                "puntuacion": ProgressService._score(correct_count, len(sentences)),
+                "es_correcto": is_correct,
+                "completado": is_correct,
+                "respuestas": {
+                    "respuestas_union": [
+                        {key: str(value) for key, value in item.items()}
+                        for item in data["respuestas_union"]
+                    ],
+                },
+                "retroalimentacion": None if is_correct else (
+                    next(
+                        (
+                            sentence.solucion.explicacion_es
+                            for sentence in incorrect_sentences
+                            if sentence.solucion.explicacion_es
+                        ),
+                        "",
+                    )
+                    or "Algunas relaciones no son correctas. Revísalas e inténtalo de nuevo."
+                ),
+            }
+
+        if exercise.tipo == Ejercicio.Tipo.BUSCAR_OBJETOS:
+            config = getattr(exercise, "busqueda_objetos", None)
+            objects = list(config.objetos.all()) if config else []
+            if not objects:
+                raise ValidationError({"ejercicio": "La búsqueda no tiene objetos configurados."})
+            answers = {item["objeto_id"]: item for item in data["objetos_encontrados"]}
+            found_ids = []
+            missed_objects = []
+            for target in objects:
+                answer = answers.get(target.pk)
+                if not answer:
+                    missed_objects.append(target)
+                    continue
+                if (
+                    target.x <= answer["x"] <= target.x + target.ancho
+                    and target.y <= answer["y"] <= target.y + target.alto
+                ):
+                    found_ids.append(target.pk)
+                else:
+                    missed_objects.append(target)
+            complete = len(found_ids) == len(objects)
+            return {
+                "puntuacion": ProgressService._score(len(found_ids), len(objects)),
+                "es_correcto": complete,
+                "completado": complete,
+                "respuestas": {
+                    "objetos_encontrados": [
+                        {
+                            "objeto_id": str(item["objeto_id"]),
+                            "x": str(item["x"]),
+                            "y": str(item["y"]),
+                        }
+                        for item in data["objetos_encontrados"]
+                    ],
+                },
+                "objetos_validos": found_ids,
+                "retroalimentacion": None if complete else (
+                    next((target.pista for target in missed_objects if target.pista), "")
+                    or "Aún quedan objetos por encontrar. Sigue buscando e inténtalo de nuevo."
+                ),
+            }
+
+        raise ValidationError({"ejercicio": "Este tipo de ejercicio no admite este envío."})
+
+    @staticmethod
+    @transaction.atomic
+    def _record_attempt(
+        user,
+        exercise,
+        attempt_id,
+        score,
+        is_correct,
+        completed,
+        sync_status,
+        answers=None,
+        option=None,
+        answer_text=None,
+        oral_result=None,
+        found_object_ids=None,
+        feedback=None,
+    ):
+        existing = ProgressService._existing_attempt(user, exercise, attempt_id)
         if existing:
-            if existing.jugador_id != user.pk:
-                raise ValidationError("El identificador de intento ya pertenece a otro usuario.")
-            if existing.ejercicio_id != exercise.pk:
-                raise ValidationError("El identificador de intento ya fue utilizado para otro ejercicio.")
             return existing, False
 
         progress = ProgressService.get_or_create_progress(user, exercise.nivel)
+        progress = ProgresoNivel.objects.select_for_update().get(pk=progress.pk)
         if progress.estado == ProgresoNivel.Estado.BLOQUEADO:
             raise ValidationError("Este nivel todavía está bloqueado.")
+        if progress.estado == ProgresoNivel.Estado.COMPLETADO:
+            raise ValidationError("Este nivel ya está completado y no admite nuevos intentos.")
 
-        option = data.get("opcion_obj")
-        if exercise.tipo == Ejercicio.Tipo.SELECCION:
-            is_correct = bool(option and option.es_correcta)
-            score = Decimal("100.00") if is_correct else Decimal("0.00")
-        elif exercise.tipo == Ejercicio.Tipo.TEXTO_ALTERNATIVO:
-            answer = data.get("respuesta_texto", "").strip()
-            is_correct = any(
-                option.es_correcta and option.texto.strip().casefold() == answer.casefold()
-                for option in exercise.opciones.all()
+        player_attempts = Intento.objects.filter(
+            jugador=user,
+            ejercicio__nivel=exercise.nivel,
+        )
+        if progress.fecha_reinicio:
+            player_attempts = player_attempts.filter(fecha_hora__gt=progress.fecha_reinicio)
+        previous_exercise_ids = set(
+            Ejercicio.objects.filter(
+                nivel=exercise.nivel,
+                orden__lt=exercise.orden,
+            ).values_list("pk", flat=True)
+        )
+        completed_previous_ids = set(
+            player_attempts.filter(
+                ejercicio_id__in=previous_exercise_ids,
+                completado=True,
+            ).values_list("ejercicio_id", flat=True)
+        )
+        if previous_exercise_ids - completed_previous_ids:
+            raise ValidationError(
+                "Debes completar correctamente el ejercicio anterior antes de continuar."
             )
-            score = Decimal("100.00") if is_correct else Decimal("0.00")
-        else:
-            raise ValidationError("Los ejercicios orales deben enviarse al endpoint de evaluación de voz.")
+        if player_attempts.filter(ejercicio=exercise, completado=True).exists():
+            raise ValidationError("Este ejercicio ya fue completado.")
 
         attempt = Intento.objects.create(
-            intento_id=client_id,
+            intento_id=attempt_id or uuid.uuid4(),
             jugador=user,
             ejercicio=exercise,
             tipo_intento=exercise.tipo,
-            completado=True,
+            completado=completed,
+            es_correcto=is_correct,
             puntuacion=score,
+            respuestas=answers or {},
             estado_sincronizacion=sync_status,
         )
         if exercise.tipo == Ejercicio.Tipo.SELECCION:
@@ -97,57 +318,213 @@ class ProgressService:
                 opcion=option,
                 respuesta_correcta=is_correct,
             )
-        else:
+        elif exercise.tipo == Ejercicio.Tipo.TEXTO_ALTERNATIVO:
             IntentoTextoAlternativo.objects.create(
                 intento=attempt,
-                respuesta_texto=data.get("respuesta_texto", ""),
+                respuesta_texto=answer_text,
                 validacion_textual=is_correct,
             )
-
-        avatar, _ = Avatar.objects.get_or_create(jugador=user)
-        avatar = Avatar.objects.select_for_update().get(pk=avatar.pk)
-        reward, reward_created = RecompensaEjercicio.objects.get_or_create(
-            jugador=user,
-            ejercicio=exercise,
-            defaults={
-                "intento": attempt,
-                "monto_soles": exercise.recompensa_soles,
-            },
-        )
-        if reward_created:
-            avatar.soles += reward.monto_soles
-            avatar.save(update_fields=("soles", "actualizado_en"))
-        attempt.soles_ganados = reward.monto_soles if reward_created else 0
+        elif exercise.tipo == Ejercicio.Tipo.ORAL:
+            oral = IntentoOral.objects.create(
+                intento=attempt,
+                ubicacion_audio=oral_result["ubicacion_audio"],
+                transcripcion=oral_result["transcripcion"],
+                aceptado=is_correct,
+            )
+            ResultadoVerificacionOral.objects.create(
+                intento=oral,
+                puntuacion=score,
+                detalle_evaluacion=oral_result["detalle_evaluacion"],
+                evaluacion_fonetica=False,
+            )
+        elif exercise.tipo == Ejercicio.Tipo.BUSCAR_OBJETOS:
+            ObjetoEncontrado.objects.bulk_create(
+                ObjetoEncontrado(intento=attempt, objeto_id=object_id)
+                for object_id in found_object_ids or ()
+            )
+        if not is_correct:
+            Retroalimentacion.objects.create(
+                intento=attempt,
+                tipo="INCORRECTA",
+                mensaje_es=feedback or "La respuesta no es correcta. Revisa la explicación e inténtalo de nuevo.",
+            )
 
         if progress.estado == ProgresoNivel.Estado.DISPONIBLE:
             progress.estado = ProgresoNivel.Estado.EN_PROGRESO
             progress.fecha_inicio = progress.fecha_inicio or timezone.now()
             progress.save(update_fields=("estado", "fecha_inicio"))
+
+        soles_earned = 0
+        if completed:
+            avatar, _ = Avatar.objects.get_or_create(jugador=user)
+            avatar = Avatar.objects.select_for_update().get(pk=avatar.pk)
+            reward, reward_created = RecompensaEjercicio.objects.get_or_create(
+                jugador=user,
+                ejercicio=exercise,
+                defaults={
+                    "intento": attempt,
+                    "monto_soles": exercise.recompensa_soles,
+                },
+            )
+            if reward_created:
+                avatar.soles += reward.monto_soles
+                avatar.save(update_fields=("soles", "actualizado_en"))
+                soles_earned = reward.monto_soles
+
+        attempt.soles_ganados = soles_earned
         return attempt, True
 
     @staticmethod
     @transaction.atomic
-    def finalize_level(user, level):
-        progress = ProgresoNivel.objects.filter(jugador=user, nivel=level).first()
+    def submit_attempt(user, data, sync_status=Intento.EstadoSincronizacion.SINCRONIZADO):
+        exercise = data["ejercicio_obj"]
+        attempt_id = data.get("intento_id")
+        existing = ProgressService._existing_attempt(user, exercise, attempt_id)
+        if existing:
+            return existing, False
+
+        if exercise.tipo == Ejercicio.Tipo.ORAL:
+            raise ValidationError("Los ejercicios orales deben enviarse al endpoint de evaluación de voz.")
+
+        result = ProgressService._evaluate_exercise(exercise, data)
+        return ProgressService._record_attempt(
+            user=user,
+            exercise=exercise,
+            attempt_id=attempt_id,
+            score=result["puntuacion"],
+            is_correct=result["es_correcto"],
+            completed=result["completado"],
+            sync_status=sync_status,
+            answers=result["respuestas"],
+            option=data.get("opcion_obj"),
+            answer_text=data.get("respuesta_texto", ""),
+            found_object_ids=result.get("objetos_validos"),
+            feedback=result.get("retroalimentacion"),
+        )
+
+    @staticmethod
+    @transaction.atomic
+    def submit_oral_attempt(user, exercise, evaluation, transcription, audio_name, attempt_id=None):
+        return ProgressService._record_attempt(
+            user=user,
+            exercise=exercise,
+            attempt_id=attempt_id,
+            score=evaluation["score"],
+            is_correct=evaluation["score"] >= Decimal("80"),
+            completed=evaluation["score"] >= Decimal("80"),
+            sync_status=Intento.EstadoSincronizacion.SINCRONIZADO,
+            oral_result={
+                "ubicacion_audio": f"pending-storage/{audio_name}",
+                "transcripcion": transcription,
+                "detalle_evaluacion": "Comparación textual entre la transcripción y la frase esperada.",
+            },
+            feedback=(
+                None
+                if evaluation["score"] >= Decimal("80")
+                else "La evaluación no alcanzó el puntaje necesario. Escucha la frase e inténtalo nuevamente."
+            ),
+        )
+
+    @staticmethod
+    @transaction.atomic
+    def reset_level(user, level):
+        progress = ProgresoNivel.objects.select_for_update().filter(
+            jugador=user,
+            nivel=level,
+        ).first()
         if not progress:
             raise NotFound("No hay progreso registrado para este nivel.")
-        exercises = Ejercicio.objects.filter(nivel=level)
-        attempts = Intento.objects.filter(jugador=user, ejercicio__in=exercises)
-        total_score = attempts.aggregate(total=Sum("puntuacion"))["total"] or Decimal("0")
+        if progress.estado in (ProgresoNivel.Estado.BLOQUEADO, ProgresoNivel.Estado.COMPLETADO):
+            raise ValidationError("Solo se puede reiniciar el nivel actual disponible o en progreso.")
+
+        attempts = Intento.objects.filter(
+            jugador=user,
+            ejercicio__nivel=level,
+            completado=True,
+        )
+        if progress.fecha_reinicio:
+            attempts = attempts.filter(fecha_hora__gt=progress.fecha_reinicio)
+        completed_count = attempts.values("ejercicio_id").distinct().count()
+        total_exercises = Ejercicio.objects.filter(nivel=level).count()
+        best_scores = attempts.values("ejercicio_id").annotate(best_score=Max("puntuacion"))
+        total_score = sum((row["best_score"] for row in best_scores), Decimal("0"))
+
+        reset_record = ReinicioProgreso.objects.create(
+            jugador=user,
+            nivel=level,
+            nivel_numero=level.numero,
+            nivel_titulo=level.titulo,
+            estado_anterior=progress.estado,
+            ejercicios_completados=completed_count,
+            ejercicios_totales=total_exercises,
+            puntaje_acumulado=total_score,
+        )
+        progress.estado = ProgresoNivel.Estado.DISPONIBLE
+        progress.fecha_inicio = None
+        progress.fecha_finalizacion = None
+        progress.fecha_reinicio = reset_record.fecha_reinicio
+        progress.save(
+            update_fields=("estado", "fecha_inicio", "fecha_finalizacion", "fecha_reinicio")
+        )
+        return reset_record, progress
+
+    @staticmethod
+    @transaction.atomic
+    def finalize_level(user, level):
+        progress = ProgresoNivel.objects.select_for_update().filter(
+            jugador=user,
+            nivel=level,
+        ).first()
+        if not progress:
+            raise NotFound("No hay progreso registrado para este nivel.")
+        if progress.estado == ProgresoNivel.Estado.COMPLETADO:
+            record = RegistroNivel.objects.filter(
+                jugador=user,
+                nivel=level,
+            ).order_by("-fecha_finalizacion").first()
+            if record:
+                return record
+            raise ValidationError("El nivel figura como completado, pero no tiene un registro de finalización.")
+        if progress.estado == ProgresoNivel.Estado.BLOQUEADO:
+            raise ValidationError("Este nivel todavía está bloqueado.")
+
+        exercise_ids = list(Ejercicio.objects.filter(nivel=level).values_list("pk", flat=True))
+        if not exercise_ids:
+            raise ValidationError("No se puede completar un nivel sin ejercicios.")
+
+        attempts = Intento.objects.filter(
+            jugador=user,
+            ejercicio_id__in=exercise_ids,
+            completado=True,
+        )
+        if progress.fecha_reinicio:
+            attempts = attempts.filter(fecha_hora__gt=progress.fecha_reinicio)
+        completed_ids = set(attempts.values_list("ejercicio_id", flat=True).distinct())
+        pending_ids = [str(exercise_id) for exercise_id in exercise_ids if exercise_id not in completed_ids]
+        if pending_ids:
+            raise ValidationError({
+                "ejercicios_pendientes": pending_ids,
+                "detail": "Debes completar todos los ejercicios antes de finalizar el nivel.",
+            })
+
+        best_scores = attempts.values("ejercicio_id").annotate(best_score=Max("puntuacion"))
+        total_score = sum((row["best_score"] for row in best_scores), Decimal("0"))
+        correct_count = attempts.filter(es_correcto=True).values("ejercicio_id").distinct().count()
+        failed_attempts = Intento.objects.filter(
+            jugador=user,
+            ejercicio_id__in=exercise_ids,
+            es_correcto=False,
+        )
+        if progress.fecha_reinicio:
+            failed_attempts = failed_attempts.filter(fecha_hora__gt=progress.fecha_reinicio)
         record = RegistroNivel.objects.create(
             jugador=user,
             nivel=level,
             puntaje_total=total_score,
-            cantidad_aciertos=attempts.filter(seleccion__respuesta_correcta=True).count()
-            + attempts.filter(texto_alternativo__validacion_textual=True).count()
-            + attempts.filter(oral__aceptado=True).count(),
-            cantidad_errores=attempts.count()
-            - (
-                attempts.filter(seleccion__respuesta_correcta=True).count()
-                + attempts.filter(texto_alternativo__validacion_textual=True).count()
-                + attempts.filter(oral__aceptado=True).count()
-            ),
+            cantidad_aciertos=correct_count,
+            cantidad_errores=failed_attempts.count(),
         )
+
         progress.estado = ProgresoNivel.Estado.COMPLETADO
         progress.fecha_finalizacion = timezone.now()
         progress.save(update_fields=("estado", "fecha_finalizacion"))

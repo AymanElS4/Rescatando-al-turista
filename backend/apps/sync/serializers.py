@@ -33,7 +33,21 @@ class OfflineValidationPackageSerializer(serializers.ModelSerializer):
                 "tipo": exercise.tipo,
                 "recompensa_soles": exercise.recompensa_soles,
             }
-            if exercise.tipo == exercise.Tipo.SOPA_DE_LETRAS:
+            if exercise.tipo == exercise.Tipo.SELECCION:
+                item["opciones_correctas"] = [
+                    str(option_id)
+                    for option_id in exercise.opciones.filter(
+                        es_correcta=True,
+                    ).values_list("opcion_id", flat=True)
+                ]
+            elif exercise.tipo == exercise.Tipo.TEXTO_ALTERNATIVO:
+                item["respuestas_aceptadas"] = [
+                    answer.strip().casefold()
+                    for answer in exercise.opciones.filter(
+                        es_correcta=True,
+                    ).values_list("texto", flat=True)
+                ]
+            elif exercise.tipo == exercise.Tipo.SOPA_DE_LETRAS:
                 item["palabras"] = [
                     {
                         "palabra_id": str(word.palabra_id),

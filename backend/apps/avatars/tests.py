@@ -60,19 +60,21 @@ class AvatarCreationAPITests(TestCase):
             categoria="accesorio",
         )
         client = self.authenticated_client(owner, "secure-password-123")
+        self.assertFalse(element.equipado)
 
         response = client.patch(
             reverse(
                 "avatar-element-update",
                 kwargs={"avatar_elemento_id": element.avatar_elemento_id},
             ),
-            {"nombre": "Sombrero azul", "recurso_visual": "blue-hat.png"},
+            {"nombre": "Sombrero azul", "recurso_visual": "blue-hat.png", "equipado": True},
             format="json",
         )
 
         self.assertEqual(response.status_code, 200)
         element.refresh_from_db()
         self.assertEqual(element.nombre, "Sombrero azul")
+        self.assertTrue(element.equipado)
         self.assertEqual(element.elemento_id.recurso_visual, "hat.png")
 
         client = self.authenticated_client(other_user, "secure-password-123")

@@ -11,7 +11,7 @@ class AvatarElementoSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = AvatarElemento
-        fields = ("avatar_elemento_id", "elemento_id", "fecha_seleccion", "nombre", "categoria", "recurso_visual")
+        fields = ("avatar_elemento_id", "elemento_id", "fecha_seleccion", "nombre", "categoria", "equipado", "recurso_visual")
         read_only_fields = fields
 
 
@@ -29,6 +29,7 @@ class AvatarElementoUpdateSerializer(serializers.ModelSerializer):
             "fecha_seleccion",
             "nombre",
             "categoria",
+            "equipado",
             "recurso_visual",
         )
         read_only_fields = ("avatar_elemento_id", "elemento_id", "fecha_seleccion")

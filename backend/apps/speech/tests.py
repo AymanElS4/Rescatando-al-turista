@@ -8,6 +8,7 @@ from django.urls import reverse
 from rest_framework.test import APIClient
 
 from apps.content.models import Ejercicio, Nivel
+from apps.avatars.models import Avatar
 from apps.progress.models import Intento, IntentoOral, ResultadoVerificacionOral
 
 
@@ -77,6 +78,8 @@ class SpeechAPITests(TestCase):
             self.expected_transcription,
         )
         self.assertEqual(evaluation_response.data["puntuacion_coincidencia"], 100)
+        self.assertEqual(evaluation_response.data["soles_ganados"], 10)
+        self.assertEqual(Avatar.objects.get(jugador__email="speech@example.com").soles, 10)
 
         attempt = Intento.objects.get(
             intento_id=evaluation_response.data["intento_id"]

@@ -7,6 +7,7 @@ from .models import (
     IntentoTextoAlternativo,
     ProgresoNivel,
     RegistroNivel,
+    ReinicioProgreso,
     ResultadoVerificacionOral,
     Retroalimentacion,
 )
@@ -36,3 +37,4 @@ admin.site.register(IntentoTextoAlternativo)
 admin.site.register(IntentoOral)
 admin.site.register(ResultadoVerificacionOral)
 admin.site.register(Retroalimentacion)
+admin.site.register(ReinicioProgreso)

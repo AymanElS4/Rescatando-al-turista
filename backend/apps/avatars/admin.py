@@ -24,7 +24,8 @@ class ElementoAdmin(admin.ModelAdmin):
 
 @admin.register(AvatarElemento)
 class AvatarElementoAdmin(admin.ModelAdmin):
-    list_display = ("avatar", "elemento_id", "nombre", "categoria")
+    list_display = ("avatar", "elemento_id", "nombre", "categoria", "equipado")
+    list_filter = ("equipado", "categoria")
     search_fields = ("nombre", "categoria")
 
 

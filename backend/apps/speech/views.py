@@ -12,9 +12,8 @@ from .services.vosk_services import InvalidAudio, SpeechModelUnavailable, VoskSe
 
 from apps.progress.models import (
     Intento,
-    IntentoOral,
-    ResultadoVerificacionOral,
 )
+from apps.progress.serializers import RetroalimentacionSerializer
 from apps.progress.services import ProgressService
 
 
@@ -87,6 +86,8 @@ class EvaluateSpeechView(APIView):
             if existing:
                 if existing.jugador_id != request.user.pk:
                     return Response({"detail": "El identificador de intento pertenece a otro usuario."}, status=status.HTTP_400_BAD_REQUEST)
+                if existing.ejercicio_id != exercise.pk:
+                    return Response({"detail": "El identificador ya fue utilizado para otro ejercicio."}, status=status.HTTP_400_BAD_REQUEST)
                 oral = getattr(existing, "oral", None)
                 resultado = getattr(oral, "resultado_verificacion", None) if oral else None
                 return Response({
@@ -97,28 +98,23 @@ class EvaluateSpeechView(APIView):
                     "puntuacion_coincidencia": resultado.puntuacion if resultado else existing.puntuacion,
                     "evaluacion_fonetica": False,
                     "creado": False,
+                    "completado": existing.completado,
+                    "es_correcto": existing.es_correcto,
+                    "soles_ganados": 0,
+                    "retroalimentaciones": RetroalimentacionSerializer(
+                        existing.retroalimentaciones.all(),
+                        many=True,
+                    ).data,
                 }, status=status.HTTP_200_OK)
-        attempt = Intento.objects.create(
-            **({"intento_id": intento_id} if intento_id else {}),
-            jugador=request.user,
-            ejercicio=exercise,
-            tipo_intento=exercise.tipo,
-            completado=True,
-            puntuacion=evaluation["score"],
-            estado_sincronizacion=Intento.EstadoSincronizacion.SINCRONIZADO,
+        attempt, created = ProgressService.submit_oral_attempt(
+            request.user,
+            exercise,
+            evaluation,
+            transcription["text"],
+            audio.name,
+            attempt_id=intento_id,
         )
-        oral = IntentoOral.objects.create(
-            intento=attempt,
-            ubicacion_audio=f"pending-storage/{audio.name}",
-            transcripcion=transcription["text"],
-            aceptado=evaluation["score"] >= 80,
-        )
-        resultado = ResultadoVerificacionOral.objects.create(
-            intento=oral,
-            puntuacion=evaluation["score"],
-            detalle_evaluacion="Comparación textual entre la transcripción y la frase esperada.",
-            evaluacion_fonetica=False,
-        )
+        resultado = attempt.oral.resultado_verificacion
         return Response({
             "intento_id": attempt.intento_id,
             "resultado_id": resultado.resultado_id,
@@ -127,4 +123,12 @@ class EvaluateSpeechView(APIView):
             "puntuacion_coincidencia": evaluation["score"],
             "confianza_media": transcription["confidence"],
             "nota": "La puntuación mide coincidencia textual de la transcripción; no es una medición fonética.",
-        }, status=status.HTTP_201_CREATED)
+            "creado": created,
+            "completado": attempt.completado,
+            "es_correcto": attempt.es_correcto,
+            "soles_ganados": getattr(attempt, "soles_ganados", 0),
+            "retroalimentaciones": RetroalimentacionSerializer(
+                attempt.retroalimentaciones.all(),
+                many=True,
+            ).data,
+        }, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)

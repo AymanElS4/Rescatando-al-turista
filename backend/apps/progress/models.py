@@ -1,5 +1,4 @@
 import uuid
-
 from django.conf import settings
 from django.db import models
 from django.core.validators import MinValueValidator
@@ -32,6 +31,7 @@ class ProgresoNivel(models.Model):
     estado = models.CharField(max_length=20, choices=Estado.choices, default=Estado.BLOQUEADO)
     fecha_inicio = models.DateTimeField(null=True, blank=True)
     fecha_finalizacion = models.DateTimeField(null=True, blank=True)
+    fecha_reinicio = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         constraints = [
@@ -40,6 +40,33 @@ class ProgresoNivel(models.Model):
 
     def __str__(self):
         return f"{self.jugador} - {self.nivel}: {self.estado}"
+
+
+class ReinicioProgreso(models.Model):
+    reinicio_id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    jugador = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="reinicios_progreso",
+    )
+    nivel = models.ForeignKey(
+        "content.Nivel",
+        on_delete=models.PROTECT,
+        related_name="reinicios_progreso",
+    )
+    nivel_numero = models.SmallIntegerField()
+    nivel_titulo = models.CharField(max_length=120)
+    estado_anterior = models.CharField(max_length=20, choices=ProgresoNivel.Estado.choices)
+    ejercicios_completados = models.PositiveSmallIntegerField(default=0)
+    ejercicios_totales = models.PositiveSmallIntegerField(default=0)
+    puntaje_acumulado = models.DecimalField(max_digits=7, decimal_places=2, default=0)
+    fecha_reinicio = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-fecha_reinicio",)
+
+    def __str__(self):
+        return f"Reinicio de {self.jugador} - Nivel {self.nivel_numero}"
 
 
 class Intento(models.Model):
@@ -54,7 +81,9 @@ class Intento(models.Model):
     tipo_intento = models.CharField(max_length=30)
     fecha_hora = models.DateTimeField(auto_now_add=True)
     completado = models.BooleanField(default=False)
+    es_correcto = models.BooleanField(default=False)
     puntuacion = models.DecimalField(max_digits=6, decimal_places=2, default=0, validators=[MinValueValidator(0)])
+    respuestas = models.JSONField(default=dict, blank=True)
     estado_sincronizacion = models.CharField(
         max_length=20,
         choices=EstadoSincronizacion.choices,
@@ -111,8 +140,6 @@ class IntentoOral(models.Model):
     ubicacion_audio = models.CharField(max_length=255)
     transcripcion = models.TextField(blank=True)
     aceptado = models.BooleanField(default=False)
-
-
 
 
 class ResultadoVerificacionOral(models.Model):

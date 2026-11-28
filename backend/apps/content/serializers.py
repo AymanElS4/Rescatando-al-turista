@@ -81,6 +81,7 @@ class EjercicioCreateSerializer(serializers.ModelSerializer):
             "tipo",
             "orden",
             "enunciado",
+            "recompensa_soles",
             "instruccion",
             "obligatorio",
             "contenido",

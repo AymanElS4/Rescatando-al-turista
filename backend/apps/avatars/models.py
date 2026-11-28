@@ -52,6 +52,7 @@ class AvatarElemento(models.Model):
     fecha_seleccion = models.DateTimeField(auto_now_add=True)
     nombre = models.CharField(max_length=80)
     categoria = models.CharField(max_length=40)
+    equipado = models.BooleanField(default=False)
 
     class Meta:
         constraints = [

@@ -89,6 +89,64 @@ class SyncAPITests(TestCase):
         self.assertEqual(serialized_exercise["opciones"][0]["texto"], "Correcta")
         self.assertNotIn("es_correcta", serialized_exercise["opciones"][0])
 
+    def test_offline_validation_package_includes_selection_and_text_answers(self):
+        level = Nivel.objects.create(numero=1, titulo="Validación offline")
+        selection = self.create_selection_exercise(level, 1)
+        additional_correct_option = Opcion.objects.create(
+            ejercicio=selection,
+            texto="También correcta",
+            es_correcta=True,
+        )
+        Opcion.objects.create(
+            ejercicio=selection,
+            texto="Incorrecta",
+            es_correcta=False,
+        )
+        text_exercise = Ejercicio.objects.create(
+            nivel=level,
+            tipo=Ejercicio.Tipo.TEXTO_ALTERNATIVO,
+            orden=2,
+            enunciado="Escribe el saludo.",
+        )
+        Opcion.objects.create(
+            ejercicio=text_exercise,
+            texto="  Hola  ",
+            es_correcta=True,
+        )
+        Opcion.objects.create(
+            ejercicio=text_exercise,
+            texto="Buenos días",
+            es_correcta=True,
+        )
+        Opcion.objects.create(
+            ejercicio=text_exercise,
+            texto="Adiós",
+            es_correcta=False,
+        )
+
+        response = self.client.get(
+            reverse("offline-level-validation", kwargs={"nivel_id": level.nivel_id})
+        )
+
+        self.assertEqual(response.status_code, 200)
+        validation_by_type = {
+            exercise["tipo"]: exercise
+            for exercise in response.data["ejercicios"]
+        }
+        selection_validation = validation_by_type[Ejercicio.Tipo.SELECCION]
+        self.assertCountEqual(
+            selection_validation["opciones_correctas"],
+            [
+                str(selection.opciones.get(texto="Correcta").opcion_id),
+                str(additional_correct_option.opcion_id),
+            ],
+        )
+        text_validation = validation_by_type[Ejercicio.Tipo.TEXTO_ALTERNATIVO]
+        self.assertCountEqual(
+            text_validation["respuestas_aceptadas"],
+            ["hola", "buenos días"],
+        )
+
     def create_selection_exercise(self, level, order):
         exercise = Ejercicio.objects.create(
             nivel=level,
