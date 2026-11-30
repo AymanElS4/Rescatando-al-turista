@@ -9,6 +9,8 @@ from vosk import KaldiRecognizer, SetLogLevel
 model_path = settings.VOSK_MODEL_PATH
 
 SetLogLevel(-1)
+
+
 class SpeechModelUnavailable(Exception):
     pass
 
@@ -37,7 +39,7 @@ def _load_vosk_model(model_path: str):
     return Model(str(path))
 
 
-class VoskService:
+class VoiceService:
 
     def transcribe_wav(self, uploaded_file):
 

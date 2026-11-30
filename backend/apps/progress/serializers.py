@@ -102,18 +102,27 @@ class RespuestaUnionInputSerializer(serializers.Serializer):
 
 class ObjetoEncontradoInputSerializer(serializers.Serializer):
     objeto_id = serializers.UUIDField()
-    x = serializers.DecimalField(max_digits=6, decimal_places=5, min_value=0, max_value=1)
-    y = serializers.DecimalField(max_digits=6, decimal_places=5, min_value=0, max_value=1)
+    x = serializers.DecimalField(max_digits=6, decimal_places=5, min_value=0,
+                                 max_value=1)
+    y = serializers.DecimalField(max_digits=6, decimal_places=5, min_value=0,
+                                 max_value=1)
 
 
 class IntentoCreateSerializer(serializers.Serializer):
     intento_id = serializers.UUIDField(required=False)
     ejercicio = serializers.UUIDField()
-    opcion_seleccionada = serializers.UUIDField(required=False, allow_null=True)
+    opcion_seleccionada = serializers.UUIDField(required=False,
+                                                allow_null=True)
     respuesta_texto = serializers.CharField(required=False, allow_blank=True)
-    palabras_encontradas = PalabraEncontradaInputSerializer(many=True, required=False, allow_empty=False)
-    respuestas_union = RespuestaUnionInputSerializer(many=True, required=False, allow_empty=False)
-    objetos_encontrados = ObjetoEncontradoInputSerializer(many=True, required=False, allow_empty=False)
+    palabras_encontradas = PalabraEncontradaInputSerializer(many=True,
+                                                            required=False,
+                                                            allow_empty=False)
+    respuestas_union = RespuestaUnionInputSerializer(many=True,
+                                                     required=False,
+                                                     allow_empty=False)
+    objetos_encontrados = ObjetoEncontradoInputSerializer(many=True,
+                                                          required=False,
+                                                          allow_empty=False)
 
     def validate(self, attrs):
         try:
@@ -129,7 +138,8 @@ class IntentoCreateSerializer(serializers.Serializer):
         opcion_id = attrs.get("opcion_seleccionada")
         if ejercicio.tipo == Ejercicio.Tipo.SELECCION and opcion_id:
             try:
-                attrs["opcion_obj"] = Opcion.objects.get(opcion_id=opcion_id, ejercicio=ejercicio)
+                attrs["opcion_obj"] = Opcion.objects.get(opcion_id=opcion_id,
+                                                         ejercicio=ejercicio)
             except Opcion.DoesNotExist:
                 raise serializers.ValidationError({"opcion_seleccionada": "La opción no pertenece al ejercicio."})
         elif ejercicio.tipo == Ejercicio.Tipo.SELECCION:
@@ -186,7 +196,8 @@ class IntentoCreateSerializer(serializers.Serializer):
 
 
 class IntentoSerializer(serializers.ModelSerializer):
-    retroalimentaciones = RetroalimentacionSerializer(many=True, read_only=True)
+    retroalimentaciones = RetroalimentacionSerializer(many=True,
+                                                      read_only=True)
 
     class Meta:
         model = Intento
@@ -207,5 +218,6 @@ class IntentoSerializer(serializers.ModelSerializer):
 class ResultadoVerificacionOralSerializer(serializers.ModelSerializer):
     class Meta:
         model = ResultadoVerificacionOral
-        fields = ("resultado_id", "puntuacion", "detalle_evaluacion", "evaluacion_fonetica")
+        fields = ("resultado_id", "puntuacion", "detalle_evaluacion",
+                  "evaluacion_fonetica")
         read_only_fields = fields
