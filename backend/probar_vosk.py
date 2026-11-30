@@ -1,7 +1,7 @@
 import os
 import django
 
-# Inicializar Django antes de importar VoskService
+# Inicializar Django antes de importar VoiceService
 os.environ.setdefault(
     "DJANGO_SETTINGS_MODULE",
     "config.settings"

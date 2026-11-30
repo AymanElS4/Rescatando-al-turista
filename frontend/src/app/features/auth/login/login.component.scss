@@ -1,0 +1,246 @@
+:host {
+  display: block;
+  min-height: 100dvh;
+}
+
+.auth-page {
+  position: relative;
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  overflow-x: clip;
+  padding: clamp(16px, 4vh, 32px) 16px;
+  background: #e2e5e7;
+  color: #30383b;
+}
+
+.mountains {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: min(42vh, 360px);
+  min-height: 190px;
+  pointer-events: none;
+}
+
+.auth-content {
+  z-index: 1;
+  width: min(100%, 400px);
+  margin: auto;
+}
+
+.brand-title {
+  margin: 0 0 20px;
+  color: #364448;
+  font-size: clamp(22px, 5vw, 32px);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.auth-card {
+  padding: clamp(22px, 5vw, 30px);
+  border: 1px solid #d0d5d7;
+  border-radius: 12px;
+  background: #f8f9f9;
+  box-shadow: 0 8px 24px rgb(52 64 68 / 10%);
+}
+
+.form-heading {
+  margin-bottom: 24px;
+  text-align: center;
+}
+
+.form-heading h2 {
+  margin: 0 0 7px;
+  color: #30383b;
+  font-size: 23px;
+  font-weight: 650;
+}
+
+.form-heading p {
+  margin: 0;
+  color: #737e82;
+  font-size: 13px;
+}
+
+.field-label {
+  display: block;
+  margin: 17px 0 7px;
+  color: #465255;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.text-input {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 12px;
+  border: 1px solid #cbd1d3;
+  border-radius: 7px;
+  outline: none;
+  background: #fff;
+  color: #30383b;
+  font-size: 16px;
+}
+
+.text-input::placeholder {
+  color: #a0a9ac;
+}
+
+.text-input:focus {
+  border-color: #687e82;
+  box-shadow: 0 0 0 3px rgb(104 126 130 / 15%);
+}
+
+.password-field {
+  position: relative;
+}
+
+.password-field .text-input {
+  padding-right: 76px;
+}
+
+.password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 11px;
+  padding: 4px;
+  transform: translateY(-50%);
+  border: 0;
+  background: transparent;
+  color: #546d71;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.field-error {
+  display: block;
+  margin-top: 5px;
+  color: #a6453c;
+  font-size: 12px;
+}
+
+.form-error {
+  margin: 16px 0 0;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: #f8e9e7;
+  color: #973d35;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.submit-button {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 23px;
+  border: 0;
+  border-radius: 7px;
+  background: #526d71;
+  color: #fff;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.submit-button:hover:not(:disabled) {
+  background: #40595d;
+}
+
+.submit-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.submit-button:focus-visible,
+.password-toggle:focus-visible,
+.form-switch button:focus-visible {
+  outline: 3px solid rgb(82 109 113 / 35%);
+  outline-offset: 3px;
+}
+
+.form-switch {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+  margin-top: 20px;
+  color: #707a7d;
+  font-size: 13px;
+}
+
+.form-switch button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #435f63;
+  cursor: pointer;
+  font-size: inherit;
+  font-weight: 650;
+}
+
+.session-check {
+  display: flex;
+  min-height: 170px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: #667276;
+  font-size: 13px;
+}
+
+.spinner {
+  width: 17px;
+  height: 17px;
+  border: 2px solid #d2d9da;
+  border-top-color: #526d71;
+  border-radius: 50%;
+  animation: spin 700ms linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 420px) {
+  .mountains {
+    height: 32vh;
+    min-height: 160px;
+  }
+
+  .brand-title {
+    margin-bottom: 16px;
+  }
+
+  .auth-card {
+    padding: 22px 18px;
+  }
+}
+
+@media (max-height: 600px) {
+  .auth-page {
+    place-items: start center;
+  }
+
+  .mountains {
+    height: 28vh;
+    min-height: 130px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,17 +1,29 @@
-import { AfterViewInit, Component, ElementRef, OnDestroy, ViewChild } from "@angular/core";
+import { AfterViewInit, Component, ElementRef, OnDestroy, ViewChild, inject } from "@angular/core";
+import { Router, RouterLink } from "@angular/router";
 import Phaser from "phaser";
+import { AuthService } from "../../core/auth/auth.service";
 import { GameScene } from "./game-scene";
 
 @Component({
   selector: "app-phaser-game",
   standalone: true,
-  template: '<div #gameHost class="game-host"></div>',
+  imports: [RouterLink],
+  templateUrl: "./game.html",
+  styleUrl: "./game.scss",
 })
 export class PhaserGameComponent implements AfterViewInit, OnDestroy {
+  protected readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+
   @ViewChild("gameHost", { static: true })
   private gameHost!: ElementRef<HTMLDivElement>;
 
   private game?: Phaser.Game;
+
+  logout(): void {
+    this.auth.logout();
+    void this.router.navigate(["/login"]);
+  }
 
   ngAfterViewInit(): void {
     this.game = new Phaser.Game({

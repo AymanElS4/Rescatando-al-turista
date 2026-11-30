@@ -1,18 +1,39 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Game } from './game';
+import { provideRouter } from '@angular/router';
+import { AuthService } from '../../core/auth/auth.service';
+import { PhaserGameComponent } from './game';
+import { vi } from 'vitest';
 
-describe('Game', () => {
-  let component: Game;
-  let fixture: ComponentFixture<Game>;
+vi.mock('phaser', () => ({
+  default: {
+    AUTO: 'AUTO',
+    Scale: { FIT: 'FIT', CENTER_BOTH: 'CENTER_BOTH' },
+    Scene: class {},
+    Game: class {
+      destroy(): void {}
+    },
+  },
+}));
+
+describe('PhaserGameComponent', () => {
+  let component: PhaserGameComponent;
+  let fixture: ComponentFixture<PhaserGameComponent>;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [Game],
+      imports: [PhaserGameComponent],
+      providers: [
+        provideRouter([]),
+        {
+          provide: AuthService,
+          useValue: { currentUser: () => null, logout: () => undefined },
+        },
+      ],
     }).compileComponents();
 
-    fixture = TestBed.createComponent(Game);
+    fixture = TestBed.createComponent(PhaserGameComponent);
     component = fixture.componentInstance;
-    await fixture.whenStable();
+    fixture.detectChanges();
   });
 
   it('should create', () => {

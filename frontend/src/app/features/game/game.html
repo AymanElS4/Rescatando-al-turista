@@ -1,2 +1,20 @@
-<p>game works!</p>
-<div #gameHost class="game-host"></div>
+<main class="adventure-page">
+  <header class="adventure-header">
+    <a class="adventure-brand" routerLink="/aventura">
+      <span class="adventure-mark" aria-hidden="true">✦</span>
+      <span>Rescatando <strong>al turista</strong></span>
+    </a>
+    <div class="account-menu">
+      <span class="account-avatar" aria-hidden="true">{{ auth.currentUser()?.nombre?.charAt(0) || 'A' }}</span>
+      <span class="account-name">{{ auth.currentUser()?.nombre }}</span>
+      <button type="button" class="logout-button" (click)="logout()">Cerrar sesión</button>
+    </div>
+  </header>
+
+  <section class="adventure-content">
+    <span class="session-label"><i></i> SESIÓN INICIADA</span>
+    <h1>¡Qué bueno verte, {{ auth.currentUser()?.nombre }}!</h1>
+    <p>Tu cuenta está lista. Continúa descubriendo el Perú, un reto a la vez.</p>
+    <div #gameHost class="game-host" aria-label="Área de juego"></div>
+  </section>
+</main>

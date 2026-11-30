@@ -457,7 +457,7 @@ class ProgressWorkflowAPITests(TestCase):
 
         with (
             patch(
-                "apps.speech.views.VoskService.transcribe_wav",
+                "apps.speech.views.VoiceService.transcribe_wav",
                 return_value={"text": "hola", "confidence": 0.9},
             ),
             patch(
@@ -480,7 +480,7 @@ class ProgressWorkflowAPITests(TestCase):
 
         with (
             patch(
-                "apps.speech.views.VoskService.transcribe_wav",
+                "apps.speech.views.VoiceService.transcribe_wav",
                 return_value={"text": "hola", "confidence": 0.9},
             ),
             patch(

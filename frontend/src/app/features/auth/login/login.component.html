@@ -1,0 +1,87 @@
+<main class="auth-page">
+  <svg class="mountains" viewBox="0 0 1440 420" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <path d="M0 245 170 130l105 88 190-165 160 185 190-120 150 122 210-174 265 176v178H0Z" fill="#c2c9cb"/>
+    <path d="m0 300 210-145 170 125 205-157 165 166 188-128 170 133 210-159 122 92v188H0Z" fill="#9daaad"/>
+    <path d="m0 340 190-116 150 93 215-122 185 122 176-104 177 107 190-126 157 93v133H0Z" fill="#78898d"/>
+    <path d="m0 365 195-84 163 75 225-97 200 98 174-78 167 78 193-91 155 70v121H0Z" fill="#586f73"/>
+  </svg>
+
+  <section class="auth-content" aria-labelledby="brand-title">
+    <h1 id="brand-title" class="brand-title">Rescatando al turista</h1>
+
+    <div class="auth-card">
+      @if (isCheckingSession) {
+        <div class="session-check" role="status">
+          <span class="spinner"></span>
+          <span>Comprobando tu sesión...</span>
+        </div>
+      } @else {
+        <div class="form-heading">
+          <h2>{{ mode === 'login' ? 'Iniciar sesión' : 'Crear cuenta' }}</h2>
+          <p>{{ mode === 'login' ? 'Ingresa con tu correo y contraseña.' : 'Completa tus datos para comenzar.' }}</p>
+        </div>
+
+        <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+          @if (mode === 'register') {
+            <label class="field-label" for="nombre">Nombre</label>
+            <input id="nombre" class="text-input" type="text" formControlName="nombre" placeholder="Tu nombre" autocomplete="name" maxlength="100">
+            @if (form.controls.nombre.touched && form.controls.nombre.invalid) {
+              <span class="field-error">Escribe tu nombre para crear la cuenta.</span>
+            }
+          }
+
+          <label class="field-label" for="email">Correo electrónico</label>
+          <input id="email" class="text-input" type="email" formControlName="email" placeholder="tu@correo.com" autocomplete="email" inputmode="email">
+          @if (form.controls.email.touched && form.controls.email.invalid) {
+            <span class="field-error">
+              {{ form.controls.email.hasError('required') ? 'El correo es obligatorio.' : 'Escribe un correo válido.' }}
+            </span>
+          }
+
+          <label class="field-label" for="password">Contraseña</label>
+          <div class="password-field">
+            <input id="password" class="text-input" [type]="showPassword ? 'text' : 'password'" formControlName="password" placeholder="Contraseña" [autocomplete]="mode === 'login' ? 'current-password' : 'new-password'">
+            <button class="password-toggle" type="button" (click)="showPassword = !showPassword" [attr.aria-label]="showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'">
+              {{ showPassword ? 'Ocultar' : 'Mostrar' }}
+            </button>
+          </div>
+          @if (form.controls.password.touched && form.controls.password.invalid) {
+            <span class="field-error">
+              @if (form.controls.password.hasError('required')) {
+                La contraseña es obligatoria.
+              } @else {
+                Usa al menos 8 caracteres.
+              }
+            </span>
+          }
+
+          @if (mode === 'register') {
+            <label class="field-label" for="confirm-password">Repite tu contraseña</label>
+            <input id="confirm-password" class="text-input" [type]="showPassword ? 'text' : 'password'" formControlName="confirmPassword" placeholder="Repite tu contraseña" autocomplete="new-password">
+            @if (form.controls.confirmPassword.touched && form.controls.confirmPassword.invalid) {
+              <span class="field-error">Confirma tu contraseña.</span>
+            }
+          }
+
+          @if (errorMessage) {
+            <p class="form-error" role="alert">{{ errorMessage }}</p>
+          }
+
+          <button class="submit-button" type="submit" [disabled]="isSubmitting || form.invalid">
+            {{ isSubmitting ? (mode === 'login' ? 'Ingresando...' : 'Creando cuenta...') : (mode === 'login' ? 'Iniciar sesión' : 'Crear cuenta') }}
+          </button>
+        </form>
+
+        <div class="form-switch">
+          @if (mode === 'login') {
+            <span>¿No tienes cuenta?</span>
+            <button type="button" (click)="setMode('register')">Regístrate</button>
+          } @else {
+            <span>¿Ya tienes una cuenta?</span>
+            <button type="button" (click)="setMode('login')">Inicia sesión</button>
+          }
+        </div>
+      }
+    </div>
+  </section>
+</main>
