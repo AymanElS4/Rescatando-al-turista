@@ -17,6 +17,14 @@ export const routes: Routes = [
         (component) => component.PhaserGameComponent,
       ),
   },
+  {
+    path: 'configuracion',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/settings/settings').then(
+        (component) => component.SettingsComponent,
+      ),
+  },
   { path: '', pathMatch: 'full', redirectTo: 'login' },
   { path: '**', redirectTo: 'login' },
 ];

@@ -1,0 +1,122 @@
+<main class="settings-page">
+  <header class="settings-header">
+    <a class="settings-brand" routerLink="/aventura">
+      <span class="settings-mark" aria-hidden="true">✦</span>
+      <span>Rescatando <strong>al turista</strong></span>
+    </a>
+
+    <div class="settings-account">
+      <span class="account-avatar" aria-hidden="true">
+        {{ auth.currentUser()?.nombre?.charAt(0) || 'A' }}
+      </span>
+      <span class="account-name">{{ auth.currentUser()?.nombre }}</span>
+      <a class="back-button" routerLink="/aventura">Volver a la aventura</a>
+      <button type="button" class="logout-button" (click)="logout()">Cerrar sesión</button>
+    </div>
+  </header>
+
+  <section class="settings-content" aria-labelledby="settings-title">
+    <div class="settings-intro">
+      <span class="eyebrow">PREFERENCIAS DEL JUEGO</span>
+      <h1 id="settings-title">Configuración</h1>
+      <p>Adapta la experiencia a tu gusto. Los cambios se guardan en este dispositivo.</p>
+    </div>
+
+    @if (gameSettings.error(); as error) {
+      <p class="settings-error" role="alert">{{ error }}</p>
+    }
+
+    <section class="settings-card" aria-labelledby="audio-title">
+      <div class="card-heading">
+        <div>
+          <h2 id="audio-title">Sonido</h2>
+          <p>Controla los efectos de audio del juego.</p>
+        </div>
+      </div>
+
+      <div class="setting-row">
+        <div class="setting-copy">
+          <span class="setting-title">Efectos de sonido</span>
+          <span class="setting-description">Activa o silencia los sonidos del juego.</span>
+        </div>
+        <button
+          type="button"
+          class="setting-switch"
+          [class.setting-switch--active]="gameSettings.preferences().soundEnabled"
+          [attr.aria-pressed]="gameSettings.preferences().soundEnabled"
+          (click)="toggleSound()"
+        >
+          <span class="switch-indicator" aria-hidden="true"></span>
+          <span>{{ gameSettings.preferences().soundEnabled ? 'Activado' : 'Silenciado' }}</span>
+        </button>
+      </div>
+
+      <div class="volume-row">
+        <label for="sound-volume">Volumen</label>
+        <div class="volume-control">
+          <input
+            #volume
+            id="sound-volume"
+            type="range"
+            min="0"
+            max="100"
+            step="1"
+            [value]="gameSettings.preferences().sfxVolume * 100"
+            [disabled]="!gameSettings.preferences().soundEnabled"
+            [attr.aria-valuetext]="(gameSettings.preferences().sfxVolume * 100) + '%'"
+            (input)="updateVolume(volume.value)"
+          />
+          <output for="sound-volume">
+            {{ gameSettings.preferences().soundEnabled
+              ? (gameSettings.preferences().sfxVolume * 100) + '%'
+              : '—' }}
+          </output>
+        </div>
+      </div>
+      <p class="card-note">El volumen se aplicará al audio del juego cuando esté disponible.</p>
+    </section>
+
+    <section class="settings-card" aria-labelledby="display-title">
+      <div class="card-heading">
+        <div>
+          <h2 id="display-title">Vista de juego</h2>
+          <p>Previsualiza el diseño en un marco de teléfono.</p>
+        </div>
+      </div>
+
+      <div class="setting-row">
+        <div class="setting-copy">
+          <span class="setting-title">Marco de celular</span>
+          <span class="setting-description">
+            Limita la vista de aventura a un formato similar al de un teléfono.
+          </span>
+        </div>
+        <button
+          type="button"
+          class="setting-switch"
+          [class.setting-switch--active]="gameSettings.preferences().phoneFrameView"
+          [attr.aria-pressed]="gameSettings.preferences().phoneFrameView"
+          (click)="togglePhoneFrame()"
+        >
+          <span class="switch-indicator" aria-hidden="true"></span>
+          <span>{{ gameSettings.preferences().phoneFrameView ? 'Activado' : 'Desactivado' }}</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="controls-card" aria-labelledby="controls-title">
+      <div>
+        <span class="eyebrow">AYUDA</span>
+        <h2 id="controls-title">Controles</h2>
+      </div>
+      <p>Los controles de movimiento e interacción se mostrarán aquí cuando las actividades del juego estén conectadas.</p>
+    </section>
+
+    <div class="settings-footer">
+      <button type="button" class="restore-button" (click)="restoreDefaults()">
+        Restaurar ajustes predeterminados
+      </button>
+      <a class="continue-button" routerLink="/aventura">Volver a la aventura</a>
+    </div>
+  </section>
+</main>

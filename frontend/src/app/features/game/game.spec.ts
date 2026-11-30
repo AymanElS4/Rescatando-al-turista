@@ -10,6 +10,8 @@ vi.mock('phaser', () => ({
     Scale: { FIT: 'FIT', CENTER_BOTH: 'CENTER_BOTH' },
     Scene: class {},
     Game: class {
+      events = { once: vi.fn() };
+      sound = { mute: false, volume: 1 };
       destroy(): void {}
     },
   },
