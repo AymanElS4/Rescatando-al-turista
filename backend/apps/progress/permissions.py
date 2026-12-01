@@ -1,5 +1,6 @@
 from rest_framework.permissions import BasePermission, SAFE_METHODS
 
+
 class IsOwnerOrReadOnly(BasePermission):
     """Permite lectura y escritura únicamente sobre objetos del usuario autenticado."""
     def has_object_permission(self, request, view, obj):

@@ -20,6 +20,44 @@ Aplicaciones:
 
 ## Configuración
 
+### Frontend
+
+```powershell
+cd frontend
+npm install
+npm start
+```
+
+La aplicación se sirve en `http://localhost:4200` y consume la API en
+`http://localhost:8000/api/v1`. Para otra dirección del backend, actualiza
+`frontend/src/environments/environment.ts`. El inicio de sesión usa el correo
+electrónico y la contraseña de la cuenta; también permite crear una cuenta y
+mantiene la sesión con tokens JWT.
+
+### PWA instalable
+
+Ejecuta `npm run build` y publica el contenido de `frontend/dist/frontend/browser`
+en un servidor HTTPS. En Android o escritorio, usa la opción **Instalar app**
+del navegador; en iOS, abre **Compartir > Añadir a pantalla de inicio**. El modo
+de desarrollo (`npm start`) no registra el service worker.
+
+El service worker precarga la aplicación y sus iconos, y guarda los recursos
+estáticos cuando se usan. No almacena respuestas privadas de la API ni tokens.
+La pantalla actual puede abrirse como PWA sin conexión, pero el juego todavía no
+tiene actividades para jugar ni progreso offline; el backend ya ofrece paquetes
+de nivel y sincronización de intentos para conectar cuando se definan.
+
+### Añadir contenido después
+
+Las pantallas se organizan por funcionalidad bajo
+`frontend/src/app/features/` y se cargan de forma diferida desde
+`frontend/src/app/app.routes.ts`. Añade cada pantalla o tipo de actividad en su
+propia carpeta/feature y conecta sus datos mediante servicios; así el contenido
+no queda acoplado a la pantalla de acceso ni al componente raíz. Los recursos
+estáticos nuevos se incorporan al build de la PWA automáticamente.
+
+### Backend
+
 ```powershell
 cd backend
 python -m pip install django djangorestframework djangorestframework-simplejwt django-cors-headers
@@ -34,6 +72,9 @@ Variables opcionales:
 - `CORS_ALLOWED_ORIGINS`
 - `SUPABASE_URL`, `SUPABASE_BUCKET`, `SUPABASE_SERVICE_ROLE_KEY`
 - `VOSK_MODEL_PATH`
+
+El origen `http://localhost:4200` ya está permitido por defecto para el frontend.
+Si defines `CORS_ALLOWED_ORIGINS`, incluye allí el origen desde el que sirves Angular.
 
 No se requiere Supabase ni PostgreSQL para el modo SQLite local. Vosk requiere un modelo local configurado; si no existe, la API devuelve `503` sin simular una evaluación fonética.
 

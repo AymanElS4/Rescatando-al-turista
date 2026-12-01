@@ -1,17 +1,17 @@
 import os
 import django
 
-# Inicializar Django antes de importar VoskService
+# Inicializar Django antes de importar VoiceService
 os.environ.setdefault(
     "DJANGO_SETTINGS_MODULE",
     "config.settings"
 )
 
 django.setup()
-from apps.speech.services.vosk_services import VoskService
+from backend.apps.speech.services.voice_services import VoiceService
 
 # Probar el audio
 with open("record_out.wav", "rb") as archivo:
-    resultado = VoskService().transcribe_wav(archivo)
+    resultado = VoiceService().transcribe_wav(archivo)
 
 print("Resultado:", resultado)

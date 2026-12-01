@@ -8,7 +8,7 @@ from rest_framework.views import APIView
 
 from .serializers import AudioEvaluationInputSerializer
 from .services.speech_evaluator import SpeechEvaluator
-from .services.vosk_services import InvalidAudio, SpeechModelUnavailable, VoskService
+from .services.voice_services import InvalidAudio, SpeechModelUnavailable, VoiceService
 
 from apps.progress.models import (
     Intento,
@@ -43,7 +43,7 @@ class ReconocerAudioView(APIView):
             )
 
         try:
-            result = VoskService().transcribe_wav(audio)
+            result = VoiceService().transcribe_wav(audio)
         except InvalidAudio as exc:
             return Response(
                 {"error": str(exc)},
@@ -73,13 +73,16 @@ class EvaluateSpeechView(APIView):
         # Verifica que el jugador tenga permiso de iniciar este nivel.
         ProgressService.start_level(request.user, exercise.nivel)
         try:
-            transcription = VoskService().transcribe_wav(audio)
+            transcription = VoiceService().transcribe_wav(audio)
         except SpeechModelUnavailable as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+            return Response({"detail": str(exc)},
+                            status=status.HTTP_503_SERVICE_UNAVAILABLE)
         except InvalidAudio as exc:
-            return Response({"audio": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"audio": str(exc)},
+                            status=status.HTTP_400_BAD_REQUEST)
 
-        evaluation = SpeechEvaluator().evaluate(exercise.enunciado, transcription["text"])
+        evaluation = SpeechEvaluator().evaluate(exercise.enunciado,
+                                                transcription["text"])
         intento_id = serializer.validated_data.get("intento_id")
         if intento_id:
             existing = Intento.objects.filter(intento_id=intento_id).first()

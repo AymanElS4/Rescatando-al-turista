@@ -48,7 +48,8 @@ class ProgressService:
         if progress.estado == ProgresoNivel.Estado.BLOQUEADO:
             previous = Nivel.objects.filter(numero__lt=level.numero).order_by("-numero").first()
             if previous:
-                previous_progress = ProgresoNivel.objects.filter(jugador=user, nivel=previous).first()
+                previous_progress = ProgresoNivel.objects.filter(jugador=user,
+                                                                 nivel=previous).first()
                 if not previous_progress or previous_progress.estado != ProgresoNivel.Estado.COMPLETADO:
                     raise ValidationError("Debes completar el nivel anterior antes de iniciar este nivel.")
         if progress.estado == ProgresoNivel.Estado.COMPLETADO:
@@ -89,7 +90,8 @@ class ProgressService:
                 "completado": is_correct,
                 "respuestas": {},
                 "retroalimentacion": None if is_correct else (
-                    option.explicacion_es or "Esa respuesta no es correcta. Revisa la explicación e inténtalo de nuevo."
+                    option.explicacion_es or "Esa respuesta no es correcta. "
+                    "Revisa la explicación e inténtalo de nuevo."
                 ),
             }
 
@@ -105,7 +107,8 @@ class ProgressService:
             is_correct = correct_option is not None
             explanation = exercise.opciones.filter(
                 es_correcta=True,
-            ).exclude(explicacion_es="").values_list("explicacion_es", flat=True).first()
+            ).exclude(explicacion_es="").values_list("explicacion_es",
+                                                     flat=True).first()
             return {
                 "puntuacion": Decimal("100.00") if is_correct else Decimal("0.00"),
                 "es_correcto": is_correct,
@@ -226,7 +229,8 @@ class ProgressService:
                     missed_objects.append(target)
             complete = len(found_ids) == len(objects)
             return {
-                "puntuacion": ProgressService._score(len(found_ids), len(objects)),
+                "puntuacion": ProgressService._score(len(found_ids),
+                                                     len(objects)),
                 "es_correcto": complete,
                 "completado": complete,
                 "respuestas": {
@@ -265,7 +269,8 @@ class ProgressService:
         found_object_ids=None,
         feedback=None,
     ):
-        existing = ProgressService._existing_attempt(user, exercise, attempt_id)
+        existing = ProgressService._existing_attempt(user, exercise,
+                                                     attempt_id)
         if existing:
             return existing, False
 
@@ -379,7 +384,8 @@ class ProgressService:
     def submit_attempt(user, data, sync_status=Intento.EstadoSincronizacion.SINCRONIZADO):
         exercise = data["ejercicio_obj"]
         attempt_id = data.get("intento_id")
-        existing = ProgressService._existing_attempt(user, exercise, attempt_id)
+        existing = ProgressService._existing_attempt(user, exercise,
+                                                     attempt_id)
         if existing:
             return existing, False
 
@@ -531,7 +537,8 @@ class ProgressService:
 
         next_level = Nivel.objects.filter(numero__gt=level.numero).order_by("numero").first()
         if next_level:
-            next_progress = ProgressService.get_or_create_progress(user, next_level)
+            next_progress = ProgressService.get_or_create_progress(user,
+                                                                   next_level)
             if next_progress.estado == ProgresoNivel.Estado.BLOQUEADO:
                 next_progress.estado = ProgresoNivel.Estado.DISPONIBLE
                 next_progress.save(update_fields=("estado",))
