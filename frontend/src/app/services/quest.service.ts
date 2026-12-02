@@ -90,15 +90,34 @@ export class QuestService {
   public activeActivityModal = signal<ActivityModalType>('none');
   public activeDialogueNpcId = signal<string | null>(null);
   public activeDialogueNodeId = signal<string | null>(null);
+  public pendingLevelSelectReturn = signal<boolean>(false);
 
   constructor() {
-    this.suitcasesVisible.set(this.quest().currentStepIndex === 1);
+    this.syncFromQuest();
 
     effect(() => {
       try {
         localStorage.setItem('rpg_quest', JSON.stringify(this.quest()));
       } catch {}
     });
+  }
+
+  public syncFromQuest(): void {
+    const q = this.quest();
+    const backpackFound =
+      q.status === 'completed' ||
+      q.currentStepIndex >= 2 ||
+      Boolean(q.steps[1]?.isCompleted);
+    this.hasFoundBackpack.set(backpackFound);
+    this.suitcasesVisible.set(q.currentStepIndex === 1 && !backpackFound && q.status !== 'completed');
+  }
+
+  public requestLevelSelectReturn(): void {
+    this.pendingLevelSelectReturn.set(true);
+  }
+
+  public clearLevelSelectReturn(): void {
+    this.pendingLevelSelectReturn.set(false);
   }
 
   private loadQuest(): Quest {
@@ -121,6 +140,7 @@ export class QuestService {
     this.activeActivityModal.set('none');
     this.activeDialogueNpcId.set(null);
     this.activeDialogueNodeId.set(null);
+    this.pendingLevelSelectReturn.set(false);
     try {
       localStorage.removeItem('rpg_quest');
     } catch {}
@@ -130,22 +150,34 @@ export class QuestService {
     this.activeDialogueNpcId.set(npcId);
     if (nodeId) {
       this.activeDialogueNodeId.set(nodeId);
-    } else {
-      const stepIdx = this.quest().currentStepIndex;
-      if (npcId === 'john') {
-        if (stepIdx === 0) this.activeDialogueNodeId.set('start');
-        else if (stepIdx === 1) this.activeDialogueNodeId.set('waiting_for_bag');
-        else if (stepIdx === 2) this.activeDialogueNodeId.set('bag_found');
-        else if (stepIdx === 3) this.activeDialogueNodeId.set('word_search_intro');
-        else if (stepIdx === 4) this.activeDialogueNodeId.set('word_search_done');
-        else if (stepIdx === 5) this.activeDialogueNodeId.set('matching_done');
-        else this.activeDialogueNodeId.set('start');
-      } else if (npcId === 'mateo') {
-        if (stepIdx >= 6) this.activeDialogueNodeId.set('mateo_reward');
-        else this.activeDialogueNodeId.set('start');
+      return;
+    }
+
+    const q = this.quest();
+    const stepIdx = q.currentStepIndex;
+
+    if (q.status === 'completed') {
+      if (npcId === 'john' || npcId === 'mateo') {
+        this.activeDialogueNodeId.set('quest_completed');
       } else {
         this.activeDialogueNodeId.set('start');
       }
+      return;
+    }
+
+    if (npcId === 'john') {
+      if (stepIdx === 0) this.activeDialogueNodeId.set('start');
+      else if (stepIdx === 1) this.activeDialogueNodeId.set('waiting_for_bag');
+      else if (stepIdx === 2) this.activeDialogueNodeId.set('bag_found');
+      else if (stepIdx === 3) this.activeDialogueNodeId.set('word_search_intro');
+      else if (stepIdx === 4) this.activeDialogueNodeId.set('word_search_done');
+      else if (stepIdx === 5) this.activeDialogueNodeId.set('matching_done');
+      else this.activeDialogueNodeId.set('all_activities_done');
+    } else if (npcId === 'mateo') {
+      if (stepIdx >= 6) this.activeDialogueNodeId.set('mateo_reward');
+      else this.activeDialogueNodeId.set('start');
+    } else {
+      this.activeDialogueNodeId.set('start');
     }
   }
 
@@ -155,13 +187,21 @@ export class QuestService {
   }
 
   public advanceQuestStep(): void {
+    this.advanceQuestTo(this.quest().currentStepIndex + 1);
+  }
+
+  public advanceQuestTo(targetStepIndex: number): void {
     this.quest.update(prev => {
-      const nextIndex = Math.min(prev.steps.length - 1, prev.currentStepIndex + 1);
+      const clampedTarget = Math.min(prev.steps.length - 1, Math.max(0, targetStepIndex));
+      const nextIndex = Math.max(prev.currentStepIndex, clampedTarget);
+      const isAlreadyCompleted = prev.status === 'completed';
       const updatedSteps = prev.steps.map((s, idx) => ({
         ...s,
-        isCompleted: idx < nextIndex
+        isCompleted: isAlreadyCompleted || idx < nextIndex
       }));
-      const newStatus = nextIndex >= prev.steps.length - 1 ? 'ready_to_turn_in' : 'in_progress';
+      const newStatus = isAlreadyCompleted
+        ? 'completed'
+        : (nextIndex >= prev.steps.length - 1 ? 'ready_to_turn_in' : 'in_progress');
       return {
         ...prev,
         currentStepIndex: nextIndex,
@@ -169,13 +209,16 @@ export class QuestService {
         status: newStatus
       };
     });
+    this.syncFromQuest();
   }
 
   public completeModuleOne(): void {
     this.quest.update(prev => ({
       ...prev,
+      currentStepIndex: prev.steps.length - 1,
       status: 'completed',
       steps: prev.steps.map(s => ({ ...s, isCompleted: true }))
     }));
+    this.syncFromQuest();
   }
 }

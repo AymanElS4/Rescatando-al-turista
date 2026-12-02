@@ -4,8 +4,8 @@ import { AuthService } from '../../core/auth/auth.service';
 import { PhaserGameComponent } from './game';
 import { vi } from 'vitest';
 
-vi.mock('phaser', () => ({
-  default: {
+vi.mock('phaser', () => {
+  const phaserMock = {
     AUTO: 'AUTO',
     Scale: { FIT: 'FIT', CENTER_BOTH: 'CENTER_BOTH' },
     Scene: class {},
@@ -14,8 +14,12 @@ vi.mock('phaser', () => ({
       sound = { mute: false, volume: 1 };
       destroy(): void {}
     },
-  },
-}));
+  };
+  return {
+    ...phaserMock,
+    default: phaserMock,
+  };
+});
 
 describe('PhaserGameComponent', () => {
   let component: PhaserGameComponent;

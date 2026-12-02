@@ -252,6 +252,7 @@ export class SpeakingModalComponent {
   public phrases = SPEAKING_PHRASES;
   public currentIndex: number = 0;
   public isRecording: boolean = false;
+  private recordTimer: ReturnType<typeof setTimeout> | null = null;
 
   get currentPhrase() {
     return this.phrases[this.currentIndex];
@@ -265,7 +266,8 @@ export class SpeakingModalComponent {
     if (this.isRecording) return;
     this.isRecording = true;
 
-    setTimeout(() => {
+    this.recordTimer = setTimeout(() => {
+      this.recordTimer = null;
       this.isRecording = false;
       this.onPhrasePassed();
     }, 1800);
@@ -280,9 +282,12 @@ export class SpeakingModalComponent {
       this.currentIndex++;
       this.listen();
     } else {
-      this.playerService.addXp(200);
-      this.playerService.addCoins(50);
-      this.questService.advanceQuestStep();
+      const firstCompletion = !this.questService.quest().steps[5]?.isCompleted;
+      if (firstCompletion) {
+        this.playerService.addXp(200);
+        this.playerService.addCoins(50);
+      }
+      this.questService.advanceQuestTo(6);
 
       this.gameService.showFeedback({
         title: '¡PRONUNCIACIÓN PERFECTA! / Excellent!',
@@ -290,6 +295,8 @@ export class SpeakingModalComponent {
         isSuccess: true,
         tip: 'Ahora ve a hablar con Don Mateo para recibir tu certificación y la Llave Dorada.',
         onContinue: () => {
+          this.currentIndex = 0;
+          this.isRecording = false;
           this.questService.activeActivityModal.set('none');
           this.questService.openDialogue('mateo', 'mateo_reward');
         }
@@ -298,6 +305,11 @@ export class SpeakingModalComponent {
   }
 
   public close(): void {
+    if (this.recordTimer) {
+      clearTimeout(this.recordTimer);
+      this.recordTimer = null;
+    }
+    this.isRecording = false;
     this.questService.activeActivityModal.set('none');
   }
 }

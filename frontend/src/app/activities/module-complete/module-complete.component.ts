@@ -169,8 +169,11 @@ export class ModuleCompleteModalComponent {
   public activeModal = this.questService.activeActivityModal;
 
   public finishModule(): void {
-    this.playerService.addXp(250);
-    this.playerService.addCoins(100);
+    const firstCompletion = this.questService.quest().status !== 'completed';
+    if (firstCompletion) {
+      this.playerService.addXp(250);
+      this.playerService.addCoins(100);
+    }
     this.playerService.addItem({
       id: 'golden_key_module1',
       name: 'Llave Dorada de San Pedro',
@@ -182,6 +185,7 @@ export class ModuleCompleteModalComponent {
     this.questService.completeModuleOne();
     this.gameService.unlockModule(2);
     this.questService.activeActivityModal.set('none');
+    this.questService.requestLevelSelectReturn();
     this.gameService.setScreen('world_map');
   }
 }

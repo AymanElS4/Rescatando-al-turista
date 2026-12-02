@@ -122,6 +122,36 @@ export const NPCS_DATA: Record<string, NPCData> = {
             action: 'open_listening_speaking'
           }
         ]
+      },
+      all_activities_done: {
+        id: 'all_activities_done',
+        speaker: 'Mr. John',
+        speakerRole: 'Tourist',
+        avatarIcon: '😄',
+        text: 'You already helped me rescue my backpack and finished all the activities! Please go talk to Don Mateo at the reception desk to claim your Golden Key.',
+        englishSnippet: 'Please talk to Don Mateo to claim your Golden Key!',
+        audioSimulated: true,
+        options: [
+          {
+            text: 'I will talk to Don Mateo! 🗝️',
+            action: 'close'
+          }
+        ]
+      },
+      quest_completed: {
+        id: 'quest_completed',
+        speaker: 'Mr. John',
+        speakerRole: 'Tourist',
+        avatarIcon: '😄',
+        text: 'Thank you again for finding my backpack and guiding me at the airport! Enjoy your journey across Peru!',
+        englishSnippet: 'Thank you again! Enjoy your journey across Peru!',
+        audioSimulated: true,
+        options: [
+          {
+            text: 'Safe travels, Mr. John! ✈️',
+            action: 'close'
+          }
+        ]
       }
     }
   },
@@ -163,6 +193,21 @@ export const NPCS_DATA: Record<string, NPCData> = {
         options: [
           {
             text: 'Claim Golden Key! 🗝️',
+            action: 'close'
+          }
+        ]
+      },
+      quest_completed: {
+        id: 'quest_completed',
+        speaker: 'Don Mateo',
+        speakerRole: 'Tour Guide Supervisor',
+        avatarIcon: '🧔🏽',
+        text: 'You have already completed Level 1 and earned the Golden Key of San Pedro! You can replay any activity from the menu or return to the level map.',
+        englishSnippet: 'Great job! Level 1 is complete!',
+        audioSimulated: false,
+        options: [
+          {
+            text: 'Got it, Don Mateo! 🫡',
             action: 'close'
           }
         ]

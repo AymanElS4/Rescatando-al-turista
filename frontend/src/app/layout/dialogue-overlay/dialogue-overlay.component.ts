@@ -243,26 +243,29 @@ export class DialogueOverlayComponent implements OnDestroy {
     this.audio.playClick();
 
     if (opt.action === 'accept_quest') {
+      this.questService.advanceQuestTo(1);
       this.questService.suitcasesVisible.set(true);
-      this.questService.advanceQuestStep();
       this.close();
       this.questService.activeActivityModal.set('activity_1_intro');
       return;
     }
 
     if (opt.action === 'open_activity_intro') {
+      this.questService.advanceQuestTo(3);
       this.close();
       this.questService.activeActivityModal.set('activity_2_intro');
       return;
     }
 
     if (opt.action === 'open_activity_3') {
+      this.questService.advanceQuestTo(4);
       this.close();
       this.questService.activeActivityModal.set('sentence_matching');
       return;
     }
 
     if (opt.action === 'open_listening_speaking') {
+      this.questService.advanceQuestTo(5);
       this.close();
       this.questService.activeActivityModal.set('listening_speaking');
       return;
@@ -279,6 +282,9 @@ export class DialogueOverlayComponent implements OnDestroy {
     }
 
     if (opt.nextDialogId) {
+      if (opt.nextDialogId === 'word_search_intro') {
+        this.questService.advanceQuestTo(3);
+      }
       this.questService.openDialogue(this.questService.activeDialogueNpcId()!, opt.nextDialogId);
     } else {
       this.close();

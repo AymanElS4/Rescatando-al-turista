@@ -36,6 +36,20 @@ import { QuestService } from '../../services/quest.service';
         </button>
       </div>
     </div>
+
+    <!-- Activity 3 Intro (Relacionar Columnas) -->
+    <div class="modal-backdrop" *ngIf="activeModal() === 'activity_3_intro'">
+      <div class="modal-box rpg-box animate-float">
+        <div class="icon-circle">🔗</div>
+        <h3>Actividad 3: Unir con Líneas</h3>
+        <p class="description">
+          Conecta cada miembro de la familia con su profesión y su lugar de trabajo en inglés.
+        </p>
+        <button type="button" class="stone-btn stone-btn-green" (click)="startSentenceMatching()">
+          INICIAR ACTIVIDAD 3 ▶
+        </button>
+      </div>
+    </div>
   `,
   styles: [`
     .modal-backdrop {
@@ -103,10 +117,17 @@ export class ActivityIntroModalComponent {
   public activeModal = this.questService.activeActivityModal;
 
   public closeIntro(): void {
+    if (this.questService.quest().currentStepIndex === 0) {
+      this.questService.advanceQuestTo(1);
+    }
     this.questService.activeActivityModal.set('none');
   }
 
   public startWordSearch(): void {
     this.questService.activeActivityModal.set('word_search');
+  }
+
+  public startSentenceMatching(): void {
+    this.questService.activeActivityModal.set('sentence_matching');
   }
 }

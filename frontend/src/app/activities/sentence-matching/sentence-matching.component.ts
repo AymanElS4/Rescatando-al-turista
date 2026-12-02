@@ -332,9 +332,12 @@ export class SentenceMatchingModalComponent implements OnInit, OnDestroy {
       confetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
     } catch {}
 
-    this.playerService.addXp(160);
-    this.playerService.addCoins(40);
-    this.questService.advanceQuestStep();
+    const firstCompletion = !this.questService.quest().steps[4]?.isCompleted;
+    if (firstCompletion) {
+      this.playerService.addXp(160);
+      this.playerService.addCoins(40);
+    }
+    this.questService.advanceQuestTo(5);
 
     this.gameService.showFeedback({
       title: '¡EXCELENTE TRABAJO! / Well done',
@@ -343,6 +346,8 @@ export class SentenceMatchingModalComponent implements OnInit, OnDestroy {
       isSuccess: true,
       tip: 'Ahora continúa con la sección de pronunciación oral (Speaking Section).',
       onContinue: () => {
+        this.completedTripletIds = [];
+        this.clearActivePath();
         this.questService.activeActivityModal.set('none');
         this.questService.openDialogue('john', 'matching_done');
       }

@@ -411,16 +411,19 @@ export class WordSearchModalComponent {
       confetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
     } catch {}
 
-    this.playerService.addXp(120);
-    this.playerService.addCoins(30);
-    this.playerService.unlockBadge({
-      id: 'word_sleuth',
-      title: 'Detective de Palabras',
-      description: 'Encontraste todas las palabras clave del aeropuerto.',
-      icon: '🔤'
-    });
+    const firstCompletion = !this.questService.quest().steps[3]?.isCompleted;
+    if (firstCompletion) {
+      this.playerService.addXp(120);
+      this.playerService.addCoins(30);
+      this.playerService.unlockBadge({
+        id: 'word_sleuth',
+        title: 'Detective de Palabras',
+        description: 'Encontraste todas las palabras clave del aeropuerto.',
+        icon: '🔤'
+      });
+    }
 
-    this.questService.advanceQuestStep();
+    this.questService.advanceQuestTo(4);
 
     this.gameService.showFeedback({
       title: '¡BIEN HECHO! / Well done',
@@ -429,6 +432,8 @@ export class WordSearchModalComponent {
       isSuccess: true,
       tip: 'Ahora continúa con la actividad de relacionar columnas.',
       onContinue: () => {
+        this.foundWords = [];
+        this.clearSelection();
         this.questService.activeActivityModal.set('none');
         this.questService.openDialogue('john', 'word_search_done');
       }
