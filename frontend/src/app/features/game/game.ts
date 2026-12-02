@@ -3,12 +3,34 @@ import { Router, RouterLink } from "@angular/router";
 import Phaser from "phaser";
 import { AuthService } from "../../core/auth/auth.service";
 import { GameSettingsService } from "../../core/settings/game-settings.service";
-import { GameScene } from "./game-scene";
+import { AirportScene } from "../../game/scenes/airport.scene";
+import { LevelSelectScene } from "../../game/scenes/level-select.scene";
+import { MainMenuScene } from "../../game/scenes/main-menu.scene";
+import { CharacterCustomizationScene } from "../../game/scenes/character-customization.scene";
+import { PlayerService } from "../../services/player.service";
+import { QuestService } from "../../services/quest.service";
+import { GameService } from "../../services/game.service";
+import { DialogueOverlayComponent } from "../../layout/dialogue-overlay/dialogue-overlay.component";
+import { FeedbackModalComponent } from "../../layout/feedback-modal/feedback-modal.component";
+import { ActivityIntroModalComponent } from "../../activities/activity-intro/activity-intro.component";
+import { WordSearchModalComponent } from "../../activities/word-search/word-search.component";
+import { SentenceMatchingModalComponent } from "../../activities/sentence-matching/sentence-matching.component";
+import { SpeakingModalComponent } from "../../activities/speaking/speaking.component";
+import { ModuleCompleteModalComponent } from "../../activities/module-complete/module-complete.component";
 
 @Component({
   selector: "app-phaser-game",
   standalone: true,
-  imports: [RouterLink],
+  imports: [
+    RouterLink,
+    DialogueOverlayComponent,
+    FeedbackModalComponent,
+    ActivityIntroModalComponent,
+    WordSearchModalComponent,
+    SentenceMatchingModalComponent,
+    SpeakingModalComponent,
+    ModuleCompleteModalComponent,
+  ],
   templateUrl: "./game.html",
   styleUrl: "./game.scss",
 })
@@ -16,6 +38,9 @@ export class PhaserGameComponent implements AfterViewInit, OnDestroy {
   protected readonly auth = inject(AuthService);
   protected readonly gameSettings = inject(GameSettingsService);
   private readonly router = inject(Router);
+  private readonly playerService = inject(PlayerService);
+  private readonly questService = inject(QuestService);
+  private readonly gameService = inject(GameService);
 
   @ViewChild("gameHost", { static: true })
   private gameHost!: ElementRef<HTMLDivElement>;
@@ -47,7 +72,19 @@ export class PhaserGameComponent implements AfterViewInit, OnDestroy {
         mode: Phaser.Scale.FIT,
         autoCenter: Phaser.Scale.CENTER_BOTH,
       },
-      scene: [GameScene],
+      physics: {
+        default: "arcade",
+        arcade: {
+          gravity: { x: 0, y: 0 },
+          debug: false,
+        },
+      },
+      scene: [
+        MainMenuScene,
+        CharacterCustomizationScene,
+        LevelSelectScene,
+        new AirportScene(this.playerService, this.questService, this.gameService),
+      ],
     });
     this.game.events.once("ready", () => this.applyAudioSettings());
   }

@@ -1,0 +1,181 @@
+import { Injectable, signal, effect } from '@angular/core';
+import { Quest } from '../models/quest.models';
+
+export type ActivityModalType = 
+  | 'none' 
+  | 'activity_1_intro' 
+  | 'activity_2_intro' 
+  | 'word_search' 
+  | 'activity_3_intro' 
+  | 'sentence_matching' 
+  | 'listening_speaking' 
+  | 'module_complete';
+
+const INITIAL_QUEST: Quest = {
+  id: 'rescue_johns_bag',
+  title: 'La Maleta Perdida de John',
+  giverName: 'Mr. John',
+  description: 'Ayuda al turista extranjero a localizar su equipaje y comprender el vocabulario clave en inglés.',
+  status: 'not_started',
+  currentStepIndex: 0,
+  steps: [
+    {
+      id: 'step_talk_john',
+      instruction: 'Habla con Mr. John en el aeropuerto para saber qué necesita.',
+      targetNpcOrObject: 'john',
+      isCompleted: false
+    },
+    {
+      id: 'step_search_bag',
+      instruction: 'Encuentra la "blue backpack with a cross" en la faja de equipajes.',
+      targetNpcOrObject: 'suitcase-blue-cross',
+      isCompleted: false
+    },
+    {
+      id: 'step_return_bag',
+      instruction: 'Regresa con Mr. John y entrégale su mochila azul.',
+      targetNpcOrObject: 'john',
+      isCompleted: false
+    },
+    {
+      id: 'step_word_search',
+      instruction: 'Resuelve la Sopa de Letras con las palabras clave (Actividad 2).',
+      targetNpcOrObject: 'word_search',
+      isCompleted: false
+    },
+    {
+      id: 'step_sentence_matching',
+      instruction: 'Une con líneas los personajes, profesiones y lugares (Actividad 3).',
+      targetNpcOrObject: 'sentence_matching',
+      isCompleted: false
+    },
+    {
+      id: 'step_speaking',
+      instruction: 'Practica la expresión oral en la sección de Speaking (Actividad 4).',
+      targetNpcOrObject: 'listening_speaking',
+      isCompleted: false
+    },
+    {
+      id: 'step_receive_rewards',
+      instruction: 'Habla con Don Mateo para recibir la Llave Dorada del Valle.',
+      targetNpcOrObject: 'mateo',
+      isCompleted: false
+    }
+  ],
+  rewardXp: 250,
+  rewardCoins: 100,
+  rewardItem: {
+    id: 'golden_key_module1',
+    name: 'Llave Dorada de San Pedro',
+    description: 'Antigua llave forjada en bronce y oro que desbloquea los caminos hacia los siguientes valles.',
+    icon: '🗝️',
+    category: 'key'
+  },
+  cosmeticReward: {
+    id: 'chullo_dorado',
+    name: 'Chullo Sagrado de Guía Experto',
+    description: 'Prenda tejida con hilos dorados que distingue a los mejores orientadores turísticos.',
+    icon: '🧶',
+    category: 'cosmetic'
+  }
+};
+
+@Injectable({
+  providedIn: 'root'
+})
+export class QuestService {
+  public quest = signal<Quest>(this.loadQuest());
+  public suitcasesVisible = signal<boolean>(false);
+  public hasFoundBackpack = signal<boolean>(false);
+  public activeActivityModal = signal<ActivityModalType>('none');
+  public activeDialogueNpcId = signal<string | null>(null);
+  public activeDialogueNodeId = signal<string | null>(null);
+
+  constructor() {
+    this.suitcasesVisible.set(this.quest().currentStepIndex === 1);
+
+    effect(() => {
+      try {
+        localStorage.setItem('rpg_quest', JSON.stringify(this.quest()));
+      } catch {}
+    });
+  }
+
+  private loadQuest(): Quest {
+    try {
+      const saved = localStorage.getItem('rpg_quest');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && Array.isArray(parsed.steps) && parsed.steps.length === INITIAL_QUEST.steps.length) {
+          return parsed;
+        }
+      }
+    } catch {}
+    return INITIAL_QUEST;
+  }
+
+  public restartLevelOne(): void {
+    this.quest.set(INITIAL_QUEST);
+    this.suitcasesVisible.set(false);
+    this.hasFoundBackpack.set(false);
+    this.activeActivityModal.set('none');
+    this.activeDialogueNpcId.set(null);
+    this.activeDialogueNodeId.set(null);
+    try {
+      localStorage.removeItem('rpg_quest');
+    } catch {}
+  }
+
+  public openDialogue(npcId: string, nodeId?: string): void {
+    this.activeDialogueNpcId.set(npcId);
+    if (nodeId) {
+      this.activeDialogueNodeId.set(nodeId);
+    } else {
+      const stepIdx = this.quest().currentStepIndex;
+      if (npcId === 'john') {
+        if (stepIdx === 0) this.activeDialogueNodeId.set('start');
+        else if (stepIdx === 1) this.activeDialogueNodeId.set('waiting_for_bag');
+        else if (stepIdx === 2) this.activeDialogueNodeId.set('bag_found');
+        else if (stepIdx === 3) this.activeDialogueNodeId.set('word_search_intro');
+        else if (stepIdx === 4) this.activeDialogueNodeId.set('word_search_done');
+        else if (stepIdx === 5) this.activeDialogueNodeId.set('matching_done');
+        else this.activeDialogueNodeId.set('start');
+      } else if (npcId === 'mateo') {
+        if (stepIdx >= 6) this.activeDialogueNodeId.set('mateo_reward');
+        else this.activeDialogueNodeId.set('start');
+      } else {
+        this.activeDialogueNodeId.set('start');
+      }
+    }
+  }
+
+  public closeDialogue(): void {
+    this.activeDialogueNpcId.set(null);
+    this.activeDialogueNodeId.set(null);
+  }
+
+  public advanceQuestStep(): void {
+    this.quest.update(prev => {
+      const nextIndex = Math.min(prev.steps.length - 1, prev.currentStepIndex + 1);
+      const updatedSteps = prev.steps.map((s, idx) => ({
+        ...s,
+        isCompleted: idx < nextIndex
+      }));
+      const newStatus = nextIndex >= prev.steps.length - 1 ? 'ready_to_turn_in' : 'in_progress';
+      return {
+        ...prev,
+        currentStepIndex: nextIndex,
+        steps: updatedSteps,
+        status: newStatus
+      };
+    });
+  }
+
+  public completeModuleOne(): void {
+    this.quest.update(prev => ({
+      ...prev,
+      status: 'completed',
+      steps: prev.steps.map(s => ({ ...s, isCompleted: true }))
+    }));
+  }
+}

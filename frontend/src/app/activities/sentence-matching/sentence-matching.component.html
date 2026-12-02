@@ -1,0 +1,321 @@
+<div *ngIf="activeModal() === 'sentence_matching'" style="
+  position: absolute;
+  inset: 0;
+  background-color: rgba(15, 23, 42, 0.75);
+  backdrop-filter: blur(3px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 160;
+  padding: 8px;
+">
+  <div 
+    class="rpg-box animate-float"
+    style="
+      width: 100%;
+      max-width: 420px;
+      padding: 12px 10px 10px;
+      background-color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      border-radius: 16px;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.4);
+      max-height: 96vh;
+      overflow-y: auto;
+    "
+  >
+    <!-- Top Header Pill -->
+    <div style="display: flex; align-items: center; justify-content: space-between;">
+      <div>
+        <span style="
+          font-size: 9.5px;
+          font-weight: 900;
+          background-color: #e0f2fe;
+          color: #0369a1;
+          padding: 2px 8px;
+          border-radius: 10px;
+          text-transform: uppercase;
+          letter-spacing: 0.5px;
+        ">
+          ACTIVIDAD 3 • UNIR CON LÍNEAS
+        </span>
+        <h3 style="
+          font-size: 15px;
+          font-weight: 900;
+          color: #0f172a;
+          margin: 3px 0 0 0;
+        ">
+          Personajes, Ocupaciones y Lugares
+        </h3>
+      </div>
+
+      <button
+        (click)="close()"
+        style="
+          background: #f1f5f9;
+          border: 1px solid #cbd5e1;
+          border-radius: 6px;
+          padding: 3px 7px;
+          cursor: pointer;
+          font-weight: 800;
+          font-size: 11px;
+          color: #475569;
+        "
+      >
+        ✕
+      </button>
+    </div>
+
+    <!-- Oraciones Modelo con botón Audio azul -->
+    <div style="
+      background-color: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    ">
+      <div
+        *ngFor="let item of targetTriplets; let idx = index"
+        [style.background-color]="isTripletCompleted(item.id) ? '#dcfce7' : '#ffffff'"
+        [style.border]="isTripletCompleted(item.id) ? '1px solid #16a34a' : '1px solid #e2e8f0'"
+        style="
+          border-radius: 6px;
+          padding: 4px 8px;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 6px;
+          transition: all 0.2s ease;
+        "
+      >
+        <div style="flex: 1; font-size: 11px; font-weight: 700; color: #1e293b; line-height: 1.25;">
+          <span style="color: #64748b; font-weight: 800; margin-right: 3px;">{{ idx + 1 }}.</span>
+          "{{ item.sentenceEn }}"
+        </div>
+        <button
+          (click)="speak(item.sentenceEn)"
+          style="
+            background-color: #0284c7;
+            color: #ffffff;
+            border: none;
+            border-radius: 5px;
+            padding: 3px 6px;
+            font-size: 9.5px;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            gap: 3px;
+            cursor: pointer;
+            flex-shrink: 0;
+          "
+        >
+          <span>🔊 Audio</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Contenedor de las 3 Columnas con casillas compactas -->
+    <div 
+      #matchingGrid
+      (pointerdown)="onPointerDown($event)"
+      (pointermove)="onPointerMove($event)"
+      (pointerup)="onPointerUp($event)"
+      (pointercancel)="onPointerCancel()"
+      style="
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        column-gap: 18px;
+        row-gap: 12px;
+        position: relative;
+        touch-action: none;
+        user-select: none;
+        padding: 6px 4px;
+      "
+    >
+      <!-- COL. 1: PERSONAJE -->
+      <div style="display: flex; flex-direction: column; gap: 10px; z-index: 4;">
+        <div style="font-size: 9px; font-weight: 900; color: #0284c7; text-align: center; background-color: #e0f2fe; padding: 3px 2px; border-radius: 4px;">
+          COL. 1: PERSONAJE
+        </div>
+        <button
+          *ngFor="let fam of colFamily"
+          [attr.data-match-option]="true"
+          [attr.data-match-column]="0"
+          [attr.data-match-id]="fam.id"
+          [disabled]="isFamilyCompleted(fam.id)"
+          [style.border]="isOptionSelected(fam.id) ? (activePathIsInvalid ? '2px solid #dc2626' : '2px solid #0284c7') : (isFamilyCompleted(fam.id) ? '1.5px solid #16a34a' : '1.5px solid #cbd5e1')"
+          [style.background-color]="isOptionSelected(fam.id) ? '#e0f2fe' : (isFamilyCompleted(fam.id) ? '#dcfce7' : '#ffffff')"
+          [style.opacity]="isFamilyCompleted(fam.id) ? 0.6 : 1"
+          style="
+            padding: 4px 2px;
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 2px;
+            cursor: pointer;
+            position: relative;
+            touch-action: none;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+            min-height: 52px;
+          "
+        >
+          <span style="font-size: 20px; line-height: 1;">{{ fam.icon }}</span>
+          <span style="font-size: 10px; font-weight: 800; color: #1e293b; text-align: center; line-height: 1.1;">
+            {{ fam.text }}
+          </span>
+          <span *ngIf="isFamilyCompleted(fam.id)" style="position: absolute; top: 2px; right: 2px; background-color: #16a34a; border-radius: 50%; color: white; font-size: 8px; width: 12px; height: 12px; display: flex; align-items: center; justify-content: center;">✔</span>
+        </button>
+      </div>
+
+      <!-- COL. 2: OCUPACIÓN -->
+      <div style="display: flex; flex-direction: column; gap: 10px; z-index: 4;">
+        <div style="font-size: 9px; font-weight: 900; color: #0284c7; text-align: center; background-color: #e0f2fe; padding: 3px 2px; border-radius: 4px;">
+          COL. 2: OCUPACIÓN
+        </div>
+        <button
+          *ngFor="let prof of colProfessions"
+          [attr.data-match-option]="true"
+          [attr.data-match-column]="1"
+          [attr.data-match-id]="prof.id"
+          [disabled]="isProfessionCompleted(prof.id)"
+          [style.border]="isOptionSelected(prof.id) ? (activePathIsInvalid ? '2px solid #dc2626' : '2px solid #0284c7') : (isProfessionCompleted(prof.id) ? '1.5px solid #16a34a' : '1.5px solid #cbd5e1')"
+          [style.background-color]="isOptionSelected(prof.id) ? '#e0f2fe' : (isProfessionCompleted(prof.id) ? '#dcfce7' : '#ffffff')"
+          [style.opacity]="isProfessionCompleted(prof.id) ? 0.6 : 1"
+          style="
+            padding: 4px 2px;
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 2px;
+            cursor: pointer;
+            position: relative;
+            touch-action: none;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+            min-height: 52px;
+          "
+        >
+          <span style="font-size: 20px; line-height: 1;">{{ prof.icon }}</span>
+          <span style="font-size: 10px; font-weight: 800; color: #1e293b; text-align: center; line-height: 1.1;">
+            {{ prof.text }}
+          </span>
+          <span *ngIf="isProfessionCompleted(prof.id)" style="position: absolute; top: 2px; right: 2px; background-color: #16a34a; border-radius: 50%; color: white; font-size: 8px; width: 12px; height: 12px; display: flex; align-items: center; justify-content: center;">✔</span>
+        </button>
+      </div>
+
+      <!-- COL. 3: LUGAR -->
+      <div style="display: flex; flex-direction: column; gap: 10px; z-index: 4;">
+        <div style="font-size: 9px; font-weight: 900; color: #0284c7; text-align: center; background-color: #e0f2fe; padding: 3px 2px; border-radius: 4px;">
+          COL. 3: LUGAR
+        </div>
+        <button
+          *ngFor="let place of colPlaces"
+          [attr.data-match-option]="true"
+          [attr.data-match-column]="2"
+          [attr.data-match-id]="place.id"
+          [disabled]="isPlaceCompleted(place.id)"
+          [style.border]="isOptionSelected(place.id) ? (activePathIsInvalid ? '2px solid #dc2626' : '2px solid #0284c7') : (isPlaceCompleted(place.id) ? '1.5px solid #16a34a' : '1.5px solid #cbd5e1')"
+          [style.background-color]="isOptionSelected(place.id) ? '#e0f2fe' : (isPlaceCompleted(place.id) ? '#dcfce7' : '#ffffff')"
+          [style.opacity]="isPlaceCompleted(place.id) ? 0.6 : 1"
+          style="
+            padding: 4px 2px;
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 2px;
+            cursor: pointer;
+            position: relative;
+            touch-action: none;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+            min-height: 52px;
+          "
+        >
+          <span style="font-size: 20px; line-height: 1;">{{ place.icon }}</span>
+          <span style="font-size: 10px; font-weight: 800; color: #1e293b; text-align: center; line-height: 1.1;">
+            {{ place.text }}
+          </span>
+          <span *ngIf="isPlaceCompleted(place.id)" style="position: absolute; top: 2px; right: 2px; background-color: #16a34a; border-radius: 50%; color: white; font-size: 8px; width: 12px; height: 12px; display: flex; align-items: center; justify-content: center;">✔</span>
+        </button>
+      </div>
+
+      <!-- Capa SVG para las líneas trazadas entre columnas -->
+      <svg
+        style="
+          position: absolute;
+          inset: 0;
+          width: 100%;
+          height: 100%;
+          overflow: visible;
+          pointer-events: none;
+          z-index: 5;
+        "
+      >
+        <!-- Líneas ya completadas -->
+        <polyline
+          *ngFor="let target of completedLines"
+          [attr.points]="target.points"
+          fill="none"
+          [attr.stroke]="target.color"
+          stroke-width="4"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          opacity="0.8"
+        />
+        <!-- Línea activa en arrastre -->
+        <polyline
+          *ngIf="activePointsString"
+          [attr.points]="activePointsString"
+          fill="none"
+          [attr.stroke]="activePathIsInvalid ? '#dc2626' : '#0284c7'"
+          stroke-width="4"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          opacity="0.85"
+        />
+      </svg>
+    </div>
+
+    <!-- Indicador de Arrastre inferior -->
+    <div style="
+      background-color: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10.5px;
+    ">
+      <div>
+        <strong>Arrastra:</strong>
+        <span style="color: #0284c7; font-weight: 800; margin-left: 4px;">
+          {{ activeSummary || 'personaje → ocupación → lugar' }}
+        </span>
+      </div>
+
+      <button
+        *ngIf="activePath.length > 0"
+        (click)="clearActivePath()"
+        style="
+          background: #e2e8f0;
+          border: none;
+          border-radius: 4px;
+          padding: 2px 6px;
+          font-size: 9.5px;
+          cursor: pointer;
+          font-weight: 800;
+        "
+      >
+        Reiniciar
+      </button>
+    </div>
+  </div>
+</div>

@@ -1,4 +1,12 @@
 :root {
+  --rpg-gold: #f59e0b;
+  --rpg-gold-dark: #b45309;
+  --rpg-wood: #451a03;
+  --rpg-parchment: #fef3c7;
+  --rpg-blue: #2563eb;
+  --rpg-crimson: #b91c1c;
+  --rpg-stone: #1e293b;
+  --rpg-green: #15803d;
   color-scheme: light;
   font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   font-synthesis: none;
@@ -28,4 +36,175 @@ input {
 button,
 a {
   -webkit-tap-highlight-color: transparent;
+}
+
+
+/* === RPG / Game UI Styles === */
+/* Device frame sized for Redmi 15C */
+.device-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  max-width: 460px;
+  max-height: 940px;
+  background: #1e1b4b;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 4px solid #334155;
+  border-radius: 20px;
+}
+
+.device-fullscreen {
+  max-width: 100% !important;
+  max-height: 100% !important;
+  border: none !important;
+  border-radius: 0 !important;
+}
+
+/* Smartphone Notch Bar (Redmi 15C style) */
+.device-notch {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 110px;
+  height: 22px;
+  background-color: #0f172a;
+  border-bottom-left-radius: 14px;
+  border-bottom-right-radius: 14px;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 5px rgba(0,0,0,0.4);
+}
+
+.camera-lens {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background-color: #1e293b;
+  border: 2px solid #090d16;
+}
+
+/* RPG Boxes */
+.rpg-box {
+  background: #ffffff;
+  border: 2px solid #b45309;
+  border-radius: 12px;
+  position: relative;
+}
+
+.rpg-box-dark {
+  background: #1e293b;
+  border: 2px solid #f59e0b;
+  border-radius: 12px;
+  color: #f8fafc;
+}
+
+/* ========================================================
+   ESTILO DE BOTONES DE PIEDRA TALLADA (RÚSTICO INCA / RPG)
+   ======================================================== */
+.rpg-btn,
+.stone-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-family: inherit;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  padding: 12px 18px;
+  border-radius: 14px;
+  
+  /* Textura de piedra tallada con biseles claros y sombras de relieve */
+  background: linear-gradient(180deg, #dfdacd 0%, #c4bdae 45%, #a89f8f 100%);
+  border: 3px solid #5a5245;
+  border-bottom: 5px solid #3c362c;
+  color: #2b261f;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.6);
+  box-shadow: 
+    inset 0 2px 2px rgba(255, 255, 255, 0.5),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.25),
+    0 4px 8px rgba(0, 0, 0, 0.45);
+  
+  cursor: pointer;
+  transition: all 0.12s ease-out;
+  position: relative;
+  overflow: hidden;
+}
+
+.rpg-btn:hover,
+.stone-btn:hover {
+  filter: brightness(1.06);
+  transform: translateY(-2px);
+  box-shadow: 
+    inset 0 2px 2px rgba(255, 255, 255, 0.7),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.2),
+    0 6px 14px rgba(0, 0, 0, 0.5);
+}
+
+.rpg-btn:active,
+.stone-btn:active {
+  transform: translateY(2px);
+  border-bottom: 2px solid #3c362c;
+  box-shadow: 
+    inset 0 3px 5px rgba(0, 0, 0, 0.4),
+    0 2px 4px rgba(0, 0, 0, 0.3);
+}
+
+/* Variante Piedra Verde (Éxito / Continuar) */
+.rpg-btn-green,
+.stone-btn-green {
+  background: linear-gradient(180deg, #86efac 0%, #22c55e 40%, #15803d 100%) !important;
+  border: 3px solid #14532d !important;
+  border-bottom: 5px solid #052e16 !important;
+  color: #ffffff !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6) !important;
+}
+
+/* Variante Piedra Roja / Terracota (Alerta / Reintentar) */
+.rpg-btn-red,
+.stone-btn-red {
+  background: linear-gradient(180deg, #fca5a5 0%, #ef4444 40%, #b91c1c 100%) !important;
+  border: 3px solid #7f1d1d !important;
+  border-bottom: 5px solid #450a0a !important;
+  color: #ffffff !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6) !important;
+}
+
+/* Variante Secundaria / Piedra Ceniza */
+.rpg-btn-secondary,
+.stone-btn-secondary {
+  background: linear-gradient(180deg, #e2e8f0 0%, #cbd5e1 45%, #94a3b8 100%) !important;
+  border: 3px solid #475569 !important;
+  border-bottom: 5px solid #1e293b !important;
+  color: #0f172a !important;
+}
+
+/* Botón Circular de Piedra (Audio / Ajustes) */
+.stone-btn-round {
+  width: 54px;
+  height: 54px;
+  border-radius: 50% !important;
+  padding: 0 !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-bottom: 4px solid #3c362c !important;
+}
+
+/* Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.05);
+}
+::-webkit-scrollbar-thumb {
+  background: #a89f8f;
+  border-radius: 3px;
 }

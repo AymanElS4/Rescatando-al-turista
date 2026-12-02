@@ -19,6 +19,15 @@
     <span class="session-label"><i></i> SESIÓN INICIADA</span>
     <h1>¡Qué bueno verte, {{ auth.currentUser()?.nombre }}!</h1>
     <p>Tu cuenta está lista. Continúa descubriendo el Perú, un reto a la vez.</p>
-    <div #gameHost class="game-host" aria-label="Área de juego"></div>
+    <div class="game-stage" style="position: relative; width: 100%; max-width: 960px; margin: 0 auto; overflow: hidden;">
+      <div #gameHost class="game-host" aria-label="Área de juego"></div>
+      <app-dialogue-overlay />
+      <app-feedback-modal />
+      <app-activity-intro-modal />
+      <app-word-search-modal />
+      <app-sentence-matching-modal />
+      <app-speaking-modal />
+      <app-module-complete-modal />
+    </div>
   </section>
 </main>
