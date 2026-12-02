@@ -1,6 +1,22 @@
-import { Injectable, signal, effect } from '@angular/core';
-import { PlayerState, PlayerCustomization, InventoryItem, Badge } from '../models/player.models';
+import { Injectable, computed, effect, signal } from '@angular/core';
+import { PlayerState, PlayerCustomization, InventoryItem, Badge, EquippedAttributes } from '../models/player.models';
 import { AudioSynthesisService } from './audio.service';
+
+const DEFAULT_UNLOCKED_CUSTOMIZATIONS = [
+  'head_none',
+  'head_chullo',
+  'shirt_white',
+  'pants_blue',
+  'skin_default',
+];
+
+const DEFAULT_EQUIPPED_ATTRIBUTES: EquippedAttributes = {
+  gender: 'male',
+  headId: 'head_chullo',
+  shirtId: 'shirt_white',
+  pantsId: 'pants_blue',
+  skinId: 'skin_default',
+};
 
 const DEFAULT_PLAYER: PlayerState = {
   customization: {
@@ -17,7 +33,7 @@ const DEFAULT_PLAYER: PlayerState = {
   isMoving: false,
   level: 1,
   xp: 150,
-  coins: 50,
+  coins: 0,
   inventory: [],
   badges: [
     {
@@ -27,7 +43,10 @@ const DEFAULT_PLAYER: PlayerState = {
       icon: '🌱'
     }
   ],
-  completedActivities: []
+  completedActivities: [],
+  rewardedLevelIds: [],
+  unlockedCustomizationIds: DEFAULT_UNLOCKED_CUSTOMIZATIONS,
+  equippedAttributes: DEFAULT_EQUIPPED_ATTRIBUTES,
 };
 
 @Injectable({
@@ -35,6 +54,7 @@ const DEFAULT_PLAYER: PlayerState = {
 })
 export class PlayerService {
   public player = signal<PlayerState>(this.loadPlayer());
+  public soles = computed(() => this.player().coins);
 
   constructor(private audio: AudioSynthesisService) {
     effect(() => {
@@ -50,7 +70,18 @@ export class PlayerService {
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed && parsed.customization) {
-          return { ...DEFAULT_PLAYER, ...parsed };
+          return {
+            ...DEFAULT_PLAYER,
+            ...parsed,
+            rewardedLevelIds: Array.isArray(parsed.rewardedLevelIds) ? parsed.rewardedLevelIds : [],
+            unlockedCustomizationIds: Array.isArray(parsed.unlockedCustomizationIds)
+              ? Array.from(new Set([...DEFAULT_UNLOCKED_CUSTOMIZATIONS, ...parsed.unlockedCustomizationIds]))
+              : DEFAULT_UNLOCKED_CUSTOMIZATIONS,
+            equippedAttributes: {
+              ...DEFAULT_EQUIPPED_ATTRIBUTES,
+              ...(parsed.equippedAttributes || {}),
+            },
+          };
         }
       }
     } catch {}
@@ -138,5 +169,99 @@ export class PlayerService {
       ...p,
       customization: { ...p.customization, hat }
     }));
+  }
+
+  public hasLevelSolesReward(levelId: number): boolean {
+    return (this.player().rewardedLevelIds ?? []).includes(levelId);
+  }
+
+  public awardLevelSolesOnce(levelId: number, amount: number = 100): boolean {
+    if (this.hasLevelSolesReward(levelId)) {
+      return false;
+    }
+    this.audio.playCoin();
+    this.player.update(p => ({
+      ...p,
+      coins: p.coins + amount,
+      rewardedLevelIds: [...(p.rewardedLevelIds ?? []), levelId],
+    }));
+    return true;
+  }
+
+  public isCustomizationUnlocked(itemId: string): boolean {
+    return (this.player().unlockedCustomizationIds ?? DEFAULT_UNLOCKED_CUSTOMIZATIONS).includes(itemId);
+  }
+
+  public setGender(gender: 'male' | 'female'): void {
+    this.audio.playClick();
+    this.player.update(p => ({
+      ...p,
+      equippedAttributes: {
+        ...DEFAULT_EQUIPPED_ATTRIBUTES,
+        ...(p.equippedAttributes ?? {}),
+        gender,
+      },
+    }));
+  }
+
+  public purchaseOrEquipAttribute(item: {
+    id: string;
+    category: 'head' | 'shirt' | 'pants' | 'skin';
+    price: number;
+    hatValue?: PlayerCustomization['hat'];
+    colorHex?: string;
+  }): { ok: boolean; purchased: boolean; reason?: 'insufficient_soles' } {
+    const unlocked = this.isCustomizationUnlocked(item.id);
+    const currentSoles = this.player().coins;
+
+    if (!unlocked && currentSoles < item.price) {
+      this.audio.playError();
+      return { ok: false, purchased: false, reason: 'insufficient_soles' };
+    }
+
+    if (!unlocked) {
+      this.audio.playSuccess();
+    } else {
+      this.audio.playClick();
+    }
+
+    this.player.update(p => {
+      const nextUnlocked = unlocked
+        ? (p.unlockedCustomizationIds ?? DEFAULT_UNLOCKED_CUSTOMIZATIONS)
+        : Array.from(new Set([...(p.unlockedCustomizationIds ?? DEFAULT_UNLOCKED_CUSTOMIZATIONS), item.id]));
+
+      const prevAttr = { ...DEFAULT_EQUIPPED_ATTRIBUTES, ...(p.equippedAttributes ?? {}) };
+      const nextAttr: EquippedAttributes = {
+        ...prevAttr,
+        ...(item.category === 'head' ? { headId: item.id } : {}),
+        ...(item.category === 'shirt' ? { shirtId: item.id } : {}),
+        ...(item.category === 'pants' ? { pantsId: item.id } : {}),
+        ...(item.category === 'skin' ? { skinId: item.id } : {}),
+      };
+
+      const nextCustom = { ...p.customization };
+      if (item.category === 'head' && item.hatValue) {
+        nextCustom.hat = item.hatValue;
+      }
+      if (item.category === 'shirt' && item.colorHex) {
+        nextCustom.outfitColor = item.colorHex;
+      }
+      if (item.category === 'pants' && item.colorHex) {
+        nextCustom.pantsColor = item.colorHex;
+      }
+      if (item.category === 'skin' && item.colorHex) {
+        nextCustom.skinTone = item.colorHex;
+      }
+
+      return {
+        ...p,
+        coins: unlocked ? p.coins : p.coins - item.price,
+        unlockedCustomizationIds: nextUnlocked,
+        equippedAttributes: nextAttr,
+        customization: nextCustom,
+      };
+    });
+
+    return { ok: true, purchased: !unlocked };
   }
 }

@@ -18,6 +18,7 @@ import { WordSearchModalComponent } from "../../activities/word-search/word-sear
 import { SentenceMatchingModalComponent } from "../../activities/sentence-matching/sentence-matching.component";
 import { SpeakingModalComponent } from "../../activities/speaking/speaking.component";
 import { ModuleCompleteModalComponent } from "../../activities/module-complete/module-complete.component";
+import { HistoryModalComponent } from "../../layout/history-modal/history-modal.component";
 
 @Component({
   selector: "app-phaser-game",
@@ -31,6 +32,7 @@ import { ModuleCompleteModalComponent } from "../../activities/module-complete/m
     SentenceMatchingModalComponent,
     SpeakingModalComponent,
     ModuleCompleteModalComponent,
+    HistoryModalComponent,
   ],
   templateUrl: "./game.html",
   styleUrl: "./game.scss",
@@ -81,9 +83,9 @@ export class PhaserGameComponent implements AfterViewInit, OnDestroy {
         },
       },
       scene: [
-        MainMenuScene,
-        CharacterCustomizationScene,
-        LevelSelectScene,
+        new MainMenuScene(this.gameService, this.playerService),
+        new CharacterCustomizationScene(this.playerService, this.gameService),
+        new LevelSelectScene(this.questService, this.gameService),
         LoadingScene,
         new AirportScene(this.playerService, this.questService, this.gameService),
       ],

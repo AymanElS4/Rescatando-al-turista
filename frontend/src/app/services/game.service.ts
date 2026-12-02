@@ -1,5 +1,12 @@
 import { Injectable, signal, effect } from '@angular/core';
-import { GameScreen, GameSettings, ActivityHistoryItem, ModuleInfo } from '../models/game.models';
+import {
+  GameScreen,
+  GameSettings,
+  ActivityHistoryItem,
+  ActivityType,
+  CompletedLevelRecord,
+  ModuleInfo,
+} from '../models/game.models';
 import { MODULES_DATA } from '../data/modules.data';
 import { AudioSynthesisService } from './audio.service';
 
@@ -30,6 +37,7 @@ export class GameService {
   public currentModuleId = signal<number>(1);
   public settings = signal<GameSettings>(this.loadSettings());
   public history = signal<ActivityHistoryItem[]>(this.loadHistory());
+  public completedLevels = signal<CompletedLevelRecord[]>(this.loadCompletedLevels());
   
   public feedbackModal = signal<FeedbackModalState | null>(null);
   public isPauseOpen = signal<boolean>(false);
@@ -57,6 +65,12 @@ export class GameService {
     effect(() => {
       try {
         localStorage.setItem('rpg_history', JSON.stringify(this.history()));
+      } catch {}
+    });
+
+    effect(() => {
+      try {
+        localStorage.setItem('rpg_completed_levels', JSON.stringify(this.completedLevels()));
       } catch {}
     });
   }
@@ -88,6 +102,99 @@ export class GameService {
       if (saved) return JSON.parse(saved);
     } catch {}
     return [];
+  }
+
+  private loadCompletedLevels(): CompletedLevelRecord[] {
+    try {
+      const saved = localStorage.getItem('rpg_completed_levels');
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return [];
+  }
+
+  public calculateGradeFromAttempts(attempts: number): { score: number; maxScore: number; label: string } {
+    const safeAttempts = Math.max(1, Math.floor(attempts));
+    let score = 20;
+    let label = 'Excelente';
+
+    if (safeAttempts === 1) {
+      score = 20;
+      label = 'Excelente';
+    } else if (safeAttempts === 2) {
+      score = 17;
+      label = 'Muy bien';
+    } else if (safeAttempts === 3) {
+      score = 14;
+      label = 'Bien';
+    } else {
+      score = Math.max(11, 20 - (safeAttempts - 1) * 3);
+      label = 'Aprobado';
+    }
+
+    return { score, maxScore: 20, label };
+  }
+
+  public recordActivityGrade(params: {
+    levelId: number;
+    activityType: ActivityType;
+    title: string;
+    attempts: number;
+    notes: string;
+  }): { score: number; maxScore: number; label: string } {
+    const safeAttempts = Math.max(1, Math.floor(params.attempts));
+    const grade = this.calculateGradeFromAttempts(safeAttempts);
+    const record: ActivityHistoryItem = {
+      id: `act_${params.levelId}_${params.activityType}`,
+      levelId: params.levelId,
+      activityType: params.activityType,
+      title: params.title,
+      score: grade.score,
+      maxScore: grade.maxScore,
+      attempts: safeAttempts,
+      gradeLabel: grade.label,
+      mistakesCount: Math.max(0, safeAttempts - 1),
+      completed: true,
+      notes: params.notes,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    };
+
+    this.history.update(prev => {
+      const filtered = prev.filter(
+        item => !((item.levelId ?? 1) === params.levelId && item.activityType === params.activityType),
+      );
+      return [record, ...filtered];
+    });
+
+    return grade;
+  }
+
+  public recordLevelCompleted(levelId: number, levelName: string, solesAwarded: number): CompletedLevelRecord {
+    const levelActivities = this.history().filter(item => (item.levelId ?? 1) === levelId && item.completed);
+    const avg =
+      levelActivities.length > 0
+        ? Math.round(
+            (levelActivities.reduce((sum, a) => sum + (a.score / Math.max(1, a.maxScore)) * 20, 0) /
+              levelActivities.length) *
+              10,
+          ) / 10
+        : 20;
+
+    const existing = this.completedLevels().find(l => l.levelId === levelId);
+    const record: CompletedLevelRecord = {
+      levelId,
+      levelName,
+      completedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      solesAwarded: Math.max(existing?.solesAwarded ?? 0, solesAwarded),
+      averageScore: avg,
+      maxScore: 20,
+    };
+
+    this.completedLevels.update(prev => [record, ...prev.filter(l => l.levelId !== levelId)]);
+    return record;
+  }
+
+  public isLevelCompleted(levelId: number): boolean {
+    return this.completedLevels().some(l => l.levelId === levelId);
   }
 
   public setScreen(newScreen: GameScreen): void {
@@ -138,10 +245,12 @@ export class GameService {
       localStorage.removeItem('rpg_player');
       localStorage.removeItem('rpg_quest');
       localStorage.removeItem('rpg_history');
+      localStorage.removeItem('rpg_completed_levels');
       localStorage.removeItem('rpg_avatar_customized');
     } catch {}
     this.modules.set(MODULES_DATA);
     this.history.set([]);
+    this.completedLevels.set([]);
     this.screen.set('main_menu');
     this.isPauseOpen.set(false);
   }

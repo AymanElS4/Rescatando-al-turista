@@ -146,6 +146,13 @@ export class QuestService {
     } catch {}
   }
 
+  public replaySuitcaseActivity(): void {
+    this.hasFoundBackpack.set(false);
+    this.suitcasesVisible.set(true);
+    this.closeDialogue();
+    this.activeActivityModal.set('activity_1_intro');
+  }
+
   public openDialogue(npcId: string, nodeId?: string): void {
     this.activeDialogueNpcId.set(npcId);
     if (nodeId) {

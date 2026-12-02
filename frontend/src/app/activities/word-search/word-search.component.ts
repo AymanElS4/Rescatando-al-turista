@@ -315,6 +315,7 @@ export class WordSearchModalComponent {
   public selectionIsIncorrect: boolean = false;
   private pointerDown: boolean = false;
   private startCoord: Coordinate | null = null;
+  private wrongAttempts: number = 0;
 
   get currentFormedWord(): string {
     return this.selectedCoords.map(([r, c]) => this.grid[r][c]).join('');
@@ -401,6 +402,7 @@ export class WordSearchModalComponent {
         this.onAllWordsFound();
       }
     } else if (this.selectedCoords.length > 1) {
+      this.wrongAttempts++;
       this.selectionIsIncorrect = true;
       setTimeout(() => this.clearSelection(), 700);
     }
@@ -411,10 +413,11 @@ export class WordSearchModalComponent {
       confetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
     } catch {}
 
+    const attempts = 1 + this.wrongAttempts;
+    const wasLevelCompleted = this.questService.quest().status === 'completed';
     const firstCompletion = !this.questService.quest().steps[3]?.isCompleted;
     if (firstCompletion) {
       this.playerService.addXp(120);
-      this.playerService.addCoins(30);
       this.playerService.unlockBadge({
         id: 'word_sleuth',
         title: 'Detective de Palabras',
@@ -423,19 +426,34 @@ export class WordSearchModalComponent {
       });
     }
 
-    this.questService.advanceQuestTo(4);
+    const grade = this.gameService.recordActivityGrade({
+      levelId: 1,
+      activityType: 'word_search',
+      title: 'Actividad 2: Sopa de Letras',
+      attempts,
+      notes: `Palabras halladas con ${this.wrongAttempts} ${this.wrongAttempts === 1 ? 'error' : 'errores'}.`,
+    });
+
+    if (!wasLevelCompleted) {
+      this.questService.advanceQuestTo(4);
+    }
 
     this.gameService.showFeedback({
-      title: '¡BIEN HECHO! / Well done',
-      message: '¡Excelente! Has encontrado todas las palabras en la sopa de letras.',
+      title: `¡BIEN HECHO! • Nota: ${grade.score}/${grade.maxScore} (${grade.label})`,
+      message: `¡Excelente! Completaste la sopa de letras en ${attempts} ${attempts === 1 ? 'intento' : 'intentos'}.`,
       englishPhrase: 'Backpack, Blue, Circle, Cloudy',
       isSuccess: true,
-      tip: 'Ahora continúa con la actividad de relacionar columnas.',
+      tip: wasLevelCompleted
+        ? 'Actividad rejugada. Tu nota fue actualizada en la Bitácora.'
+        : 'Ahora continúa con la actividad de relacionar columnas.',
       onContinue: () => {
         this.foundWords = [];
+        this.wrongAttempts = 0;
         this.clearSelection();
         this.questService.activeActivityModal.set('none');
-        this.questService.openDialogue('john', 'word_search_done');
+        if (!wasLevelCompleted) {
+          this.questService.openDialogue('john', 'word_search_done');
+        }
       }
     });
   }

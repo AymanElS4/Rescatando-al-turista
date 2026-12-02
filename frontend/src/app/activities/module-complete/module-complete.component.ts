@@ -37,12 +37,17 @@ import { PlayerService } from '../../services/player.service';
           </div>
           <div class="stats-row">
             <span>+250 XP ⭐</span>
-            <span>+100 Intis 🪙</span>
+            <span *ngIf="!alreadyClaimedSoles">+100 Soles 🪙</span>
+            <span *ngIf="alreadyClaimedSoles" style="color: #64748b;">100 Soles ya cobrados ✓</span>
           </div>
         </div>
 
         <button type="button" class="stone-btn stone-btn-green return-btn" (click)="finishModule()">
           <span>CONTINUAR AL MAPA DE REGIONES ▶</span>
+        </button>
+
+        <button type="button" class="stone-btn stone-btn-secondary return-btn" (click)="replayLevelOne()">
+          <span>🔄 VOLVER A JUGAR NIVEL 1</span>
         </button>
       </div>
     </div>
@@ -168,12 +173,29 @@ export class ModuleCompleteModalComponent {
 
   public activeModal = this.questService.activeActivityModal;
 
+  get alreadyClaimedSoles(): boolean {
+    return this.playerService.hasLevelSolesReward(1);
+  }
+
   public finishModule(): void {
+    this.applyLevelCompletionRewards();
+    this.questService.activeActivityModal.set('none');
+    this.questService.requestLevelSelectReturn();
+    this.gameService.setScreen('world_map');
+  }
+
+  public replayLevelOne(): void {
+    this.applyLevelCompletionRewards();
+    this.questService.restartLevelOne();
+    this.questService.activeActivityModal.set('none');
+  }
+
+  private applyLevelCompletionRewards(): void {
     const firstCompletion = this.questService.quest().status !== 'completed';
     if (firstCompletion) {
       this.playerService.addXp(250);
-      this.playerService.addCoins(100);
     }
+    const solesAwarded = this.playerService.awardLevelSolesOnce(1, 100) ? 100 : 0;
     this.playerService.addItem({
       id: 'golden_key_module1',
       name: 'Llave Dorada de San Pedro',
@@ -183,9 +205,7 @@ export class ModuleCompleteModalComponent {
     });
     this.playerService.equipHat('chullo_dorado');
     this.questService.completeModuleOne();
+    this.gameService.recordLevelCompleted(1, 'Nivel 1: Aeropuerto', solesAwarded);
     this.gameService.unlockModule(2);
-    this.questService.activeActivityModal.set('none');
-    this.questService.requestLevelSelectReturn();
-    this.gameService.setScreen('world_map');
   }
 }

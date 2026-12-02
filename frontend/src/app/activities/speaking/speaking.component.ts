@@ -253,6 +253,7 @@ export class SpeakingModalComponent {
   public currentIndex: number = 0;
   public isRecording: boolean = false;
   private recordTimer: ReturnType<typeof setTimeout> | null = null;
+  private sessionAttempts: number = 1;
 
   get currentPhrase() {
     return this.phrases[this.currentIndex];
@@ -282,23 +283,40 @@ export class SpeakingModalComponent {
       this.currentIndex++;
       this.listen();
     } else {
+      const attempts = this.sessionAttempts;
+      const wasLevelCompleted = this.questService.quest().status === 'completed';
       const firstCompletion = !this.questService.quest().steps[5]?.isCompleted;
       if (firstCompletion) {
         this.playerService.addXp(200);
-        this.playerService.addCoins(50);
       }
-      this.questService.advanceQuestTo(6);
+
+      const grade = this.gameService.recordActivityGrade({
+        levelId: 1,
+        activityType: 'listening_speaking',
+        title: 'Actividad 4: Expresión Oral (Speaking)',
+        attempts,
+        notes: `Práctica oral completada en ${attempts} ${attempts === 1 ? 'intento' : 'intentos'}.`,
+      });
+
+      if (!wasLevelCompleted) {
+        this.questService.advanceQuestTo(6);
+      }
 
       this.gameService.showFeedback({
-        title: '¡PRONUNCIACIÓN PERFECTA! / Excellent!',
-        message: '¡Has dominado las frases orales de recepción de turistas!',
+        title: `¡PRONUNCIACIÓN PERFECTA! • Nota: ${grade.score}/${grade.maxScore} (${grade.label})`,
+        message: `¡Has dominado las frases orales en ${attempts} ${attempts === 1 ? 'intento' : 'intentos'}!`,
         isSuccess: true,
-        tip: 'Ahora ve a hablar con Don Mateo para recibir tu certificación y la Llave Dorada.',
+        tip: wasLevelCompleted
+          ? 'Actividad rejugada. Tu nota fue actualizada en la Bitácora.'
+          : 'Ahora ve a hablar con Don Mateo para recibir tu certificación y tus 100 Soles.',
         onContinue: () => {
           this.currentIndex = 0;
+          this.sessionAttempts = 1;
           this.isRecording = false;
           this.questService.activeActivityModal.set('none');
-          this.questService.openDialogue('mateo', 'mateo_reward');
+          if (!wasLevelCompleted) {
+            this.questService.openDialogue('mateo', 'mateo_reward');
+          }
         }
       });
     }
@@ -310,6 +328,7 @@ export class SpeakingModalComponent {
       this.recordTimer = null;
     }
     this.isRecording = false;
+    this.sessionAttempts++;
     this.questService.activeActivityModal.set('none');
   }
 }

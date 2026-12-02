@@ -94,6 +94,7 @@ export class SentenceMatchingModalComponent implements OnInit, OnDestroy {
   public activePathIsInvalid: boolean = false;
   public currentPointerPos: { x: number; y: number } | null = null;
   private isPointerDown: boolean = false;
+  private wrongAttempts: number = 0;
 
   ngOnInit(): void {}
 
@@ -321,6 +322,7 @@ export class SentenceMatchingModalComponent implements OnInit, OnDestroy {
         this.onAllCompleted();
       }
     } else {
+      this.wrongAttempts++;
       this.activePathIsInvalid = true;
       this.audio.playError();
       setTimeout(() => this.clearActivePath(), 600);
@@ -332,24 +334,41 @@ export class SentenceMatchingModalComponent implements OnInit, OnDestroy {
       confetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
     } catch {}
 
+    const attempts = 1 + this.wrongAttempts;
+    const wasLevelCompleted = this.questService.quest().status === 'completed';
     const firstCompletion = !this.questService.quest().steps[4]?.isCompleted;
     if (firstCompletion) {
       this.playerService.addXp(160);
-      this.playerService.addCoins(40);
     }
-    this.questService.advanceQuestTo(5);
+
+    const grade = this.gameService.recordActivityGrade({
+      levelId: 1,
+      activityType: 'multiple_choice',
+      title: 'Actividad 3: Unir con Líneas',
+      attempts,
+      notes: `Columnas conectadas con ${this.wrongAttempts} ${this.wrongAttempts === 1 ? 'error' : 'errores'}.`,
+    });
+
+    if (!wasLevelCompleted) {
+      this.questService.advanceQuestTo(5);
+    }
 
     this.gameService.showFeedback({
-      title: '¡EXCELENTE TRABAJO! / Well done',
-      message: '¡Conectaste correctamente todos los personajes, ocupaciones y sus lugares de trabajo!',
+      title: `¡EXCELENTE TRABAJO! • Nota: ${grade.score}/${grade.maxScore} (${grade.label})`,
+      message: `¡Conectaste todas las columnas en ${attempts} ${attempts === 1 ? 'intento' : 'intentos'}!`,
       englishPhrase: 'My uncle is a police officer working at the police station',
       isSuccess: true,
-      tip: 'Ahora continúa con la sección de pronunciación oral (Speaking Section).',
+      tip: wasLevelCompleted
+        ? 'Actividad rejugada. Tu nota fue actualizada en la Bitácora.'
+        : 'Ahora continúa con la sección de pronunciación oral (Speaking Section).',
       onContinue: () => {
         this.completedTripletIds = [];
+        this.wrongAttempts = 0;
         this.clearActivePath();
         this.questService.activeActivityModal.set('none');
-        this.questService.openDialogue('john', 'matching_done');
+        if (!wasLevelCompleted) {
+          this.questService.openDialogue('john', 'matching_done');
+        }
       }
     });
   }

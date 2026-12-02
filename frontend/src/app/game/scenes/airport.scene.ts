@@ -19,6 +19,7 @@ export class AirportScene extends Phaser.Scene {
   private activePromptNpcId: string | null = null;
   private moveTarget: { x: number; y: number } | null = null;
   private pauseOverlay!: Phaser.GameObjects.Text;
+  private bagAttempts = 0;
 
   private playerService: PlayerService;
   private questService: QuestService;
@@ -82,6 +83,7 @@ export class AirportScene extends Phaser.Scene {
     this.suitcaseCorrectMap.clear();
     this.activePromptNpcId = null;
     this.moveTarget = null;
+    this.bagAttempts = 0;
     this.virtualInput = { up: false, down: false, left: false, right: false, interact: false };
     this.questService.syncFromQuest();
     this.questService.closeDialogue();
@@ -153,11 +155,32 @@ export class AirportScene extends Phaser.Scene {
       btn.on('pointerdown', () => {
         activityPanel.setVisible(false);
         this.questService.closeDialogue();
-        this.questService.activeActivityModal.set(act.modal);
+        if (act.modal === 'activity_1_intro' && this.questService.hasFoundBackpack()) {
+          this.bagAttempts = 0;
+          this.questService.replaySuitcaseActivity();
+        } else {
+          this.questService.activeActivityModal.set(act.modal);
+        }
       });
       activityPanel.add(btn);
       actButtons.push(btn);
     });
+
+    const replayBtnBg = this.add.rectangle(0, activities.length * 36 + 2, 180, 30, 0x0f766e, 0.95)
+      .setStrokeStyle(2, 0xfef08a)
+      .setInteractive({ useHandCursor: true });
+    const replayBtnTxt = this.add.text(0, activities.length * 36 + 2, '🔄 Reiniciar Nivel 1', {
+      fontFamily: 'Outfit, sans-serif',
+      fontSize: '12px',
+      fontStyle: 'bold',
+      color: '#ffffff',
+    }).setOrigin(0.5);
+    replayBtnBg.on('pointerdown', () => {
+      activityPanel.setVisible(false);
+      this.questService.restartLevelOne();
+      this.scene.restart();
+    });
+    activityPanel.add([replayBtnBg, replayBtnTxt]);
 
     menuBtn.on('pointerdown', () => {
       const nextVisible = !activityPanel.visible;
@@ -384,19 +407,40 @@ export class AirportScene extends Phaser.Scene {
   public handleBagClick(bag: SuitcaseItem): void {
     if (!this.questService.suitcasesVisible() || this.questService.hasFoundBackpack()) return;
 
+    this.bagAttempts++;
+
     if (bag.isCorrect) {
+      const attempts = this.bagAttempts;
+      this.bagAttempts = 0;
+      const wasAlreadyCompleted = this.questService.quest().status === 'completed';
+
+      const grade = this.gameService.recordActivityGrade({
+        levelId: 1,
+        activityType: 'suitcase_search',
+        title: 'Actividad 1: Búsqueda del Equipaje',
+        attempts,
+        notes: `Mochila azul encontrada en ${attempts} ${attempts === 1 ? 'intento' : 'intentos'}.`,
+      });
+
       this.questService.hasFoundBackpack.set(true);
       this.questService.suitcasesVisible.set(false);
-      this.questService.advanceQuestTo(2);
+      if (!wasAlreadyCompleted) {
+        this.questService.advanceQuestTo(2);
+      }
+
       this.gameService.showFeedback({
-        title: '¡EXCELENTE! / Great Job!',
-        message: '¡Encontraste la mochila correcta de Mr. John! Ahora regresa con él para devolvérsela.',
+        title: `¡EXCELENTE! • Nota: ${grade.score}/${grade.maxScore} (${grade.label})`,
+        message: `¡Encontraste la mochila correcta de Mr. John en ${attempts} ${attempts === 1 ? 'intento' : 'intentos'}!`,
         englishPhrase: 'Here is your blue backpack with a cross!',
         isSuccess: true,
-        tip: 'Acércate a Mr. John y presiona Hablar para continuar.',
+        tip: wasAlreadyCompleted
+          ? 'Actividad 1 completada nuevamente. Tu nota ha sido actualizada en la Bitácora.'
+          : 'Acércate a Mr. John y presiona Hablar para continuar.',
         onContinue: () => {
           this.gameService.closeFeedback();
-          this.questService.openDialogue('john', 'bag_found');
+          if (!wasAlreadyCompleted) {
+            this.questService.openDialogue('john', 'bag_found');
+          }
         }
       });
     } else {
@@ -404,7 +448,7 @@ export class AirportScene extends Phaser.Scene {
         title: '¡No es esta mochila! / Not this one!',
         message: bag.feedbackEs,
         isSuccess: false,
-        tip: 'Mr. John mencionó: "blue backpack with a cross" (mochila azul con una cruz).',
+        tip: `Intento #${this.bagAttempts} • Mr. John mencionó: "blue backpack with a cross".`,
         onRetry: () => this.gameService.closeFeedback()
       });
     }

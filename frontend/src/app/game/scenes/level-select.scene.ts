@@ -1,7 +1,12 @@
 import * as Phaser from 'phaser';
+import { QuestService } from '../../services/quest.service';
+import { GameService } from '../../services/game.service';
 
 export class LevelSelectScene extends Phaser.Scene {
-  constructor() {
+  constructor(
+    private questService?: QuestService,
+    private gameService?: GameService,
+  ) {
     super({ key: 'LevelSelectScene' });
   }
 
@@ -51,9 +56,44 @@ export class LevelSelectScene extends Phaser.Scene {
     });
 
     // Play button for selected Level 1
-    const playBtn = this.add.image(width / 2, height - 54, 'ls_btn_play')
+    const isLevel1Done =
+      this.questService?.quest().status === 'completed' ||
+      this.gameService?.isLevelCompleted(1) === true;
+
+    const playBtn = this.add.image(isLevel1Done ? width * 0.37 : width / 2, height - 54, 'ls_btn_play')
       .setDisplaySize(170, 56)
       .setInteractive({ useHandCursor: true });
     playBtn.on('pointerdown', () => this.scene.start('LoadingScene', { targetScene: 'AirportScene' }));
+
+    if (isLevel1Done) {
+      const badge = this.add.text(width * 0.22, height * 0.50, '✓ COMPLETADO', {
+        fontFamily: 'Outfit, sans-serif',
+        fontSize: '11px',
+        fontStyle: 'bold',
+        color: '#ffffff',
+        backgroundColor: '#15803d',
+        padding: { left: 8, right: 8, top: 3, bottom: 3 },
+      }).setOrigin(0.5);
+      badge.setDepth(5);
+
+      const replayContainer = this.add.container(width * 0.64, height - 54);
+      const replayGfx = this.add.graphics();
+      replayGfx.fillStyle(0x0f766e, 1);
+      replayGfx.fillRoundedRect(-115, -26, 230, 52, 18);
+      replayGfx.lineStyle(3, 0xfef08a, 1);
+      replayGfx.strokeRoundedRect(-115, -26, 230, 52, 18);
+      const replayText = this.add.text(0, 0, '🔄 VOLVER A JUGAR NIVEL 1', {
+        fontFamily: 'Outfit, sans-serif',
+        fontSize: '14px',
+        fontStyle: 'bold',
+        color: '#ffffff',
+      }).setOrigin(0.5);
+      const replayHit = this.add.rectangle(0, 0, 230, 52, 0x000000, 0).setInteractive({ useHandCursor: true });
+      replayHit.on('pointerdown', () => {
+        this.questService?.restartLevelOne();
+        this.scene.start('LoadingScene', { targetScene: 'AirportScene' });
+      });
+      replayContainer.add([replayGfx, replayText, replayHit]);
+    }
   }
 }
