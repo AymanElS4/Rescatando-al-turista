@@ -5,6 +5,7 @@ import { AuthService } from "../../core/auth/auth.service";
 import { GameSettingsService } from "../../core/settings/game-settings.service";
 import { AirportScene } from "../../game/scenes/airport.scene";
 import { LevelSelectScene } from "../../game/scenes/level-select.scene";
+import { LoadingScene } from "../../game/scenes/loading.scene";
 import { MainMenuScene } from "../../game/scenes/main-menu.scene";
 import { CharacterCustomizationScene } from "../../game/scenes/character-customization.scene";
 import { PlayerService } from "../../services/player.service";
@@ -83,6 +84,7 @@ export class PhaserGameComponent implements AfterViewInit, OnDestroy {
         MainMenuScene,
         CharacterCustomizationScene,
         LevelSelectScene,
+        LoadingScene,
         new AirportScene(this.playerService, this.questService, this.gameService),
       ],
     });

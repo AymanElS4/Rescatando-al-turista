@@ -36,7 +36,7 @@ export class LevelSelectScene extends Phaser.Scene {
       .setDisplaySize(90, 90)
       .setInteractive({ useHandCursor: true });
     this.add.image(width * 0.22, height * 0.74, 'ls_lvl1_label').setDisplaySize(110, 34);
-    lvl1.on('pointerdown', () => this.scene.start('AirportScene'));
+    lvl1.on('pointerdown', () => this.scene.start('LoadingScene', { targetScene: 'AirportScene' }));
 
     // Locked levels 2..6
     const lockedPositions: Array<[number, number, string]> = [
@@ -54,6 +54,6 @@ export class LevelSelectScene extends Phaser.Scene {
     const playBtn = this.add.image(width / 2, height - 54, 'ls_btn_play')
       .setDisplaySize(170, 56)
       .setInteractive({ useHandCursor: true });
-    playBtn.on('pointerdown', () => this.scene.start('AirportScene'));
+    playBtn.on('pointerdown', () => this.scene.start('LoadingScene', { targetScene: 'AirportScene' }));
   }
 }
