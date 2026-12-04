@@ -378,17 +378,83 @@ type Coordinate = [number, number];
       text-align: center;
     }
 
-    @media (max-width: 600px) {
+    @media (max-width: 768px) {
       .ws-layout {
         grid-template-columns: 1fr;
+        gap: 10px;
       }
 
       .word-grid {
-        max-width: 290px;
+        max-width: 292px;
       }
 
       .selection-bar {
-        max-width: 290px;
+        max-width: 292px;
+      }
+
+      .targets-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 6px;
+      }
+
+      .target-card {
+        padding: 6px 8px;
+        gap: 7px;
+      }
+
+      .target-icon-wrap {
+        width: 30px;
+        height: 30px;
+        font-size: 15px;
+      }
+
+      .target-text .word-en {
+        font-size: 11.5px;
+      }
+
+      .target-text .word-es {
+        font-size: 9.5px;
+      }
+    }
+
+    :host-context(.adventure-page--phone-frame) {
+      .ws-layout {
+        grid-template-columns: 1fr;
+        gap: 10px;
+      }
+
+      .word-grid {
+        max-width: 292px;
+      }
+
+      .selection-bar {
+        max-width: 292px;
+      }
+
+      .targets-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 6px;
+      }
+
+      .target-card {
+        padding: 6px 8px;
+        gap: 7px;
+      }
+
+      .target-icon-wrap {
+        width: 30px;
+        height: 30px;
+        font-size: 15px;
+      }
+
+      .target-text .word-en {
+        font-size: 11.5px;
+      }
+
+      .target-text .word-es {
+        font-size: 9.5px;
       }
     }
   `]

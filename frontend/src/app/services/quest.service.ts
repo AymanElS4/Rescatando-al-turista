@@ -108,6 +108,8 @@ export class QuestService {
   public pendingWalkToTaxi = signal<boolean>(false);
   public pendingTaxiAnimation = signal<boolean>(false);
   public taxiParked = signal<boolean>(false);
+  public inAirportGameplay = signal<boolean>(false);
+  public nearbyInteractTarget = signal<'none' | 'npc' | 'bag'>('none');
 
   constructor() {
     this.syncFromQuest(true);

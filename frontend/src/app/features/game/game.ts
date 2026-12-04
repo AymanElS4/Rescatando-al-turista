@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, ElementRef, OnDestroy, ViewChild, effect, inject } from "@angular/core";
+import { AfterViewInit, Component, ElementRef, OnDestroy, ViewChild, computed, effect, inject } from "@angular/core";
 import { Router, RouterLink } from "@angular/router";
 import Phaser from "phaser";
 import { AuthService } from "../../core/auth/auth.service";
@@ -19,6 +19,8 @@ import { SentenceMatchingModalComponent } from "../../activities/sentence-matchi
 import { SpeakingModalComponent } from "../../activities/speaking/speaking.component";
 import { ModuleCompleteModalComponent } from "../../activities/module-complete/module-complete.component";
 import { HistoryModalComponent } from "../../layout/history-modal/history-modal.component";
+
+type DirectionKey = "up" | "down" | "left" | "right";
 
 @Component({
   selector: "app-phaser-game",
@@ -49,6 +51,26 @@ export class PhaserGameComponent implements AfterViewInit, OnDestroy {
   private gameHost!: ElementRef<HTMLDivElement>;
 
   private game?: Phaser.Game;
+  private airportScene?: AirportScene;
+
+  protected readonly inAirportGameplay = this.questService.inAirportGameplay;
+  protected readonly nearbyInteractTarget = this.questService.nearbyInteractTarget;
+  protected readonly isAnyModalOpen = computed(
+    () =>
+      this.questService.activeDialogueNpcId() !== null ||
+      this.questService.activeActivityModal() !== "none" ||
+      this.gameService.feedbackModal() !== null,
+  );
+  protected readonly showMobileControls = computed(
+    () => this.inAirportGameplay() && !this.isAnyModalOpen(),
+  );
+
+  protected activeDirs: Record<DirectionKey, boolean> = {
+    up: false,
+    down: false,
+    left: false,
+    right: false,
+  };
 
   private readonly settingsEffect = effect(() => {
     const preferences = this.gameSettings.preferences();
@@ -64,7 +86,35 @@ export class PhaserGameComponent implements AfterViewInit, OnDestroy {
     void this.router.navigate(["/login"]);
   }
 
+  setDirection(dir: DirectionKey, active: boolean, event?: Event): void {
+    event?.preventDefault();
+    this.activeDirs[dir] = active;
+    if (this.airportScene) {
+      this.airportScene.virtualInput[dir] = active;
+    }
+  }
+
+  releaseAllDirections(): void {
+    (["up", "down", "left", "right"] as DirectionKey[]).forEach((dir) => {
+      this.activeDirs[dir] = false;
+      if (this.airportScene) {
+        this.airportScene.virtualInput[dir] = false;
+      }
+    });
+  }
+
+  onMobileInteract(event?: Event): void {
+    event?.preventDefault();
+    this.airportScene?.triggerMobileInteract();
+  }
+
   ngAfterViewInit(): void {
+    this.airportScene = new AirportScene(
+      this.playerService,
+      this.questService,
+      this.gameService,
+    );
+
     this.game = new Phaser.Game({
       type: Phaser.AUTO,
       width: 960,
@@ -87,13 +137,15 @@ export class PhaserGameComponent implements AfterViewInit, OnDestroy {
         new CharacterCustomizationScene(this.playerService, this.gameService),
         new LevelSelectScene(this.questService, this.gameService),
         LoadingScene,
-        new AirportScene(this.playerService, this.questService, this.gameService),
+        this.airportScene,
       ],
     });
     this.game.events.once("ready", () => this.applyAudioSettings());
   }
 
   ngOnDestroy(): void {
+    this.questService.inAirportGameplay.set(false);
+    this.questService.nearbyInteractTarget.set("none");
     this.game?.destroy(true);
   }
 

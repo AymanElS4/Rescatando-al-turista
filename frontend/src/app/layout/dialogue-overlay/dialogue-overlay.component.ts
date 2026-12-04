@@ -285,6 +285,10 @@ import { EXTERIOR_ASSETS } from '../../utils/assets.constants';
     }
 
     @media (max-width: 600px) {
+      .charla-backdrop {
+        padding: 10px 10px 16px;
+      }
+
       .portrait-card {
         width: 92px;
         margin-bottom: 24px;
@@ -294,10 +298,31 @@ import { EXTERIOR_ASSETS } from '../../utils/assets.constants';
       }
 
       .speech-box {
-        padding: 32px 44px 14px 36px;
+        padding: 34px 44px 16px 34px;
         border-radius: 24px;
         border-width: 4px;
-        min-height: 98px;
+        min-height: 104px;
+      }
+    }
+
+    :host-context(.adventure-page--phone-frame) {
+      .charla-backdrop {
+        padding: 10px 10px 16px;
+      }
+
+      .portrait-card {
+        width: 92px;
+        margin-bottom: 24px;
+        margin-right: -24px;
+        border-radius: 20px;
+        border-width: 4px;
+      }
+
+      .speech-box {
+        padding: 34px 44px 16px 34px;
+        border-radius: 24px;
+        border-width: 4px;
+        min-height: 104px;
       }
     }
   `]

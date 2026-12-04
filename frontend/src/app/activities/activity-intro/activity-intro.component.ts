@@ -22,7 +22,7 @@ import { QuestService } from '../../services/quest.service';
           </p>
           <div class="control-hint">
             <span class="key-cap">W A S D</span> o <span class="key-cap">Flechas</span> para acercarte y
-            <span class="key-cap key-accent">R</span> para seleccionarla.
+            <span class="key-cap key-accent">R</span> para seleccionarla (en celular usa las flechas y el botón <strong>Elegir</strong>).
           </div>
           <button type="button" class="cartoon-btn cartoon-btn-orange" (click)="closeIntro()">
             ¡ENTENDIDO, BUSCAR AHORA! ▶

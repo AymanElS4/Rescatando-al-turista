@@ -60,7 +60,7 @@
           <span class="qc-icon">{{ item.icon }}</span>
           <div class="qc-text">
             <div class="qc-label">{{ item.label }}</div>
-            <div class="qc-sub">🔊 Escuchar foto</div>
+            <div class="qc-sub">🔊 Escuchar</div>
           </div>
         </button>
       </div>
@@ -71,73 +71,96 @@
         <span>{{ errorBannerText }}</span>
       </div>
 
-      <!-- 3-Column Matching Grid -->
+      <!-- 3-Column Matching Grid with clear Persona / Trabajo / Lugar lanes -->
       <div
         #matchingGrid
         class="matching-board"
         (pointerdown)="onPointerDown($event)"
         (pointermove)="onPointerMove($event)"
+        (pointerleave)="setHoveredOption(null)"
         (pointercancel)="onPointerCancel()"
       >
-        <!-- COL. 1: FAMILIAR -->
-        <div class="match-col">
-          <div class="col-pill col-blue">1. Familiar</div>
+        <!-- COL. 1: PERSONA / FAMILIAR -->
+        <div class="match-col lane-person">
+          <div class="col-pill col-blue">👤 1. Persona</div>
           <button
             *ngFor="let fam of colFamily"
             type="button"
-            class="match-node"
+            class="match-node node-person"
             [attr.data-match-option]="true"
             [attr.data-match-column]="0"
             [attr.data-match-id]="fam.id"
             [disabled]="isFamilyCompleted(fam.id)"
+            (pointerenter)="setHoveredOption(fam.id)"
+            (pointerleave)="setHoveredOption(null)"
+            [class.hovered]="isOptionHovered(fam.id) && !isFamilyCompleted(fam.id)"
             [class.selected]="isOptionSelected(fam.id)"
             [class.invalid]="isOptionSelected(fam.id) && activePathIsInvalid"
             [class.completed]="isFamilyCompleted(fam.id)"
           >
-            <span class="node-icon">{{ fam.icon }}</span>
-            <span class="node-label">{{ fam.text }}</span>
+            <span class="node-badge badge-person">{{ fam.icon }}</span>
+            <div class="node-copy">
+              <span class="node-kind kind-person">FAMILIAR</span>
+              <span class="node-label">{{ fam.text }}</span>
+            </div>
+            <span class="anchor-dot dot-right" aria-hidden="true"></span>
             <span *ngIf="isFamilyCompleted(fam.id)" class="node-check">✔</span>
           </button>
         </div>
 
-        <!-- COL. 2: OCUPACIÓN -->
-        <div class="match-col">
-          <div class="col-pill col-orange">2. Ocupación</div>
+        <!-- COL. 2: TRABAJO / OCUPACIÓN -->
+        <div class="match-col lane-job">
+          <div class="col-pill col-orange">💼 2. Trabajo</div>
           <button
             *ngFor="let prof of colProfessions"
             type="button"
-            class="match-node"
+            class="match-node node-job"
             [attr.data-match-option]="true"
             [attr.data-match-column]="1"
             [attr.data-match-id]="prof.id"
             [disabled]="isProfessionCompleted(prof.id)"
+            (pointerenter)="setHoveredOption(prof.id)"
+            (pointerleave)="setHoveredOption(null)"
+            [class.hovered]="isOptionHovered(prof.id) && !isProfessionCompleted(prof.id)"
             [class.selected]="isOptionSelected(prof.id)"
             [class.invalid]="isOptionSelected(prof.id) && activePathIsInvalid"
             [class.completed]="isProfessionCompleted(prof.id)"
           >
-            <span class="node-icon">{{ prof.icon }}</span>
-            <span class="node-label">{{ prof.text }}</span>
+            <span class="anchor-dot dot-left" aria-hidden="true"></span>
+            <span class="node-badge badge-job">{{ prof.icon }}</span>
+            <div class="node-copy">
+              <span class="node-kind kind-job">OCUPACIÓN</span>
+              <span class="node-label">{{ prof.text }}</span>
+            </div>
+            <span class="anchor-dot dot-right" aria-hidden="true"></span>
             <span *ngIf="isProfessionCompleted(prof.id)" class="node-check">✔</span>
           </button>
         </div>
 
         <!-- COL. 3: LUGAR -->
-        <div class="match-col">
-          <div class="col-pill col-green">3. Lugar</div>
+        <div class="match-col lane-place">
+          <div class="col-pill col-green">📍 3. Lugar</div>
           <button
             *ngFor="let place of colPlaces"
             type="button"
-            class="match-node"
+            class="match-node node-place"
             [attr.data-match-option]="true"
             [attr.data-match-column]="2"
             [attr.data-match-id]="place.id"
             [disabled]="isPlaceCompleted(place.id)"
+            (pointerenter)="setHoveredOption(place.id)"
+            (pointerleave)="setHoveredOption(null)"
+            [class.hovered]="isOptionHovered(place.id) && !isPlaceCompleted(place.id)"
             [class.selected]="isOptionSelected(place.id)"
             [class.invalid]="isOptionSelected(place.id) && activePathIsInvalid"
             [class.completed]="isPlaceCompleted(place.id)"
           >
-            <span class="node-icon">{{ place.icon }}</span>
-            <span class="node-label">{{ place.text }}</span>
+            <span class="anchor-dot dot-left" aria-hidden="true"></span>
+            <span class="node-badge badge-place">{{ place.icon }}</span>
+            <div class="node-copy">
+              <span class="node-kind kind-place">LUGAR</span>
+              <span class="node-label">{{ place.text }}</span>
+            </div>
             <span *ngIf="isPlaceCompleted(place.id)" class="node-check">✔</span>
           </button>
         </div>
@@ -152,7 +175,7 @@
             stroke-width="8"
             stroke-linecap="round"
             stroke-linejoin="round"
-            opacity="0.7"
+            opacity="0.72"
           />
           <polyline
             *ngFor="let target of completedLines"
@@ -162,7 +185,7 @@
             stroke-width="4.5"
             stroke-linecap="round"
             stroke-linejoin="round"
-            opacity="0.92"
+            opacity="0.95"
           />
           <polyline
             *ngIf="activePointsString"
@@ -172,7 +195,7 @@
             stroke-width="8"
             stroke-linecap="round"
             stroke-linejoin="round"
-            opacity="0.7"
+            opacity="0.75"
           />
           <polyline
             *ngIf="activePointsString"
@@ -182,7 +205,7 @@
             stroke-width="4.5"
             stroke-linecap="round"
             stroke-linejoin="round"
-            opacity="0.95"
+            opacity="0.96"
           />
         </svg>
       </div>
@@ -191,7 +214,7 @@
       <div class="bottom-bar">
         <div class="bar-text">
           <strong>Conecta:</strong>
-          <span>{{ activeSummary || 'Arrastra o toca: Familiar → Ocupación → Lugar' }}</span>
+          <span>{{ activeSummary || 'Persona (azul) → Trabajo (naranja) → Lugar (verde)' }}</span>
         </div>
 
         <button

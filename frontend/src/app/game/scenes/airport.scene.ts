@@ -49,7 +49,15 @@ export class AirportScene extends Phaser.Scene {
   private questService: QuestService;
   private gameService: GameService;
 
-  public virtualInput = { up: false, down: false, left: false, right: false, interact: false };
+  public virtualInput = { up: false, down: false, left: false, right: false, interact: false, bagInteract: false };
+
+  public triggerMobileInteract(): void {
+    if (this.activePromptBag) {
+      this.virtualInput.bagInteract = true;
+    } else if (this.activePromptNpcId) {
+      this.virtualInput.interact = true;
+    }
+  }
 
   constructor(playerService: PlayerService, questService: QuestService, gameService: GameService) {
     super({ key: 'AirportScene' });
@@ -118,7 +126,13 @@ export class AirportScene extends Phaser.Scene {
     this.renderedZone = null;
     this.renderedShot = 'general';
     this.isCutsceneRunning = false;
-    this.virtualInput = { up: false, down: false, left: false, right: false, interact: false };
+    this.virtualInput = { up: false, down: false, left: false, right: false, interact: false, bagInteract: false };
+    this.questService.inAirportGameplay.set(true);
+    this.questService.nearbyInteractTarget.set('none');
+    this.events.once('shutdown', () => {
+      this.questService.inAirportGameplay.set(false);
+      this.questService.nearbyInteractTarget.set('none');
+    });
     this.questService.syncFromQuest(true);
     this.questService.closeDialogue();
     this.questService.activeActivityModal.set('none');
@@ -188,6 +202,8 @@ export class AirportScene extends Phaser.Scene {
     // =====================================================
     this.backBtn = this.add.image(52, 46, 'btn_retroceder').setDisplaySize(54, 54).setDepth(40).setInteractive({ useHandCursor: true });
     this.backBtn.on('pointerdown', () => {
+      this.questService.inAirportGameplay.set(false);
+      this.questService.nearbyInteractTarget.set('none');
       this.questService.closeDialogue();
       this.questService.activeActivityModal.set('none');
       this.gameService.closeFeedback();
@@ -654,6 +670,8 @@ export class AirportScene extends Phaser.Scene {
   override update(): void {
     if (this.questService.pendingLevelSelectReturn()) {
       this.questService.clearLevelSelectReturn();
+      this.questService.inAirportGameplay.set(false);
+      this.questService.nearbyInteractTarget.set('none');
       this.scene.start('LevelSelectScene');
       return;
     }
@@ -712,6 +730,9 @@ export class AirportScene extends Phaser.Scene {
       this.playerSprite.setVelocity(0, 0);
       this.playerService.setMoving(false);
       this.suitcasePrompt.setVisible(false);
+      this.questService.nearbyInteractTarget.set('none');
+      this.virtualInput.interact = false;
+      this.virtualInput.bagInteract = false;
       return;
     }
 
@@ -725,7 +746,7 @@ export class AirportScene extends Phaser.Scene {
     const upDown = this.cursors?.up?.isDown || this.wasdKeys?.W?.isDown || this.virtualInput.up;
     const downDown = this.cursors?.down?.isDown || this.wasdKeys?.S?.isDown || this.virtualInput.down;
     const interactDown = (this.wasdKeys?.E && Phaser.Input.Keyboard.JustDown(this.wasdKeys.E)) || this.virtualInput.interact;
-    const bagInteractDown = this.wasdKeys?.R && Phaser.Input.Keyboard.JustDown(this.wasdKeys.R);
+    const bagInteractDown = (this.wasdKeys?.R && Phaser.Input.Keyboard.JustDown(this.wasdKeys.R)) || this.virtualInput.bagInteract;
 
     if (leftDown || rightDown || upDown || downDown) {
       this.moveTarget = null;
@@ -842,6 +863,15 @@ export class AirportScene extends Phaser.Scene {
       this.suitcasePrompt.setVisible(false);
     }
 
+    const nextTarget: 'none' | 'npc' | 'bag' =
+      nearestBag && (!nearestNpcId || nearestBagDist <= nearestDist)
+        ? 'bag'
+        : (nearestNpcId ? 'npc' : 'none');
+    if (this.questService.nearbyInteractTarget() !== nextTarget) {
+      this.questService.nearbyInteractTarget.set(nextTarget);
+    }
+
     this.virtualInput.interact = false;
+    this.virtualInput.bagInteract = false;
   }
 }

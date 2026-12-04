@@ -16,11 +16,88 @@
   </header>
 
   <section class="adventure-content">
-    <span class="session-label"><i></i> SESIÓN INICIADA</span>
-    <h1>¡Qué bueno verte, {{ auth.currentUser()?.nombre }}!</h1>
-    <p>Tu cuenta está lista. Continúa descubriendo el Perú, un reto a la vez.</p>
-    <div class="game-stage" style="position: relative; width: 100%; max-width: 960px; margin: 0 auto; overflow: hidden;">
+    <div class="adventure-intro">
+      <span class="session-label"><i></i> SESIÓN INICIADA</span>
+      <h1>¡Qué bueno verte, {{ auth.currentUser()?.nombre }}!</h1>
+      <p>Tu cuenta está lista. Continúa descubriendo el Perú, un reto a la vez.</p>
+    </div>
+
+    <div class="game-stage">
       <div #gameHost class="game-host" aria-label="Área de juego"></div>
+
+      @if (showMobileControls()) {
+        <div class="mobile-controls-deck" aria-label="Controles táctiles para celular">
+          <div class="dpad-pad" (pointerleave)="releaseAllDirections()">
+            <button
+              type="button"
+              class="dpad-btn dpad-up"
+              [class.is-pressed]="activeDirs.up"
+              aria-label="Mover arriba"
+              (pointerdown)="setDirection('up', true, $event)"
+              (pointerup)="setDirection('up', false, $event)"
+              (pointercancel)="setDirection('up', false, $event)"
+              (pointerleave)="setDirection('up', false)"
+            >▲</button>
+
+            <button
+              type="button"
+              class="dpad-btn dpad-left"
+              [class.is-pressed]="activeDirs.left"
+              aria-label="Mover izquierda"
+              (pointerdown)="setDirection('left', true, $event)"
+              (pointerup)="setDirection('left', false, $event)"
+              (pointercancel)="setDirection('left', false, $event)"
+              (pointerleave)="setDirection('left', false)"
+            >◀</button>
+
+            <div class="dpad-center" aria-hidden="true"></div>
+
+            <button
+              type="button"
+              class="dpad-btn dpad-right"
+              [class.is-pressed]="activeDirs.right"
+              aria-label="Mover derecha"
+              (pointerdown)="setDirection('right', true, $event)"
+              (pointerup)="setDirection('right', false, $event)"
+              (pointercancel)="setDirection('right', false, $event)"
+              (pointerleave)="setDirection('right', false)"
+            >▶</button>
+
+            <button
+              type="button"
+              class="dpad-btn dpad-down"
+              [class.is-pressed]="activeDirs.down"
+              aria-label="Mover abajo"
+              (pointerdown)="setDirection('down', true, $event)"
+              (pointerup)="setDirection('down', false, $event)"
+              (pointercancel)="setDirection('down', false, $event)"
+              (pointerleave)="setDirection('down', false)"
+            >▼</button>
+          </div>
+
+          <div class="action-cluster">
+            <button
+              type="button"
+              class="mobile-interact-btn"
+              [class.is-ready]="nearbyInteractTarget() !== 'none'"
+              [class.is-bag]="nearbyInteractTarget() === 'bag'"
+              [disabled]="nearbyInteractTarget() === 'none'"
+              (pointerdown)="onMobileInteract($event)"
+            >
+              <span class="action-emoji">
+                {{ nearbyInteractTarget() === 'bag' ? '🎒' : (nearbyInteractTarget() === 'npc' ? '💬' : '🖐️') }}
+              </span>
+              <span class="action-label">
+                {{ nearbyInteractTarget() === 'bag' ? 'Elegir' : (nearbyInteractTarget() === 'npc' ? 'Hablar' : 'Acción') }}
+              </span>
+            </button>
+            <span class="action-hint">
+              {{ nearbyInteractTarget() === 'bag' ? 'Toca para revisar maleta' : (nearbyInteractTarget() === 'npc' ? 'Toca para hablar' : 'Acércate al turista o maleta') }}
+            </span>
+          </div>
+        </div>
+      }
+
       <app-dialogue-overlay />
       <app-feedback-modal />
       <app-activity-intro-modal />

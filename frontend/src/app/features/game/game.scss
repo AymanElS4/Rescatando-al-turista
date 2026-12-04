@@ -4,15 +4,6 @@
   color: #1b3534;
 }
 
-.adventure-page--phone-frame {
-  width: min(100%, 460px);
-  margin-inline: auto;
-  overflow: hidden;
-  border: 4px solid #334155;
-  border-radius: 20px;
-  box-shadow: 0 14px 40px rgb(22 57 53 / 16%);
-}
-
 .adventure-header {
   display: flex;
   flex-wrap: wrap;
@@ -62,19 +53,7 @@
   border-radius: 50%;
 }
 
-.logout-button {
-  margin-left: 9px;
-  padding: 9px 13px;
-  min-height: 40px;
-  border: 1px solid #dfe6e0;
-  border-radius: 8px;
-  background: #fff;
-  color: #44615c;
-  cursor: pointer;
-  font-size: 11px;
-  font-weight: 600;
-}
-
+.logout-button,
 .settings-button {
   display: inline-flex;
   min-height: 40px;
@@ -91,17 +70,14 @@
   text-decoration: none;
 }
 
-.settings-button:hover {
-  background: #f3f6f2;
-}
-
+.settings-button:hover,
 .logout-button:hover {
   background: #f3f6f2;
 }
 
 .adventure-content {
   width: min(calc(100% - 40px), 960px);
-  margin: clamp(52px, 10vh, 105px) auto;
+  margin: clamp(32px, 7vh, 76px) auto;
   text-align: center;
 }
 
@@ -136,10 +112,18 @@
   line-height: 1.7;
 }
 
+.game-stage {
+  position: relative;
+  width: 100%;
+  max-width: 960px;
+  margin: 28px auto 0;
+  overflow: hidden;
+  border-radius: 16px;
+}
+
 .game-host {
-  width: min(100%, 960px);
+  width: 100%;
   aspect-ratio: 16 / 9;
-  margin: 36px auto 0;
   overflow: hidden;
   border: 1px solid #dce5df;
   border-radius: 16px;
@@ -153,66 +137,282 @@
   height: 100%;
 }
 
-@media (max-width: 540px) {
-  .adventure-header {
-    min-height: 66px;
-    gap: 10px;
-    padding: 10px 16px;
-  }
+/* Desktop hides mobile-only controls */
+.mobile-controls-deck {
+  display: none;
+}
 
-  .adventure-brand {
-    gap: 8px;
-    font-size: 12px;
-  }
+.dpad-pad {
+  display: grid;
+  grid-template-columns: repeat(3, 46px);
+  grid-template-rows: repeat(3, 46px);
+  gap: 5px;
+  touch-action: none;
+  user-select: none;
+}
 
-  .account-menu {
-    gap: 7px;
-  }
+.dpad-up { grid-column: 2; grid-row: 1; }
+.dpad-left { grid-column: 1; grid-row: 2; }
+.dpad-center {
+  grid-column: 2;
+  grid-row: 2;
+  border-radius: 14px;
+  background: #fed7aa;
+  border: 2px solid #f5dfc0;
+}
+.dpad-right { grid-column: 3; grid-row: 2; }
+.dpad-down { grid-column: 2; grid-row: 3; }
 
-  .account-name {
-    display: none;
-  }
+.dpad-btn {
+  border-radius: 14px;
+  border: 3px solid #f5dfc0;
+  background: linear-gradient(180deg, #fbbf24 0%, #f59e0b 55%, #f97316 100%);
+  box-shadow: 0 3px 0 #c2410c, 0 5px 10px rgba(15, 23, 42, 0.18);
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 0.08s ease;
 
-  .logout-button {
-    margin-left: 0;
-    padding: 8px 9px;
-  }
-
-  .settings-button {
-    margin-left: 0;
-    padding: 8px 9px;
-  }
-
-  .adventure-content {
-    width: calc(100% - 32px);
-    margin-top: 40px;
-  }
-
-  .adventure-content h1 {
-    font-size: clamp(25px, 7vw, 34px);
-  }
-
-  .game-host {
-    margin-top: 24px;
-    border-radius: 10px;
+  &.is-pressed,
+  &:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 #c2410c;
+    filter: brightness(0.96);
   }
 }
 
-@media (max-width: 380px) {
+.action-cluster {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.mobile-interact-btn {
+  min-width: 112px;
+  height: 76px;
+  padding: 10px 16px;
+  border-radius: 26px;
+  border: 4px solid #f5dfc0;
+  background: #e2e8f0;
+  box-shadow: 0 4px 0 #94a3b8;
+  color: #64748b;
+  font-family: 'Outfit', system-ui, sans-serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+  touch-action: none;
+  transition: transform 0.1s ease, background 0.15s ease;
+
+  .action-emoji { font-size: 24px; line-height: 1; }
+  .action-label { font-size: 13px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.04em; }
+
+  &.is-ready {
+    background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+    box-shadow: 0 4px 0 #15803d, 0 8px 18px rgba(22, 163, 74, 0.35);
+    color: #ffffff;
+    animation: actionPulse 1.1s ease-in-out infinite alternate;
+  }
+
+  &.is-bag {
+    background: linear-gradient(180deg, #fbbf24 0%, #f97316 100%);
+    box-shadow: 0 4px 0 #c2410c, 0 8px 18px rgba(249, 115, 22, 0.38);
+    color: #ffffff;
+  }
+
+  &:active:not(:disabled) {
+    transform: translateY(2px) scale(0.97);
+  }
+
+  &:disabled {
+    opacity: 0.72;
+    cursor: default;
+  }
+}
+
+.action-hint {
+  font-family: 'Outfit', system-ui, sans-serif;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #9a3412;
+  text-align: center;
+  max-width: 132px;
+  line-height: 1.25;
+}
+
+@keyframes actionPulse {
+  0% { transform: scale(1); }
+  100% { transform: scale(1.04); }
+}
+
+/* ================================================================
+   MOBILE & PHONE-FRAME ADAPTATION (solo en celular o marco celular)
+   ================================================================ */
+.adventure-page--phone-frame {
+  position: relative;
+  width: min(100%, 450px);
+  min-height: min(860px, 96dvh);
+  margin: 10px auto;
+  overflow: hidden;
+  border: 5px solid #334155;
+  border-radius: 28px;
+  box-shadow: 0 20px 48px rgb(15 23 42 / 24%);
+  background: linear-gradient(180deg, #fffdf7 0%, #fff7ed 100%);
+  display: flex;
+  flex-direction: column;
+
   .adventure-header {
+    min-height: 52px;
+    padding: 8px 12px;
+    gap: 8px;
+  }
+
+  .adventure-brand { font-size: 12.5px; gap: 8px; }
+  .adventure-mark, .account-avatar { width: 30px; height: 30px; font-size: 12px; }
+  .account-name { display: none; }
+  .settings-button, .logout-button { min-height: 34px; padding: 6px 10px; margin-left: 0; font-size: 10.5px; }
+
+  .adventure-content {
+    width: 100%;
+    margin: 0;
+    padding: 8px 10px 14px;
+    flex: 1;
+    display: flex;
     flex-direction: column;
-    align-items: stretch;
   }
 
-  .account-menu {
-    justify-content: flex-end;
+  .session-label,
+  .adventure-intro p {
+    display: none;
   }
 
-  .logout-button {
-    min-height: 44px;
+  .adventure-intro h1 {
+    margin: 2px 0 8px;
+    font-size: 17px;
+    letter-spacing: -0.02em;
+    color: #9a3412;
   }
 
-  .settings-button {
-    min-height: 44px;
+  .game-stage {
+    position: static;
+    margin: 0;
+    overflow: visible;
+    border-radius: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .game-host {
+    border: 3px solid #f5dfc0;
+    border-radius: 16px;
+  }
+
+  .mobile-controls-deck {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: auto;
+    padding: 12px 14px;
+    background: linear-gradient(180deg, #fffbeb 0%, #ffedd5 100%);
+    border: 3px solid #f5dfc0;
+    border-radius: 22px;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
+  }
+}
+
+@media (max-width: 768px) {
+  .adventure-page {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    background: linear-gradient(180deg, #fffdf7 0%, #fff7ed 100%);
+  }
+
+  .adventure-header {
+    min-height: 54px;
+    gap: 8px;
+    padding: 8px 12px;
+  }
+
+  .adventure-brand { gap: 8px; font-size: 12.5px; }
+  .adventure-mark, .account-avatar { width: 30px; height: 30px; font-size: 12px; }
+  .account-menu { gap: 6px; }
+  .account-name { display: none; }
+  .logout-button, .settings-button { margin-left: 0; min-height: 36px; padding: 7px 10px; }
+
+  .adventure-content {
+    width: 100%;
+    margin: 0;
+    padding: 8px 10px 14px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .session-label,
+  .adventure-intro p {
+    display: none;
+  }
+
+  .adventure-intro h1 {
+    margin: 2px 0 8px;
+    font-size: 17px;
+    letter-spacing: -0.02em;
+    color: #9a3412;
+  }
+
+  .game-stage {
+    position: static;
+    margin: 0;
+    overflow: visible;
+    border-radius: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .game-host {
+    border: 3px solid #f5dfc0;
+    border-radius: 14px;
+  }
+
+  .mobile-controls-deck {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: auto;
+    padding: 12px 14px;
+    background: linear-gradient(180deg, #fffbeb 0%, #ffedd5 100%);
+    border: 3px solid #f5dfc0;
+    border-radius: 22px;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
+  }
+}
+
+@media (max-width: 390px) {
+  .dpad-pad {
+    grid-template-columns: repeat(3, 40px);
+    grid-template-rows: repeat(3, 40px);
+    gap: 4px;
+  }
+
+  .mobile-interact-btn {
+    min-width: 96px;
+    height: 68px;
   }
 }

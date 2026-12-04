@@ -120,6 +120,7 @@ export class SentenceMatchingModalComponent implements OnInit, OnDestroy {
   public completedTripletIds: string[] = [];
   public activePath: MatchOption[] = [];
   public activePathIsInvalid: boolean = false;
+  public hoveredOptionId: string | null = null;
   public currentPointerPos: { x: number; y: number } | null = null;
   private isPointerDown: boolean = false;
   private wrongAttempts: number = 0;
@@ -204,6 +205,14 @@ export class SentenceMatchingModalComponent implements OnInit, OnDestroy {
     return this.activePath.some(opt => opt.id === id);
   }
 
+  public isOptionHovered(id: string): boolean {
+    return this.hoveredOptionId === id;
+  }
+
+  public setHoveredOption(id: string | null): void {
+    this.hoveredOptionId = id;
+  }
+
   get activeSummary(): string {
     if (this.activePath.length === 0) return '';
     return this.activePath.map(opt => this.getOptionName(opt.id)).join(' → ');
@@ -226,6 +235,7 @@ export class SentenceMatchingModalComponent implements OnInit, OnDestroy {
   public clearActivePath(): void {
     this.activePath = [];
     this.activePathIsInvalid = false;
+    this.hoveredOptionId = null;
     this.isPointerDown = false;
     this.currentPointerPos = null;
   }
@@ -289,10 +299,12 @@ export class SentenceMatchingModalComponent implements OnInit, OnDestroy {
   }
 
   public onPointerMove(event: PointerEvent): void {
+    const opt = this.getOptionFromPoint(event.clientX, event.clientY);
+    this.hoveredOptionId = opt ? opt.id : null;
+
     if (!this.isPointerDown) return;
     this.updatePointerCoords(event.clientX, event.clientY);
 
-    const opt = this.getOptionFromPoint(event.clientX, event.clientY);
     if (!opt) return;
 
     if (opt.column === 1 && !this.isProfessionCompleted(opt.id)) {
@@ -328,6 +340,7 @@ export class SentenceMatchingModalComponent implements OnInit, OnDestroy {
     if (!this.isPointerDown) return;
     this.isPointerDown = false;
     this.currentPointerPos = null;
+    this.hoveredOptionId = null;
 
     const opt = this.getOptionFromPoint(event.clientX, event.clientY);
     if (opt) {
