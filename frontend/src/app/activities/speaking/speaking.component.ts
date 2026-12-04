@@ -1,10 +1,11 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, effect, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { QuestService } from '../../services/quest.service';
 import { GameService } from '../../services/game.service';
 import { PlayerService } from '../../services/player.service';
 import { SpeechService } from '../../services/speech.service';
-import { SPEAKING_PHRASES } from '../../data/activities.data';
+import { SPEAKING_LIMA_PHRASES, SPEAKING_CUSCO_PHRASES } from '../../data/activities.data';
+import { EXTERIOR_ASSETS } from '../../utils/assets.constants';
 import confetti from 'canvas-confetti';
 
 @Component({
@@ -12,13 +13,16 @@ import confetti from 'canvas-confetti';
   standalone: true,
   imports: [CommonModule],
   template: `
-    <div class="modal-backdrop" *ngIf="activeModal() === 'listening_speaking'">
+    <div class="modal-backdrop" *ngIf="isOpen()">
       <div class="modal-box rpg-box animate-float">
         <!-- Header -->
         <div class="modal-header">
-          <div>
-            <span class="badge">Actividad 4 • Expresión Oral</span>
-            <h3>Speaking & Listening</h3>
+          <div class="header-left">
+            <img [src]="guiaPortrait" alt="Guía" class="guide-mini-avatar" />
+            <div>
+              <span class="badge">{{ isCuscoStage() ? 'Actividad 4 (Parte 2) • Clima Frío de Cusco' : 'Actividad 4 (Parte 1) • Clima Cálido de Lima' }}</span>
+              <h3>Speaking • Tú eres el Guía</h3>
+            </div>
           </div>
           <button type="button" class="close-x" (click)="close()">✕</button>
         </div>
@@ -37,23 +41,23 @@ import confetti from 'canvas-confetti';
           </div>
         </div>
 
-        <!-- Mic Simulation / Speak Trigger -->
+        <!-- Mic Practice Trigger -->
         <div class="speaking-area">
-          <button 
-            type="button" 
+          <button
+            type="button"
             class="mic-btn"
             [class.recording]="isRecording"
             (click)="toggleRecord()">
             <span class="mic-icon">🎙️</span>
-            <span class="mic-label">{{ isRecording ? 'Escuchando tu voz...' : 'Tocar para Practicar' }}</span>
+            <span class="mic-label">{{ isRecording ? 'Escuchando tu voz...' : 'Tocar para Hablar (Guía)' }}</span>
           </button>
-          <span class="recording-hint" *ngIf="isRecording">¡Pronuncia la frase claramente!</span>
+          <span class="recording-hint" *ngIf="isRecording">¡Pronuncia la recomendación claramente!</span>
         </div>
 
         <!-- Pagination / Steps -->
         <div class="steps-row">
-          <span 
-            *ngFor="let p of phrases; let i = index"
+          <span
+            *ngFor="let p of phrases(); let i = index"
             class="step-dot"
             [class.active]="currentIndex === i"
             [class.done]="i < currentIndex">
@@ -66,25 +70,27 @@ import confetti from 'canvas-confetti';
     .modal-backdrop {
       position: absolute;
       inset: 0;
-      background: rgba(15, 23, 42, 0.88);
+      background: rgba(15, 23, 42, 0.85);
       backdrop-filter: blur(5px);
       display: flex;
       align-items: center;
       justify-content: center;
       z-index: 160;
-      padding: 16px;
+      padding: 12px;
     }
 
     .modal-box {
       width: 100%;
-      max-width: 420px;
-      padding: 20px;
+      max-width: 470px;
+      padding: 16px 18px;
       background: #fffbeb;
       border: 4px solid #b45309;
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      gap: 12px;
       box-shadow: 0 12px 32px rgba(0,0,0,0.6);
+      max-height: 94%;
+      overflow-y: auto;
     }
 
     .modal-header {
@@ -94,8 +100,23 @@ import confetti from 'canvas-confetti';
       border-bottom: 2px solid #fde68a;
       padding-bottom: 8px;
 
+      .header-left {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .guide-mini-avatar {
+        width: 42px;
+        height: 42px;
+        border-radius: 12px;
+        border: 2px solid #f59e0b;
+        background: #ffffff;
+        object-fit: contain;
+      }
+
       .badge {
-        font-size: 10px;
+        font-size: 9.5px;
         font-weight: 900;
         background-color: #fed7aa;
         color: #9a3412;
@@ -104,10 +125,10 @@ import confetti from 'canvas-confetti';
       }
 
       h3 {
-        font-size: 16px;
+        font-size: 15px;
         font-weight: 900;
         color: #78350f;
-        margin: 4px 0 0 0;
+        margin: 3px 0 0 0;
       }
     }
 
@@ -125,17 +146,17 @@ import confetti from 'canvas-confetti';
       background: #ffffff;
       border: 2px solid #cbd5e1;
       border-radius: 12px;
-      padding: 16px;
+      padding: 14px;
       display: flex;
       flex-direction: column;
       align-items: center;
       text-align: center;
-      gap: 6px;
+      gap: 5px;
 
       .phrase-context {
         font-size: 10px;
         font-weight: 800;
-        color: #3b82f6;
+        color: #0284c7;
         text-transform: uppercase;
       }
 
@@ -159,14 +180,14 @@ import confetti from 'canvas-confetti';
       }
 
       .audio-actions {
-        margin-top: 8px;
+        margin-top: 6px;
       }
 
       .listen-btn {
         background: #eff6ff;
         border: 1px solid #3b82f6;
         color: #1d4ed8;
-        padding: 6px 14px;
+        padding: 5px 14px;
         border-radius: 8px;
         font-size: 12px;
         font-weight: 800;
@@ -178,12 +199,12 @@ import confetti from 'canvas-confetti';
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
     }
 
     .mic-btn {
       width: 100%;
-      padding: 14px;
+      padding: 12px;
       border-radius: 14px;
       background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
       border: 3px solid #0369a1;
@@ -249,14 +270,35 @@ export class SpeakingModalComponent {
   private speech = inject(SpeechService);
 
   public activeModal = this.questService.activeActivityModal;
-  public phrases = SPEAKING_PHRASES;
+  public guiaPortrait = EXTERIOR_ASSETS.guiaPortrait;
+
+  public isCuscoStage = computed(() => this.activeModal() === 'listening_speaking_cusco');
+  public isOpen = computed(() =>
+    this.activeModal() === 'listening_speaking' ||
+    this.activeModal() === 'listening_speaking_cusco'
+  );
+  public phrases = computed(() =>
+    this.isCuscoStage() ? SPEAKING_CUSCO_PHRASES : SPEAKING_LIMA_PHRASES
+  );
+
   public currentIndex: number = 0;
   public isRecording: boolean = false;
   private recordTimer: ReturnType<typeof setTimeout> | null = null;
   private sessionAttempts: number = 1;
 
+  constructor() {
+    effect(() => {
+      const modal = this.activeModal();
+      if (modal === 'listening_speaking' || modal === 'listening_speaking_cusco') {
+        this.currentIndex = 0;
+        this.isRecording = false;
+      }
+    });
+  }
+
   get currentPhrase() {
-    return this.phrases[this.currentIndex];
+    const list = this.phrases();
+    return list[Math.min(this.currentIndex, list.length - 1)];
   }
 
   public listen(): void {
@@ -271,55 +313,67 @@ export class SpeakingModalComponent {
       this.recordTimer = null;
       this.isRecording = false;
       this.onPhrasePassed();
-    }, 1800);
+    }, 1500);
   }
 
   private onPhrasePassed(): void {
     try {
-      confetti({ particleCount: 50, spread: 50 });
+      confetti({ particleCount: 45, spread: 50 });
     } catch {}
 
-    if (this.currentIndex < this.phrases.length - 1) {
+    const list = this.phrases();
+    if (this.currentIndex < list.length - 1) {
       this.currentIndex++;
       this.listen();
-    } else {
-      const attempts = this.sessionAttempts;
-      const wasLevelCompleted = this.questService.quest().status === 'completed';
-      const firstCompletion = !this.questService.quest().steps[5]?.isCompleted;
-      if (firstCompletion) {
-        this.playerService.addXp(200);
-      }
-
-      const grade = this.gameService.recordActivityGrade({
-        levelId: 1,
-        activityType: 'listening_speaking',
-        title: 'Actividad 4: Expresión Oral (Speaking)',
-        attempts,
-        notes: `Práctica oral completada en ${attempts} ${attempts === 1 ? 'intento' : 'intentos'}.`,
-      });
-
-      if (!wasLevelCompleted) {
-        this.questService.advanceQuestTo(6);
-      }
-
-      this.gameService.showFeedback({
-        title: `¡PRONUNCIACIÓN PERFECTA! • Nota: ${grade.score}/${grade.maxScore} (${grade.label})`,
-        message: `¡Has dominado las frases orales en ${attempts} ${attempts === 1 ? 'intento' : 'intentos'}!`,
-        isSuccess: true,
-        tip: wasLevelCompleted
-          ? 'Actividad rejugada. Tu nota fue actualizada en la Bitácora.'
-          : 'Ahora ve a hablar con Don Mateo para recibir tu certificación y tus 100 Soles.',
-        onContinue: () => {
-          this.currentIndex = 0;
-          this.sessionAttempts = 1;
-          this.isRecording = false;
-          this.questService.activeActivityModal.set('none');
-          if (!wasLevelCompleted) {
-            this.questService.openDialogue('mateo', 'mateo_reward');
-          }
-        }
-      });
+      return;
     }
+
+    if (!this.isCuscoStage()) {
+      // Completed Lima warm weather speaking -> introduce Cusco cold/rainy weather in medium shot
+      this.currentIndex = 0;
+      this.questService.activeActivityModal.set('none');
+      this.questService.openDialogue('john', 'act4_cusco_1');
+      return;
+    }
+
+    // Completed Cusco cold weather speaking -> record grade, return to general shot, and finish Level 1!
+    const attempts = this.sessionAttempts;
+    const wasLevelCompleted = this.questService.quest().status === 'completed';
+    const firstCompletion = !this.questService.quest().steps[6]?.isCompleted;
+    if (firstCompletion) {
+      this.playerService.addXp(200);
+    }
+
+    const grade = this.gameService.recordActivityGrade({
+      levelId: 1,
+      activityType: 'listening_speaking',
+      title: 'Actividad 4: Ropa y Clima (Speaking)',
+      attempts,
+      notes: `Recomendaciones para Lima y Cusco completadas en ${attempts} ${attempts === 1 ? 'intento' : 'intentos'}.`,
+    });
+
+    if (!wasLevelCompleted) {
+      this.questService.advanceQuestTo(7);
+    }
+
+    this.gameService.showFeedback({
+      title: `¡PRONUNCIACIÓN PERFECTA! • Nota: ${grade.score}/${grade.maxScore} (${grade.label})`,
+      message: `¡Recomendaste la ropa ideal para Lima y Cusco en ${attempts} ${attempts === 1 ? 'intento' : 'intentos'}!`,
+      isSuccess: true,
+      tip: wasLevelCompleted
+        ? 'Actividad rejugada. Tu nota fue actualizada en la Bitácora.'
+        : 'Ahora regresa al plano general y espera el taxi junto al turista.',
+      onContinue: () => {
+        this.currentIndex = 0;
+        this.sessionAttempts = 1;
+        this.isRecording = false;
+        this.questService.activeActivityModal.set('none');
+        this.questService.cameraShot.set('general');
+        if (!wasLevelCompleted) {
+          this.questService.openDialogue('john', 'act4_end_1');
+        }
+      }
+    });
   }
 
   public close(): void {

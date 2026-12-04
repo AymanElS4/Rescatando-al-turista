@@ -22,7 +22,7 @@ export const SUITCASES_DATA: SuitcaseItem[] = [
     x: 290,
     y: 320,
     isCorrect: true,
-    feedbackEs: '¡Correct! This is the blue backpack with a white cross.',
+    feedbackEs: 'Yeees! This is my backpack! Thank you for helping me find it!',
     spriteImg: '/assets/backpacks/backpack_blue_cross.png',
     spriteLargeImg: '/assets/backpacks/backpack_blue_cross_128.png'
   },
@@ -35,7 +35,7 @@ export const SUITCASES_DATA: SuitcaseItem[] = [
     x: 130,
     y: 310,
     isCorrect: false,
-    feedbackEs: 'This is a red backpack with a square. Remember: "blue backpack with a cross".',
+    feedbackEs: 'I think… that’s not my backpack, must be somewhere around here…',
     spriteImg: '/assets/backpacks/backpack_red_square.png',
     spriteLargeImg: '/assets/backpacks/backpack_red_square_128.png'
   },
@@ -48,7 +48,7 @@ export const SUITCASES_DATA: SuitcaseItem[] = [
     x: 430,
     y: 310,
     isCorrect: false,
-    feedbackEs: 'This is a green backpack with a triangle. "Green" is not "blue".',
+    feedbackEs: 'That doesn’t seem to be my backpack, it has to be somewhere nearby…',
     spriteImg: '/assets/backpacks/backpack_green_triangle.png',
     spriteLargeImg: '/assets/backpacks/backpack_green_triangle_128.png'
   },
@@ -61,7 +61,7 @@ export const SUITCASES_DATA: SuitcaseItem[] = [
     x: 230,
     y: 365,
     isCorrect: false,
-    feedbackEs: 'This is a yellow backpack with a star. Look for a blue backpack with a cross.',
+    feedbackEs: 'This isn’t my backpack either, let’s keep searching for it…',
     spriteImg: '/assets/backpacks/backpack_yellow_star.png',
     spriteLargeImg: '/assets/backpacks/backpack_yellow_star_128.png'
   }

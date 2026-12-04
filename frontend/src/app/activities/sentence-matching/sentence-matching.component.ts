@@ -1,68 +1,88 @@
-import { Component, ElementRef, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, ViewChild, effect, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { QuestService } from '../../services/quest.service';
 import { GameService } from '../../services/game.service';
 import { PlayerService } from '../../services/player.service';
 import { SpeechService } from '../../services/speech.service';
 import { AudioSynthesisService } from '../../services/audio.service';
+import { levelOneDialogues } from '../../features/game/dialogues/level-one-dialogues';
+import { EXTERIOR_ASSETS } from '../../utils/assets.constants';
 import confetti from 'canvas-confetti';
 
 interface TripletTarget {
   id: string;
-  familyId: string;
+  familyId: 'bianca' | 'jason' | 'shawn';
   professionId: string;
   placeId: string;
-  sentenceEs: string;
+  label: string;
+  explanationEn: string;
   sentenceEn: string;
   color: string;
+  icon: string;
 }
+
+const famDlg = levelOneDialogues.airportExteriorFamilyActivity.familyIntroduction;
+const errDlg = levelOneDialogues.airportExteriorFamilyActivity.incorrectMatches.responses;
 
 const TARGET_TRIPLETS: TripletTarget[] = [
   {
-    id: 'sentence_1',
-    familyId: 'uncle',
-    professionId: 'police',
-    placeId: 'police_station',
-    sentenceEs: 'Mi tío es un policía trabajando en la estación de policía',
-    sentenceEn: 'My uncle is a police officer working at the police station',
-    color: '#2563eb'
-  },
-  {
-    id: 'sentence_2',
-    familyId: 'aunt',
+    id: 'sentence_bianca',
+    familyId: 'bianca',
     professionId: 'receptionist',
     placeId: 'hotel',
-    sentenceEs: 'Mi tía es una recepcionista en un hotel',
-    sentenceEn: 'My aunt is a receptionist in a hotel',
-    color: '#16a34a'
+    label: 'Daughter Bianca',
+    explanationEn: famDlg.daughterBianca,
+    sentenceEn: 'My daughter Bianca is a receptionist in a very cozy hotel in the city.',
+    color: '#2563eb',
+    icon: '👩‍💼'
   },
   {
-    id: 'sentence_3',
-    familyId: 'cousin',
+    id: 'sentence_jason',
+    familyId: 'jason',
     professionId: 'chef',
     placeId: 'restaurant',
-    sentenceEs: 'Mi primo es un chef en un restaurante',
-    sentenceEn: 'My cousin is a chef in a restaurant',
-    color: '#d97706'
+    label: 'Cousin Jason',
+    explanationEn: famDlg.cousinJason,
+    sentenceEn: 'My cousin Jason is a chef in a local restaurant.',
+    color: '#d97706',
+    icon: '👨‍🍳'
+  },
+  {
+    id: 'sentence_shawn',
+    familyId: 'shawn',
+    professionId: 'police',
+    placeId: 'touristic',
+    label: 'Uncle Shawn',
+    explanationEn: famDlg.uncleShawn,
+    sentenceEn: 'My uncle Shawn is a police officer around touristic places.',
+    color: '#16a34a',
+    icon: '👮‍♂️'
   }
 ];
 
+const FAMILY_INTRO_STEPS = [
+  { label: 'Familia en Lima', icon: '🖼️', text: famDlg.introduction },
+  { label: 'Bianca (Daughter)', icon: '👩‍💼', text: famDlg.daughterBianca },
+  { label: 'Jason (Cousin)', icon: '👨‍🍳', text: famDlg.cousinJason },
+  { label: 'Shawn (Uncle)', icon: '👮‍♂️', text: famDlg.uncleShawn },
+];
+
 const COL_FAMILY = [
-  { id: 'uncle', text: 'my uncle', icon: '👨🏽' },
-  { id: 'aunt', text: 'my aunt', icon: '👩🏽' },
-  { id: 'cousin', text: 'my cousin', icon: '👦🏽' }
+  { id: 'bianca', text: 'Daughter Bianca', icon: '👩‍💼' },
+  { id: 'jason', text: 'Cousin Jason', icon: '👨‍🍳' },
+  { id: 'shawn', text: 'Uncle Shawn', icon: '👮‍♂️' }
 ];
 
 const COL_PROFESSIONS = [
-  { id: 'chef', text: 'chef', icon: '👨‍🍳' },
-  { id: 'receptionist', text: 'receptionist', icon: '💁‍♀️' },
-  { id: 'police', text: 'police officer', icon: '👮‍♂️' }
+  { id: 'chef', text: 'chef', icon: '🍳' },
+  { id: 'police', text: 'police officer', icon: '🚓' },
+  { id: 'receptionist', text: 'receptionist', icon: '🛎️' }
 ];
 
 const COL_PLACES = [
-  { id: 'police_station', text: 'police station', icon: '🚓' },
-  { id: 'restaurant', text: 'restaurant', icon: '🍽️' },
-  { id: 'hotel', text: 'hotel', icon: '🏨' }
+  { id: 'touristic', text: 'touristic places', icon: '🏛️' },
+  { id: 'hotel', text: 'cozy hotel', icon: '🏨' },
+  { id: 'restaurant', text: 'local restaurant', icon: '🍽️' }
 ];
 
 type MatchColumn = 0 | 1 | 2;
@@ -88,6 +108,12 @@ export class SentenceMatchingModalComponent implements OnInit, OnDestroy {
   public colFamily = COL_FAMILY;
   public colProfessions = COL_PROFESSIONS;
   public colPlaces = COL_PLACES;
+  public introSteps = FAMILY_INTRO_STEPS;
+  public turistaPortrait = EXTERIOR_ASSETS.turistaPortrait;
+
+  public showIntroBanner: boolean = true;
+  public introStepIndex: number = 0;
+  public errorBannerText: string = '';
 
   public completedTripletIds: string[] = [];
   public activePath: MatchOption[] = [];
@@ -96,7 +122,56 @@ export class SentenceMatchingModalComponent implements OnInit, OnDestroy {
   private isPointerDown: boolean = false;
   private wrongAttempts: number = 0;
 
+  constructor() {
+    effect(() => {
+      if (this.activeModal() === 'sentence_matching') {
+        this.resetForOpen();
+      }
+    });
+  }
+
   ngOnInit(): void {}
+
+  private resetForOpen(): void {
+    this.completedTripletIds = [];
+    this.activePath = [];
+    this.activePathIsInvalid = false;
+    this.isPointerDown = false;
+    this.currentPointerPos = null;
+    this.wrongAttempts = 0;
+    this.errorBannerText = '';
+    this.showIntroBanner = true;
+    this.introStepIndex = 0;
+    if (this.gameService.settings().soundEnabled) {
+      this.speech.speak(this.introSteps[0].text);
+    }
+  }
+
+  get currentIntroStep() {
+    return this.introSteps[this.introStepIndex];
+  }
+
+  public speakCurrentIntro(): void {
+    this.speech.speak(this.currentIntroStep.text);
+  }
+
+  public nextIntroStep(): void {
+    this.audio.playClick();
+    if (this.introStepIndex < this.introSteps.length - 1) {
+      this.introStepIndex++;
+      if (this.gameService.settings().soundEnabled) {
+        this.speech.speak(this.currentIntroStep.text);
+      }
+    } else {
+      this.showIntroBanner = false;
+    }
+  }
+
+  public reopenIntro(): void {
+    this.introStepIndex = 0;
+    this.showIntroBanner = true;
+    this.speakCurrentIntro();
+  }
 
   public isTripletCompleted(id: string): boolean {
     return this.completedTripletIds.includes(id);
@@ -157,28 +232,26 @@ export class SentenceMatchingModalComponent implements OnInit, OnDestroy {
     this.questService.activeActivityModal.set('none');
   }
 
-  // Pointer Dragging and Matching logic
   public onPointerDown(event: PointerEvent): void {
+    if (this.showIntroBanner) return;
     const opt = this.getOptionFromPoint(event.clientX, event.clientY);
     if (!opt) return;
 
-    // Caso 1: Iniciar desde la Columna 1 (Personaje)
     if (opt.column === 0) {
       if (this.isFamilyCompleted(opt.id)) return;
       this.isPointerDown = true;
       this.activePath = [opt];
       this.activePathIsInvalid = false;
+      this.errorBannerText = '';
       this.updatePointerCoords(event.clientX, event.clientY);
       this.audio.playPop();
       return;
     }
 
-    // Caso 2: Re-tomar la línea desde el cuadro de la Columna 2 donde se quedó
     if (opt.column === 1) {
       if (this.isProfessionCompleted(opt.id)) return;
       const last = this.activePath[this.activePath.length - 1];
 
-      // Si ya habíamos conectado la columna 1 y estamos en esta casilla de columna 2 (o es la que conectamos recién)
       if (last && last.id === opt.id) {
         this.isPointerDown = true;
         this.updatePointerCoords(event.clientX, event.clientY);
@@ -186,7 +259,6 @@ export class SentenceMatchingModalComponent implements OnInit, OnDestroy {
         return;
       }
 
-      // Si teníamos solo la columna 1 seleccionada y ahora presionamos directamente en la columna 2
       if (this.activePath.length === 1 && this.activePath[0].column === 0) {
         this.activePath.push(opt);
         this.isPointerDown = true;
@@ -196,7 +268,6 @@ export class SentenceMatchingModalComponent implements OnInit, OnDestroy {
       }
     }
 
-    // Caso 3: Clic directo en Columna 3 (si ya teníamos columna 1 y 2)
     if (opt.column === 2) {
       if (this.isPlaceCompleted(opt.id)) return;
       if (this.activePath.length === 2 && this.activePath[1].column === 1) {
@@ -207,43 +278,9 @@ export class SentenceMatchingModalComponent implements OnInit, OnDestroy {
     }
   }
 
-  public handleOptionClick(opt: MatchOption): void {
-    if (this.activePath.length === 0) {
-      if (opt.column === 0 && !this.isFamilyCompleted(opt.id)) {
-        this.activePath = [opt];
-        this.activePathIsInvalid = false;
-        this.audio.playPop();
-      }
-      return;
-    }
-
-    const last = this.activePath[this.activePath.length - 1];
-    if (opt.column === last.column + 1) {
-      this.activePath.push(opt);
-      this.audio.playPop();
-      if (this.activePath.length === 3) {
-        this.validateActivePath();
-      }
-    } else if (opt.column === 0) {
-      // Reiniciar selección con un nuevo personaje
-      this.activePath = [opt];
-      this.activePathIsInvalid = false;
-      this.audio.playPop();
-    }
-  }
-
   public onPointerMove(event: PointerEvent): void {
     if (!this.isPointerDown) return;
     this.updatePointerCoords(event.clientX, event.clientY);
-
-    // Si mientras arrastras pasas por la casilla final (Col 3), opcionalmente también puedes soltarla o conectarla
-    const opt = this.getOptionFromPoint(event.clientX, event.clientY);
-    if (opt) {
-      const last = this.activePath[this.activePath.length - 1];
-      if (last && opt.id !== last.id && opt.column === last.column + 1) {
-        // En movimiento solo preparamos; la conexión definitiva se asegura en move o al soltar
-      }
-    }
   }
 
   private updatePointerCoords(clientX: number, clientY: number): void {
@@ -260,19 +297,18 @@ export class SentenceMatchingModalComponent implements OnInit, OnDestroy {
     this.isPointerDown = false;
     this.currentPointerPos = null;
 
-    // Al soltar el cursor, detectamos si aterrizó sobre una casilla válida
     const opt = this.getOptionFromPoint(event.clientX, event.clientY);
     if (opt) {
       const last = this.activePath[this.activePath.length - 1];
-      if (last && opt.id !== last.id) {
-        if (opt.column === last.column + 1) {
+      if (last && opt.id !== last.id && opt.column === last.column + 1) {
+        if ((opt.column === 1 && !this.isProfessionCompleted(opt.id)) ||
+            (opt.column === 2 && !this.isPlaceCompleted(opt.id))) {
           this.activePath.push(opt);
           this.audio.playPop();
         }
       }
     }
 
-    // Si ya completó la terna (Personaje + Ocupación + Lugar), validamos
     if (this.activePath.length === 3) {
       this.validateActivePath();
     }
@@ -305,7 +341,7 @@ export class SentenceMatchingModalComponent implements OnInit, OnDestroy {
     }
 
     const [c1, c2, c3] = this.activePath;
-    const matched = TARGET_TRIPLETS.find(t => 
+    const matched = TARGET_TRIPLETS.find(t =>
       !this.completedTripletIds.includes(t.id) &&
       t.familyId === c1.id &&
       t.professionId === c2.id &&
@@ -314,18 +350,26 @@ export class SentenceMatchingModalComponent implements OnInit, OnDestroy {
 
     if (matched) {
       this.completedTripletIds.push(matched.id);
+      this.errorBannerText = '';
       this.audio.playSuccess();
-      this.speech.speak(matched.sentenceEn);
+      this.speech.speak(matched.explanationEn);
       this.clearActivePath();
 
       if (this.completedTripletIds.length === TARGET_TRIPLETS.length) {
         this.onAllCompleted();
       }
     } else {
+      const errIdx = this.wrongAttempts % errDlg.length;
       this.wrongAttempts++;
       this.activePathIsInvalid = true;
       this.audio.playError();
-      setTimeout(() => this.clearActivePath(), 600);
+
+      const mistakenChar = TARGET_TRIPLETS.find(t => t.familyId === c1.id) ?? TARGET_TRIPLETS[0];
+      const touristIntroLine = errDlg[errIdx].touristLine;
+      this.errorBannerText = `${touristIntroLine} — "${mistakenChar.explanationEn}"`;
+      this.speech.speak(`${touristIntroLine}. ${mistakenChar.explanationEn}`);
+
+      setTimeout(() => this.clearActivePath(), 700);
     }
   }
 
@@ -336,7 +380,7 @@ export class SentenceMatchingModalComponent implements OnInit, OnDestroy {
 
     const attempts = 1 + this.wrongAttempts;
     const wasLevelCompleted = this.questService.quest().status === 'completed';
-    const firstCompletion = !this.questService.quest().steps[4]?.isCompleted;
+    const firstCompletion = !this.questService.quest().steps[3]?.isCompleted;
     if (firstCompletion) {
       this.playerService.addXp(160);
     }
@@ -344,30 +388,31 @@ export class SentenceMatchingModalComponent implements OnInit, OnDestroy {
     const grade = this.gameService.recordActivityGrade({
       levelId: 1,
       activityType: 'multiple_choice',
-      title: 'Actividad 3: Unir con Líneas',
+      title: 'Actividad 2: Familia y Ocupaciones',
       attempts,
-      notes: `Columnas conectadas con ${this.wrongAttempts} ${this.wrongAttempts === 1 ? 'error' : 'errores'}.`,
+      notes: `Familia conectada con ${this.wrongAttempts} ${this.wrongAttempts === 1 ? 'error' : 'errores'}.`,
     });
 
     if (!wasLevelCompleted) {
-      this.questService.advanceQuestTo(5);
+      this.questService.advanceQuestTo(3);
     }
 
     this.gameService.showFeedback({
       title: `¡EXCELENTE TRABAJO! • Nota: ${grade.score}/${grade.maxScore} (${grade.label})`,
-      message: `¡Conectaste todas las columnas en ${attempts} ${attempts === 1 ? 'intento' : 'intentos'}!`,
-      englishPhrase: 'My uncle is a police officer working at the police station',
+      message: `¡Reconociste a toda la familia del turista en ${attempts} ${attempts === 1 ? 'intento' : 'intentos'}!`,
+      englishPhrase: 'Bianca (receptionist), Jason (chef), Shawn (police officer)',
       isSuccess: true,
       tip: wasLevelCompleted
         ? 'Actividad rejugada. Tu nota fue actualizada en la Bitácora.'
-        : 'Ahora continúa con la sección de pronunciación oral (Speaking Section).',
+        : 'Ahora continúa con el turista hacia la zona de taxis.',
       onContinue: () => {
         this.completedTripletIds = [];
         this.wrongAttempts = 0;
+        this.errorBannerText = '';
         this.clearActivePath();
         this.questService.activeActivityModal.set('none');
         if (!wasLevelCompleted) {
-          this.questService.openDialogue('john', 'matching_done');
+          this.questService.openDialogue('john', 'act2_done_1');
         }
       }
     });
@@ -385,7 +430,6 @@ export class SentenceMatchingModalComponent implements OnInit, OnDestroy {
     const pointsStr = this.getPointsForIds(this.activePath.map(x => x.id));
     if (!this.currentPointerPos) return pointsStr;
 
-    // Conectar el último punto hacia la posición actual del cursor (elástico en tiempo real)
     if (pointsStr) {
       return `${pointsStr} ${this.currentPointerPos.x},${this.currentPointerPos.y}`;
     }

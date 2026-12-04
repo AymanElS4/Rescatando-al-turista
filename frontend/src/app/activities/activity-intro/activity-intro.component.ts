@@ -7,14 +7,14 @@ import { QuestService } from '../../services/quest.service';
   standalone: true,
   imports: [CommonModule],
   template: `
-    <!-- Activity 1 Intro (Maleta Perdida) -->
+    <!-- Activity 1 Intro (Maleta Perdida - Interior) -->
     <div class="modal-backdrop" *ngIf="activeModal() === 'activity_1_intro'">
       <div class="modal-box rpg-box animate-float">
         <div class="icon-circle">🎒</div>
         <h3>Actividad 1: Búsqueda del Equipaje</h3>
         <p class="description">
-          Mr. John olvidó su equipaje en el carrusel de llegadas. Busca con atención la 
-          <strong>"blue backpack with a cross"</strong> (mochila azul con cruz blanca).
+          El turista perdió su mochila en la faja del aeropuerto. Busca la mochila
+          <strong>grande, azul y de forma rectangular</strong>.
         </p>
         <button type="button" class="stone-btn stone-btn-green" (click)="closeIntro()">
           ¡ENTENDIDO, BUSCAR AHORA! ▶
@@ -22,31 +22,31 @@ import { QuestService } from '../../services/quest.service';
       </div>
     </div>
 
-    <!-- Activity 2 Intro (Sopa de Letras) -->
+    <!-- Activity 2 Intro (Unir con Líneas - Familia Exterior) -->
     <div class="modal-backdrop" *ngIf="activeModal() === 'activity_2_intro'">
       <div class="modal-box rpg-box animate-float">
-        <div class="icon-circle">🔤</div>
-        <h3>Actividad 2: Sopa de Letras</h3>
+        <div class="icon-circle">🔗</div>
+        <h3>Actividad 2: Familia del Turista</h3>
         <p class="description">
-          Encuentra en el tablero las 4 palabras en inglés aprendidas:
-          <strong>BACKPACK</strong>, <strong>BLUE</strong>, <strong>CIRCLE</strong> y <strong>CLOUDY</strong>.
+          Conoce a Bianca, Jason y Shawn y une con líneas cada familiar con su profesión y lugar de trabajo.
         </p>
-        <button type="button" class="stone-btn stone-btn-green" (click)="startWordSearch()">
-          INICIAR SOPA DE LETRAS ▶
+        <button type="button" class="stone-btn stone-btn-green" (click)="startSentenceMatching()">
+          INICIAR ACTIVIDAD 2 ▶
         </button>
       </div>
     </div>
 
-    <!-- Activity 3 Intro (Relacionar Columnas) -->
+    <!-- Activity 3 Intro (Sopa de Letras - Clima de Lima) -->
     <div class="modal-backdrop" *ngIf="activeModal() === 'activity_3_intro'">
       <div class="modal-box rpg-box animate-float">
-        <div class="icon-circle">🔗</div>
-        <h3>Actividad 3: Unir con Líneas</h3>
+        <div class="icon-circle">☀️</div>
+        <h3>Actividad 3: Clima de Lima</h3>
         <p class="description">
-          Conecta cada miembro de la familia con su profesión y su lugar de trabajo en inglés.
+          Encuentra en la sopa de letras las 4 palabras clave del clima:
+          <strong>SUNNY</strong>, <strong>SUNSCREEN</strong>, <strong>WEATHER</strong> y <strong>LIMA</strong>.
         </p>
-        <button type="button" class="stone-btn stone-btn-green" (click)="startSentenceMatching()">
-          INICIAR ACTIVIDAD 3 ▶
+        <button type="button" class="stone-btn stone-btn-green" (click)="startWordSearch()">
+          INICIAR SOPA DE LETRAS ▶
         </button>
       </div>
     </div>
@@ -123,11 +123,11 @@ export class ActivityIntroModalComponent {
     this.questService.activeActivityModal.set('none');
   }
 
-  public startWordSearch(): void {
-    this.questService.activeActivityModal.set('word_search');
-  }
-
   public startSentenceMatching(): void {
     this.questService.activeActivityModal.set('sentence_matching');
+  }
+
+  public startWordSearch(): void {
+    this.questService.activeActivityModal.set('word_search');
   }
 }

@@ -1,15 +1,27 @@
 import * as Phaser from 'phaser';
 import { PlayerService } from '../../services/player.service';
-import { QuestService } from '../../services/quest.service';
+import { AirportZone, CameraShot, QuestService } from '../../services/quest.service';
 import { GameService } from '../../services/game.service';
 import { NPCS_DATA } from '../../data/npcs.data';
 import { SUITCASES_DATA, SuitcaseItem } from '../../data/suitcases.data';
+import { EXTERIOR_ASSETS } from '../../utils/assets.constants';
 
 export class AirportScene extends Phaser.Scene {
   private playerSprite!: Phaser.Physics.Arcade.Sprite;
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
-  private wasdKeys!: { W: Phaser.Input.Keyboard.Key; A: Phaser.Input.Keyboard.Key; S: Phaser.Input.Keyboard.Key; D: Phaser.Input.Keyboard.Key; E: Phaser.Input.Keyboard.Key };
-  
+  private wasdKeys!: {
+    W: Phaser.Input.Keyboard.Key;
+    A: Phaser.Input.Keyboard.Key;
+    S: Phaser.Input.Keyboard.Key;
+    D: Phaser.Input.Keyboard.Key;
+    E: Phaser.Input.Keyboard.Key;
+  };
+
+  private interiorLayer!: Phaser.GameObjects.Container;
+  private exteriorDoorsLayer!: Phaser.GameObjects.Container;
+  private exteriorTaxiLayer!: Phaser.GameObjects.Container;
+  private taxiSprite!: Phaser.GameObjects.Image;
+
   private npcSprites: Map<string, Phaser.GameObjects.Container> = new Map();
   private suitcaseSprites: Map<string, Phaser.GameObjects.Container> = new Map();
   private suitcaseTweens: Map<string, Phaser.Tweens.Tween> = new Map();
@@ -18,14 +30,20 @@ export class AirportScene extends Phaser.Scene {
   private proximityPrompt!: Phaser.GameObjects.Container;
   private activePromptNpcId: string | null = null;
   private moveTarget: { x: number; y: number } | null = null;
+  private backBtn!: Phaser.GameObjects.Image;
+  private menuBtn!: Phaser.GameObjects.Image;
+  private pauseBtn!: Phaser.GameObjects.Image;
   private pauseOverlay!: Phaser.GameObjects.Text;
   private bagAttempts = 0;
+
+  private renderedZone: AirportZone | null = null;
+  private renderedShot: CameraShot = 'general';
+  private isCutsceneRunning = false;
 
   private playerService: PlayerService;
   private questService: QuestService;
   private gameService: GameService;
 
-  // Virtual input states from Angular on-screen D-Pad
   public virtualInput = { up: false, down: false, left: false, right: false, interact: false };
 
   constructor(playerService: PlayerService, questService: QuestService, gameService: GameService) {
@@ -38,7 +56,7 @@ export class AirportScene extends Phaser.Scene {
   preload(): void {
     const basePath = '/assets/nivel 1 fondo 1 pngs';
 
-    // Background & Airport Props
+    // Interior Background & Props
     this.load.image('fondo_aeropuerto', `${basePath}/fondoaeropuerto.png`);
     this.load.image('btn_retroceder', `${basePath}/botonretroceder.png`);
     this.load.image('btn_menu_nivel1', `${basePath}/botonmenunivel1.png`);
@@ -58,6 +76,12 @@ export class AirportScene extends Phaser.Scene {
     this.load.image('ventana_1', `${basePath}/ventaja de aereopuerto.png`);
     this.load.image('ventana_2', `${basePath}/ventanaareopuerto2.png`);
 
+    // Exterior Clean Backgrounds & Sprites
+    this.load.image('exterior_doors_bg', EXTERIOR_ASSETS.doorsBg);
+    this.load.image('exterior_taxi_bg', EXTERIOR_ASSETS.taxiBg);
+    this.load.image('taxi_car', EXTERIOR_ASSETS.taxiCar);
+    this.load.image('btn_continue', EXTERIOR_ASSETS.continueBtn);
+
     // Character Sprites
     this.load.image('hero_guia', `${basePath}/guia.png`);
 
@@ -76,7 +100,6 @@ export class AirportScene extends Phaser.Scene {
     const width = this.cameras.main.width;
     const height = this.cameras.main.height;
 
-    // Reset scene collections and transient UI state on (re)entry
     this.npcSprites.clear();
     this.suitcaseSprites.clear();
     this.suitcaseTweens.clear();
@@ -84,68 +107,93 @@ export class AirportScene extends Phaser.Scene {
     this.activePromptNpcId = null;
     this.moveTarget = null;
     this.bagAttempts = 0;
+    this.renderedZone = null;
+    this.renderedShot = 'general';
+    this.isCutsceneRunning = false;
     this.virtualInput = { up: false, down: false, left: false, right: false, interact: false };
-    this.questService.syncFromQuest();
+    this.questService.syncFromQuest(true);
     this.questService.closeDialogue();
     this.questService.activeActivityModal.set('none');
     this.gameService.closeFeedback();
 
-    // Background Map (16:9 exact match)
-    const bg = this.add.image(width / 2, height / 2, 'fondo_aeropuerto');
-    bg.setDisplaySize(width, height);
-    bg.setOrigin(0.5, 0.5);
-    bg.setDepth(0);
+    // =====================================================
+    // LAYER 1: INTERIOR DEL AEROPUERTO
+    // =====================================================
+    this.interiorLayer = this.add.container(0, 0).setDepth(0);
 
-    // Top Arrivals / Baggage Claim sign (4847x1840 -> aspect 2.634:1)
-    this.add.image(width / 2, 34, 'letrero_superior')
-      .setDisplaySize(340, 129)
-      .setDepth(5);
+    const bg = this.add.image(width / 2, height / 2, 'fondo_aeropuerto')
+      .setDisplaySize(width, height)
+      .setOrigin(0.5, 0.5);
+    const signTop = this.add.image(width / 2, 34, 'letrero_superior').setDisplaySize(340, 129);
+    const plantTL = this.add.image(115, 118, 'maceta_planta').setDisplaySize(86, 123);
+    const plantTR = this.add.image(width - 115, 118, 'maceta_planta').setDisplaySize(86, 123);
+    const flightBoard = this.add.image(132, 265, 'letrero_vuelos').setDisplaySize(248, 300);
 
-    // Potted plants in floor corners without overlapping top HUD buttons (2264x3248 -> 0.697:1)
-    this.add.image(115, 118, 'maceta_planta').setDisplaySize(86, 123).setDepth(6);
-    this.add.image(width - 115, 118, 'maceta_planta').setDisplaySize(86, 123).setDepth(6);
-
-    // Flight board on the left (2679x3248 -> 0.825:1, visual center shifted upper-left in PNG)
-    this.add.image(132, 265, 'letrero_vuelos')
-      .setDisplaySize(248, 300)
-      .setDepth(6);
-
-    // Baggage claim carousel centered visually in the room (6514x3248 -> 2.0055:1, visual center x=0.544)
     const carouselDisplayW = 760;
     const carouselDisplayH = Math.round(carouselDisplayW * (3248 / 6514));
     const carouselImgX = width / 2 - (0.544 - 0.5) * carouselDisplayW;
     const carouselImgY = height * 0.504;
     const carouselImg = this.add.image(carouselImgX, carouselImgY, 'lugar_maletas')
-      .setDisplaySize(carouselDisplayW, carouselDisplayH)
-      .setDepth(4);
+      .setDisplaySize(carouselDisplayW, carouselDisplayH);
 
-    // Bottom seating & barrier (preserving natural aspect ratios, clear of characters & corners)
-    this.add.image(235, 452, 'sillas_1').setDisplaySize(270, 159).setDepth(5);
-    this.add.image(width - 235, 452, 'sillas_2').setDisplaySize(270, 159).setDepth(5);
-    this.add.image(width / 2, 476, 'parador').setDisplaySize(130, 96).setDepth(5);
+    const chairsL = this.add.image(235, 452, 'sillas_1').setDisplaySize(270, 159);
+    const chairsR = this.add.image(width - 235, 452, 'sillas_2').setDisplaySize(270, 159);
+    const barrier = this.add.image(width / 2, 476, 'parador').setDisplaySize(130, 96);
+    const plantBL = this.add.image(52, height - 84, 'maceta_planta').setDisplaySize(86, 123);
+    const plantBR = this.add.image(width - 52, height - 84, 'maceta_planta').setDisplaySize(86, 123);
 
-    // Bottom corner potted plants
-    this.add.image(52, height - 84, 'maceta_planta').setDisplaySize(86, 123).setDepth(6);
-    this.add.image(width - 52, height - 84, 'maceta_planta').setDisplaySize(86, 123).setDepth(6);
+    this.interiorLayer.add([
+      bg,
+      carouselImg,
+      signTop,
+      chairsL,
+      chairsR,
+      barrier,
+      plantTL,
+      plantTR,
+      flightBoard,
+      plantBL,
+      plantBR
+    ]);
 
-    // Top HUD Buttons (Back, Menu, Pause)
-    const backBtn = this.add.image(52, 46, 'btn_retroceder').setDisplaySize(54, 54).setDepth(40).setInteractive({ useHandCursor: true });
-    backBtn.on('pointerdown', () => {
+    // =====================================================
+    // LAYER 2: EXTERIOR PUERTAS DEL AEROPUERTO (ACT. 2)
+    // =====================================================
+    this.exteriorDoorsLayer = this.add.container(0, 0).setDepth(0).setVisible(false);
+    const doorsBg = this.add.image(width / 2, height / 2, 'exterior_doors_bg')
+      .setDisplaySize(width, height);
+    this.exteriorDoorsLayer.add(doorsBg);
+
+    // =====================================================
+    // LAYER 3: EXTERIOR ZONA DE TAXIS (ACT. 3 & 4)
+    // =====================================================
+    this.exteriorTaxiLayer = this.add.container(0, 0).setDepth(0).setVisible(false);
+    const taxiBg = this.add.image(width / 2, height / 2, 'exterior_taxi_bg')
+      .setDisplaySize(width, height);
+    this.taxiSprite = this.add.image(width + 180, 428, 'taxi_car')
+      .setDisplaySize(235, 92)
+      .setDepth(14);
+    this.exteriorTaxiLayer.add([taxiBg, this.taxiSprite]);
+
+    // =====================================================
+    // TOP HUD BUTTONS
+    // =====================================================
+    this.backBtn = this.add.image(52, 46, 'btn_retroceder').setDisplaySize(54, 54).setDepth(40).setInteractive({ useHandCursor: true });
+    this.backBtn.on('pointerdown', () => {
       this.questService.closeDialogue();
       this.questService.activeActivityModal.set('none');
       this.gameService.closeFeedback();
       this.scene.start('LevelSelectScene');
     });
 
-    const menuBtn = this.add.image(width - 116, 46, 'btn_menu_nivel1').setDisplaySize(54, 54).setDepth(40).setInteractive({ useHandCursor: true });
+    this.menuBtn = this.add.image(width - 116, 46, 'btn_menu_nivel1').setDisplaySize(54, 54).setDepth(40).setInteractive({ useHandCursor: true });
 
-    // Panel desplegable de las 4 actividades
     const activityPanel = this.add.container(width - 205, 92).setDepth(45).setVisible(false);
-    const activities: Array<{ key: string; modal: 'activity_1_intro' | 'activity_2_intro' | 'activity_3_intro' | 'listening_speaking' }> = [
-      { key: 'act_1', modal: 'activity_1_intro' },
-      { key: 'act_2', modal: 'activity_2_intro' },
-      { key: 'act_3', modal: 'activity_3_intro' },
-      { key: 'act_4', modal: 'listening_speaking' },
+    const activities: Array<{ key: string; modal: 'activity_1_intro' | 'activity_2_intro' | 'activity_3_intro' | 'listening_speaking'; zone: AirportZone }> = [
+      { key: 'act_1', modal: 'activity_1_intro', zone: 'interior' },
+      { key: 'act_2', modal: 'activity_2_intro', zone: 'exterior_doors' },
+      { key: 'act_3', modal: 'activity_3_intro', zone: 'exterior_taxi' },
+      { key: 'act_4', modal: 'listening_speaking', zone: 'exterior_taxi' },
     ];
     const actButtons: Phaser.GameObjects.Image[] = [];
     activities.forEach((act, idx) => {
@@ -155,7 +203,9 @@ export class AirportScene extends Phaser.Scene {
       btn.on('pointerdown', () => {
         activityPanel.setVisible(false);
         this.questService.closeDialogue();
-        if (act.modal === 'activity_1_intro' && this.questService.hasFoundBackpack()) {
+        this.questService.cameraShot.set('general');
+        this.questService.airportZone.set(act.zone);
+        if (act.modal === 'activity_1_intro') {
           this.bagAttempts = 0;
           this.questService.replaySuitcaseActivity();
         } else {
@@ -182,15 +232,16 @@ export class AirportScene extends Phaser.Scene {
     });
     activityPanel.add([replayBtnBg, replayBtnTxt]);
 
-    menuBtn.on('pointerdown', () => {
+    this.menuBtn.on('pointerdown', () => {
       const nextVisible = !activityPanel.visible;
       activityPanel.setVisible(nextVisible);
       if (nextVisible) {
         const currentModal = this.questService.activeActivityModal();
+        const zone = this.questService.airportZone();
         const activeIdx =
-          currentModal === 'activity_2_intro' || currentModal === 'word_search' ? 1 :
-          currentModal === 'activity_3_intro' || currentModal === 'sentence_matching' ? 2 :
-          currentModal === 'listening_speaking' ? 3 : 0;
+          currentModal === 'activity_2_intro' || currentModal === 'sentence_matching' || zone === 'exterior_doors' ? 1 :
+          currentModal === 'activity_3_intro' || currentModal === 'word_search' ? 2 :
+          currentModal === 'listening_speaking' || currentModal === 'listening_speaking_cusco' ? 3 : 0;
         actButtons.forEach((b, i) => {
           b.setAlpha(1);
           b.setDisplaySize(i === activeIdx ? 192 : 176, i === activeIdx ? 35 : 30);
@@ -207,8 +258,8 @@ export class AirportScene extends Phaser.Scene {
       padding: { left: 22, right: 22, top: 12, bottom: 12 }
     }).setOrigin(0.5).setDepth(50).setVisible(false);
 
-    const pauseBtn = this.add.image(width - 52, 46, 'btn_pausa').setDisplaySize(54, 54).setDepth(40).setInteractive({ useHandCursor: true });
-    pauseBtn.on('pointerdown', () => {
+    this.pauseBtn = this.add.image(width - 52, 46, 'btn_pausa').setDisplaySize(54, 54).setDepth(40).setInteractive({ useHandCursor: true });
+    this.pauseBtn.on('pointerdown', () => {
       if (this.physics.world.isPaused) {
         this.physics.resume();
         this.pauseOverlay.setVisible(false);
@@ -219,17 +270,17 @@ export class AirportScene extends Phaser.Scene {
       }
     });
 
-    // Colliders (Walls / bounds)
+    // World bounds
     this.physics.world.setBounds(24, 96, width - 48, height - 116);
 
-    // Setup NPCs cleanly around the carousel without overlapping benches or barriers
+    // NPCs
     this.createNpc({ ...NPCS_DATA['john'], x: 410, y: 402 }, 'npc_turista', 136, 100);
     this.createNpc({ ...NPCS_DATA['mateo'], x: 815, y: 245 }, 'npc_recepcionista', 148, 105);
 
-    // Setup Suitcases directly on the conveyor belt track
+    // Suitcases
     this.createSuitcases(carouselImg);
 
-    // Setup Player with Arcade Physics (1963x1448 -> 136x100 keeps exact proportions)
+    // Player
     const pState = this.playerService.player();
     const spawnX = Phaser.Math.Clamp(pState.x, 48, width - 48);
     const spawnY = Phaser.Math.Clamp(pState.y, 120, height - 40);
@@ -239,7 +290,6 @@ export class AirportScene extends Phaser.Scene {
     this.playerSprite.body?.setSize(520, 620);
     this.playerSprite.setDepth(18);
 
-    // Player Nametag
     this.nameTag = this.add.text(spawnX, spawnY - 36, pState.customization.name, {
       fontFamily: 'Outfit, sans-serif',
       fontSize: '11px',
@@ -248,7 +298,7 @@ export class AirportScene extends Phaser.Scene {
       padding: { left: 6, right: 6, top: 2, bottom: 2 }
     }).setOrigin(0.5, 0.5).setDepth(20);
 
-    // Proximity Prompt Container ("Presiona E para hablar" — also clickable!)
+    // Proximity Prompt
     this.proximityPrompt = this.add.container(0, 0);
     const promptBg = this.add.rectangle(0, 0, 120, 24, 0x16a34a, 0.95);
     promptBg.setStrokeStyle(2, 0xffffff);
@@ -268,7 +318,7 @@ export class AirportScene extends Phaser.Scene {
     this.proximityPrompt.setVisible(false);
     this.proximityPrompt.setDepth(30);
 
-    // Input Keys & Focus
+    // Keyboard & Focus
     this.game.canvas.setAttribute('tabindex', '0');
     this.game.canvas.focus();
     if (this.input.keyboard) {
@@ -283,17 +333,141 @@ export class AirportScene extends Phaser.Scene {
       }) as typeof this.wasdKeys;
     }
 
-    // Pointer Click to Move (ignore clicks on interactive objects or top HUD bar)
+    // Click to move
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer, currentlyOver: Phaser.GameObjects.GameObject[]) => {
       this.game.canvas.focus();
       if (currentlyOver && currentlyOver.length > 0) return;
       if (pointer.y < 92) return;
-      if (this.physics.world.isPaused) return;
+      if (this.physics.world.isPaused || this.isCutsceneRunning) return;
       activityPanel.setVisible(false);
       this.moveTarget = {
         x: Phaser.Math.Clamp(pointer.x, 40, width - 40),
         y: Phaser.Math.Clamp(pointer.y, 110, height - 30)
       };
+    });
+
+    // Apply initial zone layout immediately
+    this.applyZoneLayout(this.questService.airportZone(), false);
+  }
+
+  private applyZoneLayout(zone: AirportZone, fade: boolean): void {
+    const width = this.cameras.main.width;
+    this.renderedZone = zone;
+    this.moveTarget = null;
+
+    this.interiorLayer.setVisible(zone === 'interior');
+    this.exteriorDoorsLayer.setVisible(zone === 'exterior_doors');
+    this.exteriorTaxiLayer.setVisible(zone === 'exterior_taxi');
+
+    const johnContainer = this.npcSprites.get('john');
+    const mateoContainer = this.npcSprites.get('mateo');
+
+    if (mateoContainer) {
+      mateoContainer.setVisible(zone === 'interior');
+    }
+
+    if (zone === 'interior') {
+      if (johnContainer) {
+        johnContainer.setPosition(410, 402);
+        johnContainer.setScale(1);
+      }
+      this.playerSprite.setDisplaySize(136, 100);
+      if (fade) {
+        this.playerSprite.setPosition(220, 380);
+      }
+    } else if (zone === 'exterior_doors') {
+      // Matches fueraaeropuerto.png framing
+      if (johnContainer) {
+        johnContainer.setPosition(330, 415);
+        johnContainer.setScale(1.06);
+      }
+      this.playerSprite.setDisplaySize(144, 106);
+      this.playerSprite.setPosition(620, 422);
+    } else if (zone === 'exterior_taxi') {
+      // Matches fueraareopuerto2.png / fuera de aeropuerto3.png framing
+      if (johnContainer) {
+        johnContainer.setPosition(425, 418);
+        johnContainer.setScale(0.92);
+      }
+      this.playerSprite.setDisplaySize(124, 91);
+      this.playerSprite.setPosition(555, 422);
+
+      if (this.questService.taxiParked()) {
+        this.taxiSprite.setPosition(760, 428);
+      } else {
+        this.taxiSprite.setPosition(width + 180, 428);
+      }
+    }
+
+    if (fade) {
+      this.cameras.main.fadeIn(320, 15, 23, 42);
+    }
+  }
+
+  private applyCameraShot(shot: CameraShot): void {
+    const width = this.cameras.main.width;
+    const height = this.cameras.main.height;
+    this.renderedShot = shot;
+
+    const showHud = shot === 'general';
+    this.backBtn?.setVisible(showHud);
+    this.menuBtn?.setVisible(showHud);
+    this.pauseBtn?.setVisible(showHud);
+
+    if (shot === 'medium') {
+      const john = this.npcSprites.get('john');
+      const targetX = john ? john.x + 55 : width / 2;
+      const targetY = john ? john.y - 30 : height / 2;
+      this.cameras.main.pan(targetX, targetY, 480, 'Sine.easeInOut');
+      this.cameras.main.zoomTo(1.55, 480, 'Sine.easeInOut');
+    } else {
+      this.cameras.main.pan(width / 2, height / 2, 480, 'Sine.easeInOut');
+      this.cameras.main.zoomTo(1.0, 480, 'Sine.easeInOut');
+    }
+  }
+
+  private playWalkToTaxiCutscene(): void {
+    const width = this.cameras.main.width;
+    const john = this.npcSprites.get('john');
+    this.isCutsceneRunning = true;
+    this.moveTarget = null;
+    this.proximityPrompt.setVisible(false);
+
+    if (!john) {
+      this.questService.airportZone.set('exterior_taxi');
+      this.isCutsceneRunning = false;
+      return;
+    }
+
+    this.tweens.add({
+      targets: john,
+      x: width + 100,
+      duration: 950,
+      ease: 'Sine.easeInOut',
+      onComplete: () => {
+        this.questService.airportZone.set('exterior_taxi');
+        this.isCutsceneRunning = false;
+      }
+    });
+  }
+
+  private playTaxiParkCutscene(): void {
+    const width = this.cameras.main.width;
+    this.isCutsceneRunning = true;
+    this.moveTarget = null;
+    this.proximityPrompt.setVisible(false);
+
+    this.taxiSprite.setPosition(width + 180, 428);
+    this.tweens.add({
+      targets: this.taxiSprite,
+      x: 760,
+      duration: 1350,
+      ease: 'Cubic.easeOut',
+      onComplete: () => {
+        this.questService.taxiParked.set(true);
+        this.isCutsceneRunning = false;
+        this.questService.openDialogue('john', 'act4_end_2');
+      }
     });
   }
 
@@ -308,11 +482,12 @@ export class AirportScene extends Phaser.Scene {
     sprite.setDisplaySize(displayW, displayH);
     sprite.setInteractive({ useHandCursor: true });
     sprite.on('pointerdown', () => {
+      if (this.isCutsceneRunning) return;
       const dist = Phaser.Math.Distance.Between(this.playerSprite.x, this.playerSprite.y, container.x, container.y);
-      if (dist <= 95) {
+      if (dist <= 130) {
         this.questService.openDialogue(npcData.id);
       } else {
-        this.moveTarget = { x: container.x, y: container.y + 42 };
+        this.moveTarget = { x: container.x + 55, y: container.y + 18 };
       }
     });
 
@@ -346,7 +521,6 @@ export class AirportScene extends Phaser.Scene {
       'suitcase-yellow-star': 'bag_yellow_star'
     };
 
-    // Visual centers inside each 1137x1849 PNG so each bag centers on its belt point
     const bagCenters: Record<string, { cx: number; cy: number }> = {
       'suitcase-blue-cross': { cx: 0.5, cy: 0.482 },
       'suitcase-red-square': { cx: 0.539, cy: 0.514 },
@@ -361,7 +535,6 @@ export class AirportScene extends Phaser.Scene {
       y: imgTop + ny * carouselImg.displayHeight
     });
 
-    // All 4 positions lie directly on the dark-grey conveyor belt track of lugardemaletas.png
     const carouselPositions: Record<string, { x: number; y: number }> = {
       'suitcase-red-square': beltPoint(0.544, 0.348),
       'suitcase-green-triangle': beltPoint(0.309, 0.500),
@@ -384,7 +557,6 @@ export class AirportScene extends Phaser.Scene {
       sprite.setDisplaySize(bagDisplayW, bagDisplayH);
       sprite.setInteractive({ useHandCursor: true });
 
-      // Pulsing glow on container so sprite aspect ratio stays exact
       const tween = this.tweens.add({
         targets: container,
         scaleX: 1.12,
@@ -405,6 +577,7 @@ export class AirportScene extends Phaser.Scene {
   }
 
   public handleBagClick(bag: SuitcaseItem): void {
+    if (this.questService.airportZone() !== 'interior') return;
     if (!this.questService.suitcasesVisible() || this.questService.hasFoundBackpack()) return;
 
     this.bagAttempts++;
@@ -414,43 +587,26 @@ export class AirportScene extends Phaser.Scene {
       this.bagAttempts = 0;
       const wasAlreadyCompleted = this.questService.quest().status === 'completed';
 
-      const grade = this.gameService.recordActivityGrade({
+      this.gameService.recordActivityGrade({
         levelId: 1,
         activityType: 'suitcase_search',
         title: 'Actividad 1: Búsqueda del Equipaje',
         attempts,
-        notes: `Mochila azul encontrada en ${attempts} ${attempts === 1 ? 'intento' : 'intentos'}.`,
+        notes: `Mochila azul rectangular encontrada en ${attempts} ${attempts === 1 ? 'intento' : 'intentos'}.`,
       });
 
       this.questService.hasFoundBackpack.set(true);
       this.questService.suitcasesVisible.set(false);
       if (!wasAlreadyCompleted) {
+        this.playerService.addXp(100);
         this.questService.advanceQuestTo(2);
       }
 
-      this.gameService.showFeedback({
-        title: `¡EXCELENTE! • Nota: ${grade.score}/${grade.maxScore} (${grade.label})`,
-        message: `¡Encontraste la mochila correcta de Mr. John en ${attempts} ${attempts === 1 ? 'intento' : 'intentos'}!`,
-        englishPhrase: 'Here is your blue backpack with a cross!',
-        isSuccess: true,
-        tip: wasAlreadyCompleted
-          ? 'Actividad 1 completada nuevamente. Tu nota ha sido actualizada en la Bitácora.'
-          : 'Acércate a Mr. John y presiona Hablar para continuar.',
-        onContinue: () => {
-          this.gameService.closeFeedback();
-          if (!wasAlreadyCompleted) {
-            this.questService.openDialogue('john', 'bag_found');
-          }
-        }
-      });
+      this.questService.openDialogue('john', 'bag_found');
     } else {
-      this.gameService.showFeedback({
-        title: '¡No es esta mochila! / Not this one!',
-        message: bag.feedbackEs,
-        isSuccess: false,
-        tip: `Intento #${this.bagAttempts} • Mr. John mencionó: "blue backpack with a cross".`,
-        onRetry: () => this.gameService.closeFeedback()
-      });
+      const wrongNodes = ['wrong_bag_1', 'wrong_bag_2', 'wrong_bag_3'];
+      const nodeId = wrongNodes[(this.bagAttempts - 1) % wrongNodes.length];
+      this.questService.openDialogue('john', nodeId);
     }
   }
 
@@ -463,16 +619,37 @@ export class AirportScene extends Phaser.Scene {
 
     if (!this.playerSprite || !this.playerSprite.body) return;
 
-    // Visibility of suitcases based on quest state
-    // Suitcases state: visible before mission (still), pulsing during mission, hide correct bag after completion
+    // Sync zone & camera shot transitions
+    const desiredZone = this.questService.airportZone();
+    if (desiredZone !== this.renderedZone && !this.isCutsceneRunning) {
+      this.applyZoneLayout(desiredZone, this.renderedZone !== null);
+    }
+
+    const desiredShot = this.questService.cameraShot();
+    if (desiredShot !== this.renderedShot) {
+      this.applyCameraShot(desiredShot);
+    }
+
+    if (this.questService.pendingWalkToTaxi()) {
+      this.questService.pendingWalkToTaxi.set(false);
+      this.playWalkToTaxiCutscene();
+    }
+
+    if (this.questService.pendingTaxiAnimation()) {
+      this.questService.pendingTaxiAnimation.set(false);
+      this.playTaxiParkCutscene();
+    }
+
+    // Suitcases visibility only inside interior
+    const inInterior = this.renderedZone === 'interior';
     const activeMission = this.questService.suitcasesVisible();
     const found = this.questService.hasFoundBackpack();
     this.suitcaseSprites.forEach((cont, id) => {
       const isCorrect = this.suitcaseCorrectMap.get(id) === true;
-      cont.setVisible(!(found && isCorrect));
+      cont.setVisible(inInterior && !(found && isCorrect));
       const tween = this.suitcaseTweens.get(id);
       if (tween) {
-        if (activeMission && !found) {
+        if (inInterior && activeMission && !found) {
           tween.resume();
         } else {
           tween.pause();
@@ -481,11 +658,13 @@ export class AirportScene extends Phaser.Scene {
       }
     });
 
-    // Disable player movement if a modal, dialogue, or pause is active
-    const isModalOpen = this.questService.activeDialogueNpcId() !== null || 
-                        this.questService.activeActivityModal() !== 'none' ||
-                        this.gameService.feedbackModal() !== null ||
-                        this.physics.world.isPaused;
+    // Disable player movement during modal, dialogue, pause, or cutscene
+    const isModalOpen =
+      this.isCutsceneRunning ||
+      this.questService.activeDialogueNpcId() !== null ||
+      this.questService.activeActivityModal() !== 'none' ||
+      this.gameService.feedbackModal() !== null ||
+      this.physics.world.isPaused;
 
     if (isModalOpen) {
       this.moveTarget = null;
@@ -494,12 +673,11 @@ export class AirportScene extends Phaser.Scene {
       return;
     }
 
-    const speed = 150;
+    const speed = 155;
     let vx = 0;
     let vy = 0;
     let dir: 'up' | 'down' | 'left' | 'right' = this.playerService.player().direction;
 
-    // Keyboard Check
     const leftDown = this.cursors?.left?.isDown || this.wasdKeys?.A?.isDown || this.virtualInput.left;
     const rightDown = this.cursors?.right?.isDown || this.wasdKeys?.D?.isDown || this.virtualInput.right;
     const upDown = this.cursors?.up?.isDown || this.wasdKeys?.W?.isDown || this.virtualInput.up;
@@ -528,7 +706,6 @@ export class AirportScene extends Phaser.Scene {
       dir = 'down';
     }
 
-    // Normalizing diagonal movement speed
     if (vx !== 0 && vy !== 0) {
       vx *= 0.7071;
       vy *= 0.7071;
@@ -556,16 +733,16 @@ export class AirportScene extends Phaser.Scene {
     this.playerService.setPosition(this.playerSprite.x, this.playerSprite.y, dir);
     this.playerService.setMoving(isMoving, dir);
 
-    // Update nametag position above visible guide head
     this.nameTag.setPosition(this.playerSprite.x, this.playerSprite.y - 36);
 
-    // NPC Proximity Check using actual scene container coordinates
+    // NPC Proximity Check (only visible NPCs)
     let nearestNpcId: string | null = null;
     let nearestDist = 9999;
 
     this.npcSprites.forEach((container, id) => {
+      if (!container.visible) return;
       const dist = Phaser.Math.Distance.Between(this.playerSprite.x, this.playerSprite.y, container.x, container.y);
-      if (dist < 95 && dist < nearestDist) {
+      if (dist < 130 && dist < nearestDist) {
         nearestDist = dist;
         nearestNpcId = id;
       }
@@ -586,7 +763,6 @@ export class AirportScene extends Phaser.Scene {
       this.proximityPrompt.setVisible(false);
     }
 
-    // Reset single virtual interact trigger
     this.virtualInput.interact = false;
   }
 }

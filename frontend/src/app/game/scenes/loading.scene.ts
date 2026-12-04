@@ -105,6 +105,10 @@ export class LoadingScene extends Phaser.Scene {
       ['bag_red_square', `${basePath}/maletaroja.png`],
       ['bag_green_triangle', `${basePath}/maletaverde.png`],
       ['bag_yellow_star', `${basePath}/maletaamarilla.png`],
+      ['exterior_doors_bg', '/assets/fueraareopuerto/clean/exterior_doors_bg.png'],
+      ['exterior_taxi_bg', '/assets/fueraareopuerto/clean/exterior_taxi_bg.png'],
+      ['taxi_car', '/assets/fueraareopuerto/clean/taxi_car.png'],
+      ['btn_continue', '/assets/fueraareopuerto/clean/btn_continue.png'],
     ];
 
     let count = 0;

@@ -1,64 +1,74 @@
 import { Injectable, signal, effect } from '@angular/core';
 import { Quest } from '../models/quest.models';
 
-export type ActivityModalType = 
-  | 'none' 
-  | 'activity_1_intro' 
-  | 'activity_2_intro' 
-  | 'word_search' 
-  | 'activity_3_intro' 
-  | 'sentence_matching' 
-  | 'listening_speaking' 
+export type ActivityModalType =
+  | 'none'
+  | 'activity_1_intro'
+  | 'activity_2_intro'
+  | 'word_search'
+  | 'activity_3_intro'
+  | 'sentence_matching'
+  | 'listening_speaking'
+  | 'listening_speaking_cusco'
   | 'module_complete';
+
+export type AirportZone = 'interior' | 'exterior_doors' | 'exterior_taxi';
+export type CameraShot = 'general' | 'medium';
 
 const INITIAL_QUEST: Quest = {
   id: 'rescue_johns_bag',
-  title: 'La Maleta Perdida de John',
-  giverName: 'Mr. John',
-  description: 'Ayuda al turista extranjero a localizar su equipaje y comprender el vocabulario clave en inglés.',
+  title: 'Llegada al Aeropuerto Jorge Chávez',
+  giverName: 'Turista',
+  description: 'Ayuda al turista a encontrar su mochila, conoce a su familia, revisa el clima de Lima y recomienda ropa para Lima y Cusco.',
   status: 'not_started',
   currentStepIndex: 0,
   steps: [
     {
       id: 'step_talk_john',
-      instruction: 'Habla con Mr. John en el aeropuerto para saber qué necesita.',
+      instruction: 'Actividad 1: Habla con el turista dentro del aeropuerto.',
       targetNpcOrObject: 'john',
       isCompleted: false
     },
     {
       id: 'step_search_bag',
-      instruction: 'Encuentra la "blue backpack with a cross" en la faja de equipajes.',
+      instruction: 'Actividad 1: Encuentra la mochila grande azul y rectangular en la faja.',
       targetNpcOrObject: 'suitcase-blue-cross',
       isCompleted: false
     },
     {
-      id: 'step_return_bag',
-      instruction: 'Regresa con Mr. John y entrégale su mochila azul.',
+      id: 'step_exterior_talk',
+      instruction: 'Actividad 2: Sal del aeropuerto y habla con el turista.',
+      targetNpcOrObject: 'john',
+      isCompleted: false
+    },
+    {
+      id: 'step_sentence_matching',
+      instruction: 'Actividad 2: Une con líneas a la familia del turista, profesiones y lugares.',
+      targetNpcOrObject: 'sentence_matching',
+      isCompleted: false
+    },
+    {
+      id: 'step_taxi_talk',
+      instruction: 'Actividad 3: Avanza a la zona de taxis y habla con el turista.',
       targetNpcOrObject: 'john',
       isCompleted: false
     },
     {
       id: 'step_word_search',
-      instruction: 'Resuelve la Sopa de Letras con las palabras clave (Actividad 2).',
+      instruction: 'Actividad 3: Resuelve la Sopa de Letras sobre el clima de Lima.',
       targetNpcOrObject: 'word_search',
       isCompleted: false
     },
     {
-      id: 'step_sentence_matching',
-      instruction: 'Une con líneas los personajes, profesiones y lugares (Actividad 3).',
-      targetNpcOrObject: 'sentence_matching',
-      isCompleted: false
-    },
-    {
-      id: 'step_speaking',
-      instruction: 'Practica la expresión oral en la sección de Speaking (Actividad 4).',
+      id: 'step_speaking_clothes',
+      instruction: 'Actividad 4: Recomienda la ropa para Lima y Cusco en Speaking.',
       targetNpcOrObject: 'listening_speaking',
       isCompleted: false
     },
     {
-      id: 'step_receive_rewards',
-      instruction: 'Habla con Don Mateo para recibir la Llave Dorada del Valle.',
-      targetNpcOrObject: 'mateo',
+      id: 'step_start_trip',
+      instruction: '¡Sube al taxi con el turista para iniciar el viaje!',
+      targetNpcOrObject: 'john',
       isCompleted: false
     }
   ],
@@ -92,8 +102,15 @@ export class QuestService {
   public activeDialogueNodeId = signal<string | null>(null);
   public pendingLevelSelectReturn = signal<boolean>(false);
 
+  // Airport Level 1 Zone & Camera State
+  public airportZone = signal<AirportZone>('interior');
+  public cameraShot = signal<CameraShot>('general');
+  public pendingWalkToTaxi = signal<boolean>(false);
+  public pendingTaxiAnimation = signal<boolean>(false);
+  public taxiParked = signal<boolean>(false);
+
   constructor() {
-    this.syncFromQuest();
+    this.syncFromQuest(true);
 
     effect(() => {
       try {
@@ -102,7 +119,7 @@ export class QuestService {
     });
   }
 
-  public syncFromQuest(): void {
+  public syncFromQuest(syncZone: boolean = false): void {
     const q = this.quest();
     const backpackFound =
       q.status === 'completed' ||
@@ -110,6 +127,16 @@ export class QuestService {
       Boolean(q.steps[1]?.isCompleted);
     this.hasFoundBackpack.set(backpackFound);
     this.suitcasesVisible.set(q.currentStepIndex === 1 && !backpackFound && q.status !== 'completed');
+
+    if (syncZone) {
+      if (q.status === 'completed' || q.currentStepIndex >= 4) {
+        this.airportZone.set('exterior_taxi');
+      } else if (q.currentStepIndex >= 2) {
+        this.airportZone.set('exterior_doors');
+      } else {
+        this.airportZone.set('interior');
+      }
+    }
   }
 
   public requestLevelSelectReturn(): void {
@@ -141,6 +168,11 @@ export class QuestService {
     this.activeDialogueNpcId.set(null);
     this.activeDialogueNodeId.set(null);
     this.pendingLevelSelectReturn.set(false);
+    this.airportZone.set('interior');
+    this.cameraShot.set('general');
+    this.pendingWalkToTaxi.set(false);
+    this.pendingTaxiAnimation.set(false);
+    this.taxiParked.set(false);
     try {
       localStorage.removeItem('rpg_quest');
     } catch {}
@@ -149,6 +181,8 @@ export class QuestService {
   public replaySuitcaseActivity(): void {
     this.hasFoundBackpack.set(false);
     this.suitcasesVisible.set(true);
+    this.airportZone.set('interior');
+    this.cameraShot.set('general');
     this.closeDialogue();
     this.activeActivityModal.set('activity_1_intro');
   }
@@ -164,25 +198,19 @@ export class QuestService {
     const stepIdx = q.currentStepIndex;
 
     if (q.status === 'completed') {
-      if (npcId === 'john' || npcId === 'mateo') {
-        this.activeDialogueNodeId.set('quest_completed');
-      } else {
-        this.activeDialogueNodeId.set('start');
-      }
+      this.activeDialogueNodeId.set('quest_completed');
       return;
     }
 
     if (npcId === 'john') {
       if (stepIdx === 0) this.activeDialogueNodeId.set('start');
       else if (stepIdx === 1) this.activeDialogueNodeId.set('waiting_for_bag');
-      else if (stepIdx === 2) this.activeDialogueNodeId.set('bag_found');
-      else if (stepIdx === 3) this.activeDialogueNodeId.set('word_search_intro');
-      else if (stepIdx === 4) this.activeDialogueNodeId.set('word_search_done');
-      else if (stepIdx === 5) this.activeDialogueNodeId.set('matching_done');
-      else this.activeDialogueNodeId.set('all_activities_done');
-    } else if (npcId === 'mateo') {
-      if (stepIdx >= 6) this.activeDialogueNodeId.set('mateo_reward');
-      else this.activeDialogueNodeId.set('start');
+      else if (stepIdx === 2) this.activeDialogueNodeId.set('act2_start');
+      else if (stepIdx === 3) this.activeDialogueNodeId.set('act2_intro_2');
+      else if (stepIdx === 4) this.activeDialogueNodeId.set('act3_start');
+      else if (stepIdx === 5) this.activeDialogueNodeId.set('act3_start');
+      else if (stepIdx === 6) this.activeDialogueNodeId.set('act4_lima_1');
+      else this.activeDialogueNodeId.set(this.taxiParked() ? 'act4_end_2' : 'act4_end_1');
     } else {
       this.activeDialogueNodeId.set('start');
     }

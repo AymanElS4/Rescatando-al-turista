@@ -1,156 +1,320 @@
 import { NPCData } from '../models/dialogue.models';
 import { MODERN_ASSETS } from '../utils/assets.constants';
+import { levelOneDialogues } from '../features/game/dialogues/level-one-dialogues';
+
+const d = levelOneDialogues;
 
 export const NPCS_DATA: Record<string, NPCData> = {
   john: {
     id: 'john',
-    name: 'Mr. John',
+    name: 'Turista',
     role: 'Tourist at Airport',
-    avatarIcon: '🤠',
+    avatarIcon: '🧳',
     spriteImage: MODERN_ASSETS.characters.alex,
-    color: '#3b82f6',
+    color: '#ea580c',
     x: 290,
     y: 220,
     initialDialogId: 'start',
     dialogueTree: {
+      // ================================================================
+      // ACTIVIDAD 1 - INTERIOR DEL AEROPUERTO
+      // ================================================================
       start: {
         id: 'start',
-        speaker: 'Mr. John',
-        speakerRole: 'Tourist',
-        avatarIcon: '🤠',
-        text: 'Excuse me! I just arrived at the airport and I cannot find my luggage at baggage claim. Could you please help me find it?',
-        englishSnippet: 'Excuse me! I lost my luggage. Could you help me find it?',
+        speaker: 'Turista',
+        speakerRole: 'Tourist • Interior del Aeropuerto',
+        speakerType: 'tourist',
+        avatarIcon: '🧳',
+        text: d.airportArrivalActivity.firstMeeting.greeting,
+        englishSnippet: d.airportArrivalActivity.firstMeeting.greeting,
         audioSimulated: true,
         options: [
-          {
-            text: 'Yes, of course! I can help you! 🤝',
-            nextDialogId: 'describe_bag',
-            action: 'accept_quest'
-          },
-          {
-            text: 'I am a bit busy right now.',
-            action: 'close'
-          }
+          { text: 'Continuar', nextDialogId: 'act1_2' }
         ]
       },
-      describe_bag: {
-        id: 'describe_bag',
-        speaker: 'Mr. John',
-        speakerRole: 'Tourist',
-        avatarIcon: '🤠',
-        text: 'Thank you! It is a blue backpack with a cross in the center. Please check the luggage carousel carefully.',
-        englishSnippet: 'It is a blue backpack with a cross in the center.',
+      act1_2: {
+        id: 'act1_2',
+        speaker: 'Turista',
+        speakerRole: 'Tourist • Interior del Aeropuerto',
+        speakerType: 'tourist',
+        avatarIcon: '🧳',
+        text: d.airportArrivalActivity.firstMeeting.tripAnticipation,
+        englishSnippet: d.airportArrivalActivity.firstMeeting.tripAnticipation,
         audioSimulated: true,
         options: [
-          {
-            text: 'Understood! I will find the blue backpack with a cross. 🔍',
-            action: 'close'
-          }
+          { text: 'Continuar', nextDialogId: 'act1_3' }
+        ]
+      },
+      act1_3: {
+        id: 'act1_3',
+        speaker: 'Turista',
+        speakerRole: 'Tourist • Interior del Aeropuerto',
+        speakerType: 'tourist',
+        avatarIcon: '🧳',
+        text: d.airportArrivalActivity.firstMeeting.backpackMissing,
+        englishSnippet: d.airportArrivalActivity.firstMeeting.backpackMissing,
+        audioSimulated: true,
+        options: [
+          { text: 'Continuar', nextDialogId: 'act1_4' }
+        ]
+      },
+      act1_4: {
+        id: 'act1_4',
+        speaker: 'Turista',
+        speakerRole: 'Tourist • Interior del Aeropuerto',
+        speakerType: 'tourist',
+        avatarIcon: '🧳',
+        text: d.airportArrivalActivity.firstMeeting.askForBackpackHelp,
+        englishSnippet: d.airportArrivalActivity.firstMeeting.askForBackpackHelp,
+        audioSimulated: true,
+        options: [
+          { text: 'Buscar mochila', action: 'accept_quest' }
         ]
       },
       waiting_for_bag: {
         id: 'waiting_for_bag',
-        speaker: 'Mr. John',
-        speakerRole: 'Tourist',
-        avatarIcon: '🤠',
-        text: 'Have you seen it? Remember: it is a BLUE backpack with a CROSS on the luggage carousel.',
-        englishSnippet: 'Remember: it is a blue backpack with a cross.',
+        speaker: 'Turista',
+        speakerRole: 'Tourist • Interior del Aeropuerto',
+        speakerType: 'tourist',
+        avatarIcon: '🧳',
+        text: d.airportArrivalActivity.firstMeeting.askForBackpackHelp,
+        englishSnippet: d.airportArrivalActivity.firstMeeting.askForBackpackHelp,
         audioSimulated: true,
         options: [
-          {
-            text: 'I am still searching on the conveyor belt... 🎒',
-            action: 'close'
-          }
+          { text: 'Seguir buscando', action: 'close' }
+        ]
+      },
+      wrong_bag_1: {
+        id: 'wrong_bag_1',
+        speaker: 'Turista',
+        speakerRole: 'Tourist • Intenta de nuevo',
+        speakerType: 'tourist',
+        avatarIcon: '🤔',
+        text: d.airportArrivalActivity.backpackSearch.incorrectSelections[0],
+        englishSnippet: d.airportArrivalActivity.backpackSearch.incorrectSelections[0],
+        audioSimulated: true,
+        options: [
+          { text: 'Seguir buscando', action: 'close' }
+        ]
+      },
+      wrong_bag_2: {
+        id: 'wrong_bag_2',
+        speaker: 'Turista',
+        speakerRole: 'Tourist • Intenta de nuevo',
+        speakerType: 'tourist',
+        avatarIcon: '🤔',
+        text: d.airportArrivalActivity.backpackSearch.incorrectSelections[1],
+        englishSnippet: d.airportArrivalActivity.backpackSearch.incorrectSelections[1],
+        audioSimulated: true,
+        options: [
+          { text: 'Seguir buscando', action: 'close' }
+        ]
+      },
+      wrong_bag_3: {
+        id: 'wrong_bag_3',
+        speaker: 'Turista',
+        speakerRole: 'Tourist • Intenta de nuevo',
+        speakerType: 'tourist',
+        avatarIcon: '🤔',
+        text: d.airportArrivalActivity.backpackSearch.incorrectSelections[2],
+        englishSnippet: d.airportArrivalActivity.backpackSearch.incorrectSelections[2],
+        audioSimulated: true,
+        options: [
+          { text: 'Seguir buscando', action: 'close' }
         ]
       },
       bag_found: {
         id: 'bag_found',
-        speaker: 'Mr. John',
-        speakerRole: 'Tourist',
+        speaker: 'Turista',
+        speakerRole: 'Tourist • ¡Mochila encontrada!',
+        speakerType: 'tourist',
         avatarIcon: '😄',
-        text: 'Awesome! You found my blue backpack with a cross! Thank you so much! My passport and notes were inside.',
-        englishSnippet: 'You found my blue backpack with a cross! Thank you so much!',
+        text: d.airportArrivalActivity.backpackSearch.foundBackpack,
+        englishSnippet: d.airportArrivalActivity.backpackSearch.foundBackpack,
         audioSimulated: true,
         options: [
-          {
-            text: 'You are welcome! Let\'s practice key words 🔤',
-            nextDialogId: 'word_search_intro'
-          }
+          { text: 'Salir del aeropuerto', action: 'go_to_exterior_doors' }
         ]
       },
-      word_search_intro: {
-        id: 'word_search_intro',
-        speaker: 'Mr. John',
-        speakerRole: 'Tourist',
-        avatarIcon: '😄',
-        text: 'Before leaving the airport terminal, can you help me find the key words in this word search?',
-        englishSnippet: 'Can you help me find the key words in this word search?',
+
+      // ================================================================
+      // ACTIVIDAD 2 - EXTERIOR DEL AEROPUERTO (UNIR CON LÍNEAS - FAMILIA)
+      // ================================================================
+      act2_start: {
+        id: 'act2_start',
+        speaker: 'Turista',
+        speakerRole: 'Tourist • Exterior del Aeropuerto',
+        speakerType: 'tourist',
+        avatarIcon: '😊',
+        text: d.airportExteriorFamilyActivity.firstMeeting.friendlyGreeting,
+        englishSnippet: d.airportExteriorFamilyActivity.firstMeeting.friendlyGreeting,
         audioSimulated: true,
         options: [
-          {
-            text: 'Yes! Let\'s do the Word Search! 📝',
-            action: 'open_activity_intro'
-          }
+          { text: 'Continuar', nextDialogId: 'act2_intro_2' }
         ]
       },
-      word_search_done: {
-        id: 'word_search_done',
-        speaker: 'Mr. John',
-        speakerRole: 'Tourist',
-        avatarIcon: '😄',
-        text: 'Great job with the vocabulary! Now let\'s connect family members, professions, and their workplaces.',
-        englishSnippet: 'Let\'s connect family members, professions, and workplaces!',
+      act2_intro_2: {
+        id: 'act2_intro_2',
+        speaker: 'Turista',
+        speakerRole: 'Tourist • Exterior del Aeropuerto',
+        speakerType: 'tourist',
+        avatarIcon: '😊',
+        text: d.airportExteriorFamilyActivity.firstMeeting.showSomething,
+        englishSnippet: d.airportExteriorFamilyActivity.firstMeeting.showSomething,
         audioSimulated: true,
         options: [
-          {
-            text: 'Let\'s match the columns! 🔗',
-            action: 'open_activity_3'
-          }
+          { text: 'Abrir minijuego', action: 'open_family_matching' }
         ]
       },
-      matching_done: {
-        id: 'matching_done',
-        speaker: 'Mr. John',
-        speakerRole: 'Tourist',
+      act2_done_1: {
+        id: 'act2_done_1',
+        speaker: 'Turista',
+        speakerRole: 'Tourist • Exterior del Aeropuerto',
+        speakerType: 'tourist',
         avatarIcon: '😄',
-        text: 'Outstanding! Now let\'s practice your oral pronunciation with the microphone in the Speaking Section.',
-        englishSnippet: 'Now let\'s practice your pronunciation in the Speaking Section!',
+        text: d.airportExteriorFamilyActivity.activityCompleted.familyCanHelp,
+        englishSnippet: d.airportExteriorFamilyActivity.activityCompleted.familyCanHelp,
         audioSimulated: true,
         options: [
-          {
-            text: 'Go to Speaking Section! 🎙️',
-            action: 'open_listening_speaking'
-          }
+          { text: 'Continuar', nextDialogId: 'act2_done_2' }
         ]
       },
-      all_activities_done: {
-        id: 'all_activities_done',
-        speaker: 'Mr. John',
-        speakerRole: 'Tourist',
+      act2_done_2: {
+        id: 'act2_done_2',
+        speaker: 'Turista',
+        speakerRole: 'Tourist • Exterior del Aeropuerto',
+        speakerType: 'tourist',
         avatarIcon: '😄',
-        text: 'You already helped me rescue my backpack and finished all the activities! Please go talk to Don Mateo at the reception desk to claim your Golden Key.',
-        englishSnippet: 'Please talk to Don Mateo to claim your Golden Key!',
+        text: d.airportExteriorFamilyActivity.activityCompleted.continueTour,
+        englishSnippet: d.airportExteriorFamilyActivity.activityCompleted.continueTour,
         audioSimulated: true,
         options: [
-          {
-            text: 'I will talk to Don Mateo! 🗝️',
-            action: 'close'
-          }
+          { text: 'Ir a la zona de taxis', action: 'walk_to_taxi' }
+        ]
+      },
+
+      // ================================================================
+      // ACTIVIDAD 3 - EXTERIOR (ZONA DE TAXIS - SOPA DE LETRAS CLIMA)
+      // ================================================================
+      act3_start: {
+        id: 'act3_start',
+        speaker: 'Turista',
+        speakerRole: 'Tourist • Zona de Taxis',
+        speakerType: 'tourist',
+        avatarIcon: '🌤️',
+        text: d.airportTaxiActivity.firstMeeting.weatherQuestion,
+        englishSnippet: d.airportTaxiActivity.firstMeeting.weatherQuestion,
+        audioSimulated: true,
+        options: [
+          { text: 'Resolver Sopa de Letras', action: 'open_word_search' }
+        ]
+      },
+      act3_done: {
+        id: 'act3_done',
+        speaker: 'Turista',
+        speakerRole: 'Tourist • Zona de Taxis',
+        speakerType: 'tourist',
+        avatarIcon: '☀️',
+        text: d.airportTaxiActivity.wordSearchCompleted.sunnyWeather,
+        englishSnippet: d.airportTaxiActivity.wordSearchCompleted.sunnyWeather,
+        audioSimulated: true,
+        options: [
+          { text: 'Continuar', action: 'enter_medium_shot' }
+        ]
+      },
+
+      // ================================================================
+      // ACTIVIDAD 4 - SPEAKING (PLANO MEDIO -> LIMA Y CUSCO -> TAXI)
+      // ================================================================
+      act4_lima_1: {
+        id: 'act4_lima_1',
+        speaker: 'Turista',
+        speakerRole: 'Tourist • Speaking (Lima)',
+        speakerType: 'tourist',
+        avatarIcon: '☀️',
+        text: d.airportWeatherSpeakingActivity.activityPrompt,
+        englishSnippet: d.airportWeatherSpeakingActivity.activityPrompt,
+        audioSimulated: true,
+        options: [
+          { text: 'Continuar', nextDialogId: 'act4_lima_2' }
+        ]
+      },
+      act4_lima_2: {
+        id: 'act4_lima_2',
+        speaker: 'Turista',
+        speakerRole: 'Tourist • Speaking (Lima)',
+        speakerType: 'tourist',
+        avatarIcon: '👕',
+        text: d.airportWeatherSpeakingActivity.clothingQuestion,
+        englishSnippet: d.airportWeatherSpeakingActivity.clothingQuestion,
+        audioSimulated: true,
+        options: [
+          { text: 'Responder (Speaking)', action: 'open_speaking_lima' }
+        ]
+      },
+      act4_cusco_1: {
+        id: 'act4_cusco_1',
+        speaker: 'Turista',
+        speakerRole: 'Tourist • Speaking (Cusco)',
+        speakerType: 'tourist',
+        avatarIcon: '🏔️',
+        text: d.airportWeatherSpeakingActivity.cuscoWeatherIntroduction.weatherWonder,
+        englishSnippet: d.airportWeatherSpeakingActivity.cuscoWeatherIntroduction.weatherWonder,
+        audioSimulated: true,
+        options: [
+          { text: 'Continuar', nextDialogId: 'act4_cusco_2' }
+        ]
+      },
+      act4_cusco_2: {
+        id: 'act4_cusco_2',
+        speaker: 'Turista',
+        speakerRole: 'Tourist • Speaking (Cusco)',
+        speakerType: 'tourist',
+        avatarIcon: '🧥',
+        text: d.airportWeatherSpeakingActivity.cuscoWeatherIntroduction.clothingQuestion,
+        englishSnippet: d.airportWeatherSpeakingActivity.cuscoWeatherIntroduction.clothingQuestion,
+        audioSimulated: true,
+        options: [
+          { text: 'Responder (Speaking)', action: 'open_speaking_cusco' }
+        ]
+      },
+      act4_end_1: {
+        id: 'act4_end_1',
+        speaker: 'Turista',
+        speakerRole: 'Tourist • Listo para viajar',
+        speakerType: 'tourist',
+        avatarIcon: '🚕',
+        text: d.airportWeatherSpeakingActivity.activityCompleted.clothingPreparation,
+        englishSnippet: d.airportWeatherSpeakingActivity.activityCompleted.clothingPreparation,
+        audioSimulated: true,
+        options: [
+          { text: 'Esperar taxi', action: 'park_taxi' }
+        ]
+      },
+      act4_end_2: {
+        id: 'act4_end_2',
+        speaker: 'Turista',
+        speakerRole: 'Tourist • ¡Comenzar viaje!',
+        speakerType: 'tourist',
+        avatarIcon: '🚕',
+        text: `${d.airportWeatherSpeakingActivity.activityCompleted.startTrip}?`,
+        englishSnippet: `${d.airportWeatherSpeakingActivity.activityCompleted.startTrip}?`,
+        audioSimulated: true,
+        options: [
+          { text: '¡Iniciar viaje!', action: 'complete_level_1' }
         ]
       },
       quest_completed: {
         id: 'quest_completed',
-        speaker: 'Mr. John',
-        speakerRole: 'Tourist',
+        speaker: 'Turista',
+        speakerRole: 'Tourist • Nivel 1 Completado',
+        speakerType: 'tourist',
         avatarIcon: '😄',
-        text: 'Thank you again for finding my backpack and guiding me at the airport! Enjoy your journey across Peru!',
-        englishSnippet: 'Thank you again! Enjoy your journey across Peru!',
+        text: 'Thank you again for helping me at the airport! Our journey across Peru is ready to begin!',
+        englishSnippet: 'Thank you again! Our journey across Peru is ready to begin!',
         audioSimulated: true,
         options: [
-          {
-            text: 'Safe travels, Mr. John! ✈️',
-            action: 'close'
-          }
+          { text: 'Cerrar', action: 'close' }
         ]
       }
     }
@@ -158,9 +322,9 @@ export const NPCS_DATA: Record<string, NPCData> = {
 
   mateo: {
     id: 'mateo',
-    name: 'Don Mateo',
-    role: 'Tour Guide Supervisor',
-    avatarIcon: '🧔🏽',
+    name: 'Recepción',
+    role: 'Airport Staff',
+    avatarIcon: '💁',
     spriteImage: MODERN_ASSETS.characters.bob,
     color: '#15803d',
     x: 80,
@@ -169,47 +333,28 @@ export const NPCS_DATA: Record<string, NPCData> = {
     dialogueTree: {
       start: {
         id: 'start',
-        speaker: 'Don Mateo',
-        speakerRole: 'Tour Guide Supervisor',
-        avatarIcon: '🧔🏽',
-        text: 'Welcome to the airport! A tourist has just arrived and needs help finding his luggage. Please talk to him in English.',
+        speaker: 'Recepción del Aeropuerto',
+        speakerRole: 'Airport Staff',
+        speakerType: 'supervisor',
+        avatarIcon: '💁',
+        text: 'Welcome to Jorge Chávez Airport! A tourist near the baggage carousel needs help finding his big blue rectangular backpack.',
         englishSnippet: 'Welcome to the airport! Please assist the tourist.',
         audioSimulated: false,
         options: [
-          {
-            text: 'I will talk to him right away! 🫡',
-            action: 'close'
-          }
-        ]
-      },
-      mateo_reward: {
-        id: 'mateo_reward',
-        speaker: 'Don Mateo',
-        speakerRole: 'Tour Guide Supervisor',
-        avatarIcon: '🧔🏽',
-        text: 'Outstanding work! You successfully helped the tourist with his backpack, completed the word search, matched the occupations and passed the Speaking section. Here is your Golden Key!',
-        englishSnippet: 'Outstanding work! You have earned the Golden Key!',
-        audioSimulated: false,
-        options: [
-          {
-            text: 'Claim Golden Key! 🗝️',
-            action: 'close'
-          }
+          { text: 'I will help him!', action: 'close' }
         ]
       },
       quest_completed: {
         id: 'quest_completed',
-        speaker: 'Don Mateo',
-        speakerRole: 'Tour Guide Supervisor',
-        avatarIcon: '🧔🏽',
-        text: 'You have already completed Level 1 and earned the Golden Key of San Pedro! You can replay any activity from the menu or return to the level map.',
+        speaker: 'Recepción del Aeropuerto',
+        speakerRole: 'Airport Staff',
+        speakerType: 'supervisor',
+        avatarIcon: '💁',
+        text: 'Great job completing Level 1! Have a wonderful tour around Peru.',
         englishSnippet: 'Great job! Level 1 is complete!',
         audioSimulated: false,
         options: [
-          {
-            text: 'Got it, Don Mateo! 🫡',
-            action: 'close'
-          }
+          { text: 'Thank you!', action: 'close' }
         ]
       }
     }

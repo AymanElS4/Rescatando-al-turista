@@ -2,107 +2,158 @@ import { WordSearchTarget, SentencePair, SpeakingPhrase } from '../models/activi
 
 export const WORD_SEARCH_TARGETS: WordSearchTarget[] = [
   {
-    id: 'backpack',
-    word: 'BACKPACK',
-    translation: 'Mochila / Maleta',
-    icon: '🎒',
-    description: 'Bolsa con correas usada por los viajeros.',
+    id: 'sunny',
+    word: 'SUNNY',
+    translation: 'Soleado',
+    icon: '☀️',
+    description: 'Día con cielo despejado y mucho sol en Lima.',
     found: false
   },
   {
-    id: 'blue',
-    word: 'BLUE',
-    translation: 'Azul',
-    icon: '🔵',
-    description: 'Color primario, color del cielo despejado.',
+    id: 'sunscreen',
+    word: 'SUNSCREEN',
+    translation: 'Bloqueador solar',
+    icon: '🧴',
+    description: 'Crema para proteger la piel del sol.',
     found: false
   },
   {
-    id: 'circle',
-    word: 'CIRCLE',
-    translation: 'Círculo',
-    icon: '⭕',
-    description: 'Figura geométrica redonda y cerrada.',
+    id: 'weather',
+    word: 'WEATHER',
+    translation: 'Clima',
+    icon: '🌤️',
+    description: 'Estado atmosférico del día (sol, lluvia, frío).',
     found: false
   },
   {
-    id: 'cloudy',
-    word: 'CLOUDY',
-    translation: 'Nublado',
-    icon: '☁️',
-    description: 'Estado del clima cubierto de nubes.',
+    id: 'lima',
+    word: 'LIMA',
+    translation: 'Ciudad de Lima',
+    icon: '🏙️',
+    description: 'Capital del Perú junto al mar.',
     found: false
   }
 ];
 
-export const WORD_SEARCH_GRID = [
-  ['B', 'A', 'C', 'K', 'P', 'A', 'C', 'K'],
-  ['T', 'O', 'U', 'R', 'S', 'U', 'C', 'O'],
-  ['B', 'L', 'U', 'E', 'A', 'N', 'I', 'L'],
-  ['P', 'E', 'R', 'U', 'M', 'A', 'R', 'D'],
-  ['F', 'I', 'N', 'D', 'O', 'P', 'C', 'S'],
-  ['C', 'L', 'O', 'U', 'D', 'Y', 'L', 'U'],
-  ['W', 'O', 'R', 'D', 'G', 'U', 'E', 'N'],
-  ['S', 'H', 'A', 'P', 'E', 'S', 'K', 'Y']
+export const WORD_SEARCH_GRID: string[][] = [
+  ['S', 'U', 'N', 'S', 'C', 'R', 'E', 'E', 'N'],
+  ['T', 'A', 'P', 'E', 'R', 'U', 'O', 'M', 'A'],
+  ['W', 'E', 'A', 'T', 'H', 'E', 'R', 'N', 'D'],
+  ['O', 'B', 'L', 'U', 'E', 'C', 'I', 'T', 'Y'],
+  ['R', 'C', 'O', 'L', 'D', 'A', 'P', 'R', 'S'],
+  ['C', 'L', 'I', 'M', 'A', 'O', 'S', 'T', 'R'],
+  ['H', 'O', 'T', 'G', 'U', 'I', 'D', 'E', 'V'],
+  ['T', 'S', 'U', 'N', 'N', 'Y', 'K', 'P', 'A'],
+  ['R', 'A', 'I', 'N', 'W', 'A', 'R', 'M', 'Z']
 ];
 
 export const WORD_COORDINATES: Record<string, [number, number][]> = {
-  BACKPACK: [[0,0], [0,1], [0,2], [0,3], [0,4], [0,5], [0,6], [0,7]],
-  BLUE: [[2,0], [2,1], [2,2], [2,3]],
-  CIRCLE: [[1,6], [2,6], [3,6], [4,6], [5,6], [6,6]],
-  CLOUDY: [[5,0], [5,1], [5,2], [5,3], [5,4], [5,5]]
+  SUNSCREEN: [[0,0], [0,1], [0,2], [0,3], [0,4], [0,5], [0,6], [0,7], [0,8]],
+  WEATHER: [[2,0], [2,1], [2,2], [2,3], [2,4], [2,5], [2,6]],
+  LIMA: [[5,1], [5,2], [5,3], [5,4]],
+  SUNNY: [[7,1], [7,2], [7,3], [7,4], [7,5]]
 };
 
 export const SENTENCE_PAIRS: SentencePair[] = [
   {
-    id: 'pair_1',
-    familyEn: 'My father',
-    familyEs: 'Mi padre',
-    professionEn: 'is a pilot',
-    professionEs: 'es piloto',
-    placeEn: 'at the airport.',
-    placeEs: 'en el aeropuerto.'
+    id: 'pair_bianca',
+    familyEn: 'My daughter Bianca',
+    familyEs: 'Mi hija Bianca',
+    professionEn: 'is a receptionist',
+    professionEs: 'es recepcionista',
+    placeEn: 'in a very cozy hotel in the city.',
+    placeEs: 'en un hotel muy acogedor de la ciudad.'
   },
   {
-    id: 'pair_2',
-    familyEn: 'My mother',
-    familyEs: 'Mi madre',
-    professionEn: 'is a tour guide',
-    professionEs: 'es guía turística',
-    placeEn: 'in the historic center.',
-    placeEs: 'en el centro histórico.'
-  },
-  {
-    id: 'pair_3',
-    familyEn: 'My brother',
-    familyEs: 'Mi hermano',
+    id: 'pair_jason',
+    familyEn: 'My cousin Jason',
+    familyEs: 'Mi primo Jason',
     professionEn: 'is a chef',
     professionEs: 'es chef',
-    placeEn: 'at the local restaurant.',
-    placeEs: 'en el restaurante local.'
+    placeEn: 'in a local restaurant.',
+    placeEs: 'en un restaurante local.'
+  },
+  {
+    id: 'pair_shawn',
+    familyEn: 'My uncle Shawn',
+    familyEs: 'Mi tío Shawn',
+    professionEn: 'is a police officer',
+    professionEs: 'es oficial de policía',
+    placeEn: 'around touristic places.',
+    placeEs: 'en los lugares turísticos.'
+  }
+];
+
+export const SPEAKING_LIMA_PHRASES: SpeakingPhrase[] = [
+  {
+    id: 'lima_1',
+    en: 'I recommend you to wear a tanktop.',
+    es: 'Te recomiendo usar una camiseta sin mangas.',
+    phonetic: 'ai re-kuh-MEND yoo too wear uh TANK-top.',
+    context: 'Clima cálido de Lima • Recomendación 1'
+  },
+  {
+    id: 'lima_2',
+    en: 'You should wear sunglasses as well.',
+    es: 'Deberías usar lentes de sol también.',
+    phonetic: 'yoo shud wear SUN-gla-sez az wel.',
+    context: 'Clima cálido de Lima • Recomendación 2'
+  },
+  {
+    id: 'lima_3',
+    en: 'Wearing shorts is the best for this kind of weather.',
+    es: 'Usar shorts es lo mejor para este tipo de clima.',
+    phonetic: 'WEAR-ing shorts iz thuh best for this kaind ov WE-ther.',
+    context: 'Clima cálido de Lima • Recomendación 3'
+  },
+  {
+    id: 'lima_4',
+    en: 'A cap over your head will protect you from the sun.',
+    es: 'Una gorra en tu cabeza te protegerá del sol.',
+    phonetic: 'uh kap OH-ver yor hed wil pruh-TEKT yoo from thuh sun.',
+    context: 'Clima cálido de Lima • Recomendación 4'
+  }
+];
+
+export const SPEAKING_CUSCO_PHRASES: SpeakingPhrase[] = [
+  {
+    id: 'cusco_1',
+    en: 'You should wear a warm jumper.',
+    es: 'Deberías usar un suéter abrigador.',
+    phonetic: 'yoo shud wear uh warm JUM-per.',
+    context: 'Clima frío y lluvioso de Cusco • Recomendación 1'
+  },
+  {
+    id: 'cusco_2',
+    en: 'You should wear cotton gloves as well.',
+    es: 'Deberías usar guantes de algodón también.',
+    phonetic: 'yoo shud wear KO-ton gluvz az wel.',
+    context: 'Clima frío y lluvioso de Cusco • Recomendación 2'
+  },
+  {
+    id: 'cusco_3',
+    en: 'Wearing a poncho is the best for this kind of weather.',
+    es: 'Usar un poncho es lo mejor para este tipo de clima.',
+    phonetic: 'WEAR-ing uh PON-cho iz thuh best for this kaind ov WE-ther.',
+    context: 'Clima frío y lluvioso de Cusco • Recomendación 3'
+  },
+  {
+    id: 'cusco_4',
+    en: 'A pair of fuzzy socks is recommended for cold weather.',
+    es: 'Un par de medias afelpadas es recomendable para el clima frío.',
+    phonetic: 'uh pair ov FU-zee soks iz re-kuh-MEN-ded for kold WE-ther.',
+    context: 'Clima frío y lluvioso de Cusco • Recomendación 4'
+  },
+  {
+    id: 'cusco_5',
+    en: 'A hoodie should keep you protected in case of rain.',
+    es: 'Una polera con capucha te mantendrá protegido en caso de lluvia.',
+    phonetic: 'uh HU-dee shud keep yoo pruh-TEK-ted in kays ov rayn.',
+    context: 'Clima frío y lluvioso de Cusco • Recomendación 5'
   }
 ];
 
 export const SPEAKING_PHRASES: SpeakingPhrase[] = [
-  {
-    id: 'phrase_1',
-    en: 'Excuse me, where is baggage claim?',
-    es: 'Disculpe, ¿dónde está el reclamo de equipaje?',
-    phonetic: 'ik-SKYOOZ mee, wear iz BAG-ij klaym?',
-    context: 'Preguntar por el área de maletas'
-  },
-  {
-    id: 'phrase_2',
-    en: 'It is a blue backpack with a cross.',
-    es: 'Es una mochila azul con una cruz.',
-    phonetic: 'it iz uh bloo BAK-pak with uh kros.',
-    context: 'Describir el objeto perdido'
-  },
-  {
-    id: 'phrase_3',
-    en: 'Welcome to Peru, enjoy your stay!',
-    es: '¡Bienvenido a Perú, disfrute su estancia!',
-    phonetic: 'WEL-kuhm too puh-ROO, en-JOY yor stay!',
-    context: 'Despedida cordial de bienvenida'
-  }
+  ...SPEAKING_LIMA_PHRASES,
+  ...SPEAKING_CUSCO_PHRASES
 ];

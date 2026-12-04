@@ -232,12 +232,12 @@ import { QuestService } from '../../services/quest.service';
                   text-align: left;
                 "
               >
-                <span>🔤</span>
+                <span>🔗</span>
                 <div style="flex: 1;">
-                  <div>Actividad 2: Sopa de Letras</div>
-                  <div style="font-size: 9px; color: #64748b;">Vocabulario del aeropuerto</div>
+                  <div>Actividad 2: Familia</div>
+                  <div style="font-size: 9px; color: #64748b;">Unir con líneas (Exterior)</div>
                 </div>
-                <span *ngIf="quest().currentStepIndex > 2">✔</span>
+                <span *ngIf="quest().currentStepIndex > 3">✔</span>
               </button>
 
               <button
@@ -257,12 +257,12 @@ import { QuestService } from '../../services/quest.service';
                   text-align: left;
                 "
               >
-                <span>🔗</span>
+                <span>☀️</span>
                 <div style="flex: 1;">
-                  <div>Actividad 3: Columnas</div>
-                  <div style="font-size: 9px; color: #64748b;">Familia, profesiones y lugares</div>
+                  <div>Actividad 3: Sopa de Letras</div>
+                  <div style="font-size: 9px; color: #64748b;">Clima de Lima (Taxis)</div>
                 </div>
-                <span *ngIf="quest().currentStepIndex > 3">✔</span>
+                <span *ngIf="quest().currentStepIndex > 5">✔</span>
               </button>
 
               <button
@@ -449,16 +449,20 @@ export class GameHudComponent {
 
     switch (actIndex) {
       case 1:
+        this.questService.airportZone.set('interior');
         this.questService.suitcasesVisible.set(true);
         this.questService.activeActivityModal.set('activity_1_intro');
         break;
       case 2:
+        this.questService.airportZone.set('exterior_doors');
         this.questService.activeActivityModal.set('activity_2_intro');
         break;
       case 3:
-        this.questService.activeActivityModal.set('sentence_matching');
+        this.questService.airportZone.set('exterior_taxi');
+        this.questService.activeActivityModal.set('activity_3_intro');
         break;
       case 4:
+        this.questService.airportZone.set('exterior_taxi');
         this.questService.activeActivityModal.set('listening_speaking');
         break;
     }

@@ -26,3 +26,12 @@ export const AIRPORT_ASSETS = {
   interiorSvg: '/assets/airport_interior.svg',
   exteriorSvg: '/assets/airport_exterior.svg'
 };
+
+export const EXTERIOR_ASSETS = {
+  doorsBg: '/assets/fueraareopuerto/clean/exterior_doors_bg.png',
+  taxiBg: '/assets/fueraareopuerto/clean/exterior_taxi_bg.png',
+  taxiCar: '/assets/fueraareopuerto/clean/taxi_car.png',
+  continueBtn: '/assets/fueraareopuerto/clean/btn_continue.png',
+  turistaPortrait: '/assets/fueraareopuerto/clean/turista_portrait.png',
+  guiaPortrait: '/assets/fueraareopuerto/clean/guia_portrait.png',
+};

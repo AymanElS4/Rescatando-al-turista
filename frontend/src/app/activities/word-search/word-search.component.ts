@@ -1,10 +1,11 @@
-import { Component, inject } from '@angular/core';
+import { Component, effect, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { QuestService } from '../../services/quest.service';
 import { GameService } from '../../services/game.service';
 import { PlayerService } from '../../services/player.service';
 import { SpeechService } from '../../services/speech.service';
 import { WORD_SEARCH_GRID, WORD_SEARCH_TARGETS, WORD_COORDINATES } from '../../data/activities.data';
+import { EXTERIOR_ASSETS } from '../../utils/assets.constants';
 import confetti from 'canvas-confetti';
 
 type Coordinate = [number, number];
@@ -15,76 +16,81 @@ type Coordinate = [number, number];
   imports: [CommonModule],
   template: `
     <div class="modal-backdrop" *ngIf="activeModal() === 'word_search'">
-      <div class="airport-bg"></div>
+      <div class="airport-bg" [style.background-image]="'url(' + bgUrl + ')'"></div>
 
       <div class="rpg-box modal-box animate-float">
         <!-- Header -->
         <div class="modal-header">
           <div>
-            <span class="badge">Actividad 2 • Vocabulario</span>
+            <span class="badge">Actividad 3 • Clima de Lima</span>
             <h3>Sopa de Letras (Word Search)</h3>
           </div>
           <button type="button" class="close-x" (click)="close()">✕</button>
         </div>
 
-        <!-- 8x8 Grid with touch/pointer selection -->
-        <div 
-          class="word-grid"
-          (pointerdown)="onPointerDown($event)"
-          (pointermove)="onPointerMove($event)"
-          (pointerup)="onPointerUp($event)">
-          <ng-container *ngFor="let row of grid; let rIdx = index">
-            <button 
-              *ngFor="let letter of row; let cIdx = index"
-              type="button"
-              class="grid-cell"
-              [attr.data-row]="rIdx"
-              [attr.data-col]="cIdx"
-              [class.found]="isCoordFound(rIdx, cIdx)"
-              [class.selected]="isCoordSelected(rIdx, cIdx)"
-              [class.error]="selectionIsIncorrect && isCoordSelected(rIdx, cIdx)">
-              {{ letter }}
-            </button>
-          </ng-container>
-        </div>
-
-        <!-- Current Selection Info -->
-        <div class="selection-bar">
-          <div class="selection-display">
-            <span *ngIf="selectedCoords.length > 0">
-              Selección: <strong>{{ currentFormedWord }}</strong>
-            </span>
-            <span *ngIf="selectedCoords.length === 0" class="placeholder">
-              Desliza en línea recta sobre las letras de la palabra
-            </span>
-          </div>
-
-          <button 
-            type="button" 
-            class="rpg-btn rpg-btn-secondary clear-btn"
-            [disabled]="selectedCoords.length === 0"
-            (click)="clearSelection()">
-            ↺
-          </button>
-        </div>
-
-        <!-- Target Words Checklist -->
-        <div class="targets-grid">
-          <div 
-            *ngFor="let target of targets"
-            class="target-card"
-            [class.completed]="isWordFound(target.word)">
-            <span class="target-icon">{{ target.icon }}</span>
-            <div class="target-text">
-              <span class="word-en" [class.crossed]="isWordFound(target.word)">{{ target.word }}</span>
-              <span class="word-es">{{ target.translation }}</span>
+        <div class="ws-layout">
+          <!-- 9x9 Grid -->
+          <div class="grid-col">
+            <div
+              class="word-grid"
+              (pointerdown)="onPointerDown($event)"
+              (pointermove)="onPointerMove($event)"
+              (pointerup)="onPointerUp($event)">
+              <ng-container *ngFor="let row of grid; let rIdx = index">
+                <button
+                  *ngFor="let letter of row; let cIdx = index"
+                  type="button"
+                  class="grid-cell"
+                  [attr.data-row]="rIdx"
+                  [attr.data-col]="cIdx"
+                  [class.found]="isCoordFound(rIdx, cIdx)"
+                  [class.selected]="isCoordSelected(rIdx, cIdx)"
+                  [class.error]="selectionIsIncorrect && isCoordSelected(rIdx, cIdx)">
+                  {{ letter }}
+                </button>
+              </ng-container>
             </div>
-            <button type="button" class="audio-btn" (click)="speak(target.word)">🔊</button>
-          </div>
-        </div>
 
-        <div class="progress-status">
-          Progreso: {{ foundWords.length }} de {{ targets.length }} palabras identificadas
+            <div class="selection-bar">
+              <div class="selection-display">
+                <span *ngIf="selectedCoords.length > 0">
+                  Selección: <strong>{{ currentFormedWord }}</strong>
+                </span>
+                <span *ngIf="selectedCoords.length === 0" class="placeholder">
+                  Desliza sobre las letras del clima en Lima
+                </span>
+              </div>
+              <button
+                type="button"
+                class="rpg-btn rpg-btn-secondary clear-btn"
+                [disabled]="selectedCoords.length === 0"
+                (click)="clearSelection()">
+                ↺
+              </button>
+            </div>
+          </div>
+
+          <!-- Target Words Checklist -->
+          <div class="targets-col">
+            <div class="targets-title">Palabras a encontrar:</div>
+            <div class="targets-grid">
+              <div
+                *ngFor="let target of targets"
+                class="target-card"
+                [class.completed]="isWordFound(target.word)">
+                <span class="target-icon">{{ target.icon }}</span>
+                <div class="target-text">
+                  <span class="word-en" [class.crossed]="isWordFound(target.word)">{{ target.word }}</span>
+                  <span class="word-es">{{ target.translation }}</span>
+                </div>
+                <button type="button" class="audio-btn" (click)="speak(target.word)">🔊</button>
+              </div>
+            </div>
+
+            <div class="progress-status">
+              Progreso: {{ foundWords.length }} de {{ targets.length }} palabras
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -97,17 +103,16 @@ type Coordinate = [number, number];
       align-items: center;
       justify-content: center;
       z-index: 160;
-      padding: 14px;
+      padding: 10px;
       overflow: hidden;
     }
 
     .airport-bg {
       position: absolute;
       inset: 0;
-      background-image: url('/assets/airport_exterior.svg');
       background-size: cover;
       background-position: center;
-      filter: brightness(0.35) blur(2px);
+      filter: brightness(0.38) blur(2px);
       z-index: 1;
     }
 
@@ -115,16 +120,16 @@ type Coordinate = [number, number];
       position: relative;
       z-index: 10;
       width: 100%;
-      max-width: 430px;
-      padding: 16px 14px;
+      max-width: 640px;
+      padding: 12px 14px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
-      background-color: rgba(255, 251, 235, 0.96);
+      gap: 8px;
+      background-color: rgba(255, 251, 235, 0.97);
       backdrop-filter: blur(8px);
       border: 4px solid #b45309;
       box-shadow: 0 12px 30px rgba(0,0,0,0.6);
-      max-height: 92vh;
+      max-height: 95%;
       overflow-y: auto;
     }
 
@@ -133,7 +138,7 @@ type Coordinate = [number, number];
       align-items: center;
       justify-content: space-between;
       border-bottom: 2px solid #fde68a;
-      padding-bottom: 8px;
+      padding-bottom: 6px;
 
       .badge {
         font-size: 10px;
@@ -146,10 +151,10 @@ type Coordinate = [number, number];
       }
 
       h3 {
-        font-size: 16px;
+        font-size: 15px;
         font-weight: 900;
         color: #78350f;
-        margin: 4px 0 0 0;
+        margin: 2px 0 0 0;
       }
     }
 
@@ -163,12 +168,25 @@ type Coordinate = [number, number];
       font-size: 12px;
     }
 
+    .ws-layout {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 12px;
+      align-items: start;
+    }
+
+    .grid-col {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
     .word-grid {
       display: grid;
-      grid-template-columns: repeat(8, 1fr);
-      gap: 5px;
+      grid-template-columns: repeat(9, 1fr);
+      gap: 4px;
       background-color: #fef3c7;
-      padding: 10px;
+      padding: 8px;
       border-radius: 12px;
       border: 3px solid #b45309;
       touch-action: none;
@@ -177,17 +195,18 @@ type Coordinate = [number, number];
 
     .grid-cell {
       aspect-ratio: 1;
-      border-radius: 8px;
+      border-radius: 6px;
       background-color: #ffffff;
       color: #1e293b;
-      border: 2px solid #cbd5e1;
+      border: 1.5px solid #cbd5e1;
       font-weight: 800;
-      font-size: 16px;
+      font-size: 13px;
       display: flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
       transition: all 0.1s ease;
+      padding: 0;
 
       &.found {
         background-color: #bbf7d0;
@@ -196,9 +215,9 @@ type Coordinate = [number, number];
       }
 
       &.selected {
-        background-color: #e2e8f0;
-        border-color: #94a3b8;
-        transform: scale(1.08);
+        background-color: #fde68a;
+        border-color: #d97706;
+        transform: scale(1.06);
       }
 
       &.error {
@@ -210,7 +229,7 @@ type Coordinate = [number, number];
 
     .selection-bar {
       display: flex;
-      gap: 8px;
+      gap: 6px;
       align-items: center;
 
       .selection-display {
@@ -218,35 +237,46 @@ type Coordinate = [number, number];
         background: #ffffff;
         border: 2px dashed #94a3b8;
         border-radius: 8px;
-        padding: 6px 10px;
-        font-size: 12px;
+        padding: 5px 8px;
+        font-size: 11px;
         font-weight: 700;
         color: #1e293b;
-        min-height: 34px;
+        min-height: 30px;
         display: flex;
         align-items: center;
 
         .placeholder {
           color: #94a3b8;
-          font-size: 11px;
+          font-size: 10.5px;
         }
       }
 
       .clear-btn {
-        padding: 6px 12px;
+        padding: 4px 10px;
       }
     }
 
+    .targets-col {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .targets-title {
+      font-size: 11px;
+      font-weight: 900;
+      color: #92400e;
+      text-transform: uppercase;
+    }
+
     .targets-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
+      display: flex;
+      flex-direction: column;
       gap: 6px;
-      border-top: 2px solid #fde68a;
-      padding-top: 8px;
     }
 
     .target-card {
-      padding: 6px 8px;
+      padding: 7px 9px;
       border-radius: 8px;
       background-color: #ffffff;
       border: 2px solid #fde68a;
@@ -260,7 +290,7 @@ type Coordinate = [number, number];
       }
 
       .target-icon {
-        font-size: 20px;
+        font-size: 18px;
       }
 
       .target-text {
@@ -270,7 +300,7 @@ type Coordinate = [number, number];
 
         .word-en {
           font-size: 12px;
-          font-weight: 800;
+          font-weight: 900;
           color: #1e293b;
 
           &.crossed {
@@ -280,7 +310,7 @@ type Coordinate = [number, number];
         }
 
         .word-es {
-          font-size: 9px;
+          font-size: 9.5px;
           color: #64748b;
         }
       }
@@ -294,9 +324,19 @@ type Coordinate = [number, number];
     }
 
     .progress-status {
-      font-size: 10px;
-      color: #64748b;
+      font-size: 11px;
+      font-weight: 700;
+      color: #78350f;
+      background: #fef3c7;
+      padding: 6px 8px;
+      border-radius: 8px;
       text-align: center;
+    }
+
+    @media (max-width: 580px) {
+      .ws-layout {
+        grid-template-columns: 1fr;
+      }
     }
   `]
 })
@@ -309,6 +349,7 @@ export class WordSearchModalComponent {
   public activeModal = this.questService.activeActivityModal;
   public grid = WORD_SEARCH_GRID;
   public targets = WORD_SEARCH_TARGETS;
+  public bgUrl = EXTERIOR_ASSETS.taxiBg;
 
   public foundWords: string[] = [];
   public selectedCoords: Coordinate[] = [];
@@ -316,6 +357,16 @@ export class WordSearchModalComponent {
   private pointerDown: boolean = false;
   private startCoord: Coordinate | null = null;
   private wrongAttempts: number = 0;
+
+  constructor() {
+    effect(() => {
+      if (this.activeModal() === 'word_search') {
+        this.foundWords = [];
+        this.wrongAttempts = 0;
+        this.clearSelection();
+      }
+    });
+  }
 
   get currentFormedWord(): string {
     return this.selectedCoords.map(([r, c]) => this.grid[r][c]).join('');
@@ -361,7 +412,7 @@ export class WordSearchModalComponent {
     }
   }
 
-  public onPointerUp(event: PointerEvent): void {
+  public onPointerUp(_event: PointerEvent): void {
     if (!this.pointerDown) return;
     this.pointerDown = false;
     this.validateSelection();
@@ -389,7 +440,7 @@ export class WordSearchModalComponent {
     const formed = this.currentFormedWord;
     const reversed = formed.split('').reverse().join('');
 
-    const matched = this.targets.find(t => 
+    const matched = this.targets.find(t =>
       !this.foundWords.includes(t.word) && (t.word === formed || t.word === reversed)
     );
 
@@ -415,44 +466,44 @@ export class WordSearchModalComponent {
 
     const attempts = 1 + this.wrongAttempts;
     const wasLevelCompleted = this.questService.quest().status === 'completed';
-    const firstCompletion = !this.questService.quest().steps[3]?.isCompleted;
+    const firstCompletion = !this.questService.quest().steps[5]?.isCompleted;
     if (firstCompletion) {
       this.playerService.addXp(120);
       this.playerService.unlockBadge({
         id: 'word_sleuth',
-        title: 'Detective de Palabras',
-        description: 'Encontraste todas las palabras clave del aeropuerto.',
-        icon: '🔤'
+        title: 'Pronosticador del Clima',
+        description: 'Identificaste el clima soleado de Lima en la sopa de letras.',
+        icon: '☀️'
       });
     }
 
     const grade = this.gameService.recordActivityGrade({
       levelId: 1,
       activityType: 'word_search',
-      title: 'Actividad 2: Sopa de Letras',
+      title: 'Actividad 3: Clima de Lima (Sopa de Letras)',
       attempts,
-      notes: `Palabras halladas con ${this.wrongAttempts} ${this.wrongAttempts === 1 ? 'error' : 'errores'}.`,
+      notes: `Palabras del clima halladas con ${this.wrongAttempts} ${this.wrongAttempts === 1 ? 'error' : 'errores'}.`,
     });
 
     if (!wasLevelCompleted) {
-      this.questService.advanceQuestTo(4);
+      this.questService.advanceQuestTo(5);
     }
 
     this.gameService.showFeedback({
       title: `¡BIEN HECHO! • Nota: ${grade.score}/${grade.maxScore} (${grade.label})`,
-      message: `¡Excelente! Completaste la sopa de letras en ${attempts} ${attempts === 1 ? 'intento' : 'intentos'}.`,
-      englishPhrase: 'Backpack, Blue, Circle, Cloudy',
+      message: `¡Excelente! Completaste la sopa de letras del clima en ${attempts} ${attempts === 1 ? 'intento' : 'intentos'}.`,
+      englishPhrase: 'Sunny! It seems I’ll be needing sunscreen for today!',
       isSuccess: true,
       tip: wasLevelCompleted
         ? 'Actividad rejugada. Tu nota fue actualizada en la Bitácora.'
-        : 'Ahora continúa con la actividad de relacionar columnas.',
+        : 'Ahora continúa conversando con el turista sobre qué ropa usar.',
       onContinue: () => {
         this.foundWords = [];
         this.wrongAttempts = 0;
         this.clearSelection();
         this.questService.activeActivityModal.set('none');
         if (!wasLevelCompleted) {
-          this.questService.openDialogue('john', 'word_search_done');
+          this.questService.openDialogue('john', 'act3_done');
         }
       }
     });
