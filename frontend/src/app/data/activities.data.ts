@@ -54,6 +54,108 @@ export const WORD_COORDINATES: Record<string, [number, number][]> = {
   SUNNY: [[7,1], [7,2], [7,3], [7,4], [7,5]]
 };
 
+export interface GeneratedWordSearch {
+  grid: string[][];
+  coordinates: Record<string, [number, number][]>;
+}
+
+const WORD_SEARCH_DIRECTIONS: [number, number][] = [
+  [0, 1],   // horizontal L -> R
+  [1, 0],   // vertical T -> B
+  [1, 1],   // diagonal down-right
+  [-1, 1],  // diagonal up-right
+  [0, -1],  // horizontal R -> L
+  [-1, 0],  // vertical B -> T
+  [-1, -1], // diagonal up-left
+  [1, -1],  // diagonal down-left
+];
+
+function shuffleArray<T>(items: T[]): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+/**
+ * Generates a randomized 9x9 word search grid keeping the given target words
+ * in unpredictable positions and directions on every run.
+ */
+export function generateWordSearchPuzzle(
+  targets: WordSearchTarget[] = WORD_SEARCH_TARGETS,
+  size: number = 9
+): GeneratedWordSearch {
+  const sortedTargets = [...targets].sort((a, b) => b.word.length - a.word.length);
+
+  for (let attempt = 0; attempt < 60; attempt++) {
+    const grid: (string | null)[][] = Array.from({ length: size }, () =>
+      Array<string | null>(size).fill(null)
+    );
+    const coordinates: Record<string, [number, number][]> = {};
+    let allPlaced = true;
+
+    for (const target of sortedTargets) {
+      const word = target.word.toUpperCase();
+      const candidates: [number, number][][] = [];
+
+      for (const [dr, dc] of WORD_SEARCH_DIRECTIONS) {
+        for (let r = 0; r < size; r++) {
+          for (let c = 0; c < size; c++) {
+            const endR = r + dr * (word.length - 1);
+            const endC = c + dc * (word.length - 1);
+            if (endR < 0 || endR >= size || endC < 0 || endC >= size) continue;
+
+            const coords: [number, number][] = [];
+            let fits = true;
+            for (let i = 0; i < word.length; i++) {
+              const nr = r + dr * i;
+              const nc = c + dc * i;
+              const existing = grid[nr][nc];
+              if (existing !== null && existing !== word[i]) {
+                fits = false;
+                break;
+              }
+              coords.push([nr, nc]);
+            }
+
+            if (fits) {
+              candidates.push(coords);
+            }
+          }
+        }
+      }
+
+      if (candidates.length === 0) {
+        allPlaced = false;
+        break;
+      }
+
+      const shuffled = shuffleArray(candidates);
+      const chosen = shuffled[0];
+      coordinates[target.word] = chosen;
+      chosen.forEach(([nr, nc], idx) => {
+        grid[nr][nc] = word[idx];
+      });
+    }
+
+    if (allPlaced) {
+      const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+      const filledGrid: string[][] = grid.map(row =>
+        row.map(cell => cell ?? alphabet[Math.floor(Math.random() * alphabet.length)])
+      );
+      return { grid: filledGrid, coordinates };
+    }
+  }
+
+  // Fallback to static grid if random attempts somehow fail
+  return {
+    grid: WORD_SEARCH_GRID.map(row => [...row]),
+    coordinates: { ...WORD_COORDINATES },
+  };
+}
+
 export const SENTENCE_PAIRS: SentencePair[] = [
   {
     id: 'pair_bianca',

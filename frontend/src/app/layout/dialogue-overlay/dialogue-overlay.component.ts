@@ -433,6 +433,7 @@ export class DialogueOverlayComponent implements OnDestroy {
 
   public close(): void {
     this.questService.closeDialogue();
+    (document.activeElement as HTMLElement | null)?.blur?.();
   }
 
   ngOnDestroy(): void {}

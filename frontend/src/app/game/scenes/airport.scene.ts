@@ -15,6 +15,7 @@ export class AirportScene extends Phaser.Scene {
     S: Phaser.Input.Keyboard.Key;
     D: Phaser.Input.Keyboard.Key;
     E: Phaser.Input.Keyboard.Key;
+    R: Phaser.Input.Keyboard.Key;
   };
 
   private interiorLayer!: Phaser.GameObjects.Container;
@@ -24,11 +25,15 @@ export class AirportScene extends Phaser.Scene {
 
   private npcSprites: Map<string, Phaser.GameObjects.Container> = new Map();
   private suitcaseSprites: Map<string, Phaser.GameObjects.Container> = new Map();
+  private suitcaseItems: Map<string, SuitcaseItem> = new Map();
+  private suitcaseRings: Map<string, Phaser.GameObjects.Arc> = new Map();
   private suitcaseTweens: Map<string, Phaser.Tweens.Tween> = new Map();
   private suitcaseCorrectMap: Map<string, boolean> = new Map();
   private nameTag!: Phaser.GameObjects.Text;
   private proximityPrompt!: Phaser.GameObjects.Container;
+  private suitcasePrompt!: Phaser.GameObjects.Container;
   private activePromptNpcId: string | null = null;
+  private activePromptBag: SuitcaseItem | null = null;
   private moveTarget: { x: number; y: number } | null = null;
   private backBtn!: Phaser.GameObjects.Image;
   private menuBtn!: Phaser.GameObjects.Image;
@@ -102,9 +107,12 @@ export class AirportScene extends Phaser.Scene {
 
     this.npcSprites.clear();
     this.suitcaseSprites.clear();
+    this.suitcaseItems.clear();
+    this.suitcaseRings.clear();
     this.suitcaseTweens.clear();
     this.suitcaseCorrectMap.clear();
     this.activePromptNpcId = null;
+    this.activePromptBag = null;
     this.moveTarget = null;
     this.bagAttempts = 0;
     this.renderedZone = null;
@@ -298,25 +306,51 @@ export class AirportScene extends Phaser.Scene {
       padding: { left: 6, right: 6, top: 2, bottom: 2 }
     }).setOrigin(0.5, 0.5).setDepth(20);
 
-    // Proximity Prompt
+    // Proximity Prompt (NPCs)
     this.proximityPrompt = this.add.container(0, 0);
-    const promptBg = this.add.rectangle(0, 0, 120, 24, 0x16a34a, 0.95);
-    promptBg.setStrokeStyle(2, 0xffffff);
-    promptBg.setInteractive({ useHandCursor: true });
-    promptBg.on('pointerdown', () => {
+    const promptGfx = this.add.graphics();
+    promptGfx.fillStyle(0xf97316, 0.98);
+    promptGfx.fillRoundedRect(-64, -15, 128, 30, 15);
+    promptGfx.lineStyle(2.5, 0xf5dfc0, 1);
+    promptGfx.strokeRoundedRect(-64, -15, 128, 30, 15);
+    const promptHit = this.add.rectangle(0, 0, 128, 30, 0x000000, 0).setInteractive({ useHandCursor: true });
+    promptHit.on('pointerdown', () => {
       if (this.activePromptNpcId) {
         this.questService.openDialogue(this.activePromptNpcId);
       }
     });
     const promptText = this.add.text(0, 0, '💬 [E] Hablar', {
       fontFamily: 'Outfit, sans-serif',
-      fontSize: '11px',
+      fontSize: '12px',
       color: '#ffffff',
       fontStyle: 'bold'
     }).setOrigin(0.5, 0.5);
-    this.proximityPrompt.add([promptBg, promptText]);
+    this.proximityPrompt.add([promptGfx, promptText, promptHit]);
     this.proximityPrompt.setVisible(false);
     this.proximityPrompt.setDepth(30);
+
+    // Suitcase Proximity Prompt ([R] Seleccionar)
+    this.suitcasePrompt = this.add.container(0, 0);
+    const bagPromptGfx = this.add.graphics();
+    bagPromptGfx.fillStyle(0xf59e0b, 0.98);
+    bagPromptGfx.fillRoundedRect(-74, -15, 148, 30, 15);
+    bagPromptGfx.lineStyle(2.5, 0xf5dfc0, 1);
+    bagPromptGfx.strokeRoundedRect(-74, -15, 148, 30, 15);
+    const bagPromptHit = this.add.rectangle(0, 0, 148, 30, 0x000000, 0).setInteractive({ useHandCursor: true });
+    bagPromptHit.on('pointerdown', () => {
+      if (this.activePromptBag) {
+        this.handleBagClick(this.activePromptBag);
+      }
+    });
+    const bagPromptText = this.add.text(0, 0, '🎒 [R] Seleccionar', {
+      fontFamily: 'Outfit, sans-serif',
+      fontSize: '12px',
+      color: '#ffffff',
+      fontStyle: 'bold'
+    }).setOrigin(0.5, 0.5);
+    this.suitcasePrompt.add([bagPromptGfx, bagPromptText, bagPromptHit]);
+    this.suitcasePrompt.setVisible(false);
+    this.suitcasePrompt.setDepth(31);
 
     // Keyboard & Focus
     this.game.canvas.setAttribute('tabindex', '0');
@@ -329,7 +363,8 @@ export class AirportScene extends Phaser.Scene {
         A: Phaser.Input.Keyboard.KeyCodes.A,
         S: Phaser.Input.Keyboard.KeyCodes.S,
         D: Phaser.Input.Keyboard.KeyCodes.D,
-        E: Phaser.Input.Keyboard.KeyCodes.E
+        E: Phaser.Input.Keyboard.KeyCodes.E,
+        R: Phaser.Input.Keyboard.KeyCodes.R
       }) as typeof this.wasdKeys;
     }
 
@@ -549,6 +584,10 @@ export class AirportScene extends Phaser.Scene {
       const pos = carouselPositions[bag.id] || { x: bag.x, y: bag.y };
       const center = bagCenters[bag.id] || { cx: 0.5, cy: 0.5 };
       const container = this.add.container(pos.x, pos.y);
+      const ring = this.add.circle(0, 0, 32, 0xfbbf24, 0.22)
+        .setStrokeStyle(3, 0xf5dfc0, 0.95)
+        .setVisible(false);
+
       const sprite = this.add.sprite(
         (0.5 - center.cx) * bagDisplayW,
         (0.5 - center.cy) * bagDisplayH,
@@ -568,9 +607,11 @@ export class AirportScene extends Phaser.Scene {
       });
       this.suitcaseTweens.set(bag.id, tween);
       this.suitcaseCorrectMap.set(bag.id, bag.isCorrect);
+      this.suitcaseItems.set(bag.id, bag);
+      this.suitcaseRings.set(bag.id, ring);
 
       sprite.on('pointerdown', () => this.handleBagClick(bag));
-      container.add(sprite);
+      container.add([ring, sprite]);
       container.setDepth(12);
       this.suitcaseSprites.set(bag.id, container);
     });
@@ -670,6 +711,7 @@ export class AirportScene extends Phaser.Scene {
       this.moveTarget = null;
       this.playerSprite.setVelocity(0, 0);
       this.playerService.setMoving(false);
+      this.suitcasePrompt.setVisible(false);
       return;
     }
 
@@ -683,6 +725,7 @@ export class AirportScene extends Phaser.Scene {
     const upDown = this.cursors?.up?.isDown || this.wasdKeys?.W?.isDown || this.virtualInput.up;
     const downDown = this.cursors?.down?.isDown || this.wasdKeys?.S?.isDown || this.virtualInput.down;
     const interactDown = (this.wasdKeys?.E && Phaser.Input.Keyboard.JustDown(this.wasdKeys.E)) || this.virtualInput.interact;
+    const bagInteractDown = this.wasdKeys?.R && Phaser.Input.Keyboard.JustDown(this.wasdKeys.R);
 
     if (leftDown || rightDown || upDown || downDown) {
       this.moveTarget = null;
@@ -761,6 +804,42 @@ export class AirportScene extends Phaser.Scene {
       }
     } else {
       this.proximityPrompt.setVisible(false);
+    }
+
+    // Suitcase Proximity Check ([R] to interact & select)
+    let nearestBag: SuitcaseItem | null = null;
+    let nearestBagDist = 9999;
+
+    if (inInterior && activeMission && !found) {
+      this.suitcaseSprites.forEach((container, id) => {
+        if (!container.visible) return;
+        const dist = Phaser.Math.Distance.Between(this.playerSprite.x, this.playerSprite.y, container.x, container.y);
+        if (dist < 105 && dist < nearestBagDist) {
+          nearestBagDist = dist;
+          nearestBag = this.suitcaseItems.get(id) ?? null;
+        }
+      });
+    }
+
+    this.activePromptBag = nearestBag;
+    this.suitcaseRings.forEach((ring, id) => {
+      ring.setVisible(nearestBag !== null && nearestBag.id === id);
+    });
+
+    if (nearestBag) {
+      const bagCont = this.suitcaseSprites.get((nearestBag as SuitcaseItem).id);
+      if (bagCont) {
+        const promptX = Phaser.Math.Clamp(bagCont.x, 86, this.cameras.main.width - 86);
+        const promptY = Math.max(104, bagCont.y - 44);
+        this.suitcasePrompt.setPosition(promptX, promptY);
+        this.suitcasePrompt.setVisible(true);
+      }
+
+      if (bagInteractDown) {
+        this.handleBagClick(nearestBag);
+      }
+    } else {
+      this.suitcasePrompt.setVisible(false);
     }
 
     this.virtualInput.interact = false;

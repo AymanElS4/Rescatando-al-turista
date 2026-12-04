@@ -1,10 +1,14 @@
-import { Component, effect, inject } from '@angular/core';
+import { Component, HostListener, effect, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { QuestService } from '../../services/quest.service';
 import { GameService } from '../../services/game.service';
 import { PlayerService } from '../../services/player.service';
 import { SpeechService } from '../../services/speech.service';
-import { WORD_SEARCH_GRID, WORD_SEARCH_TARGETS, WORD_COORDINATES } from '../../data/activities.data';
+import { AudioSynthesisService } from '../../services/audio.service';
+import {
+  WORD_SEARCH_TARGETS,
+  generateWordSearchPuzzle,
+} from '../../data/activities.data';
 import { EXTERIOR_ASSETS } from '../../utils/assets.constants';
 import confetti from 'canvas-confetti';
 
@@ -15,80 +19,93 @@ type Coordinate = [number, number];
   standalone: true,
   imports: [CommonModule],
   template: `
-    <div class="modal-backdrop" *ngIf="activeModal() === 'word_search'">
-      <div class="airport-bg" [style.background-image]="'url(' + bgUrl + ')'"></div>
+    <div class="lvl1-backdrop" *ngIf="activeModal() === 'word_search'">
+      <div class="lvl1-bg-blur" [style.background-image]="'url(' + bgUrl + ')'"></div>
 
-      <div class="rpg-box modal-box animate-float">
-        <!-- Header -->
-        <div class="modal-header">
-          <div>
-            <span class="badge">Actividad 3 • Clima de Lima</span>
-            <h3>Sopa de Letras (Word Search)</h3>
+      <div class="lvl1-shell ws-shell animate-float">
+        <!-- Warm Orange Cartoon Banner Header -->
+        <div class="lvl1-banner">
+          <div class="banner-title-group">
+            <span class="lvl1-banner-pill">ACTIVIDAD 3 • CLIMA DE LIMA</span>
+            <h3>Sopa de Letras</h3>
           </div>
-          <button type="button" class="close-x" (click)="close()">✕</button>
+          <button type="button" class="lvl1-close-btn" (click)="close()" title="Cerrar">✕</button>
         </div>
 
-        <div class="ws-layout">
-          <!-- 9x9 Grid -->
-          <div class="grid-col">
-            <div
-              class="word-grid"
-              (pointerdown)="onPointerDown($event)"
-              (pointermove)="onPointerMove($event)"
-              (pointerup)="onPointerUp($event)">
-              <ng-container *ngFor="let row of grid; let rIdx = index">
-                <button
-                  *ngFor="let letter of row; let cIdx = index"
-                  type="button"
-                  class="grid-cell"
-                  [attr.data-row]="rIdx"
-                  [attr.data-col]="cIdx"
-                  [class.found]="isCoordFound(rIdx, cIdx)"
-                  [class.selected]="isCoordSelected(rIdx, cIdx)"
-                  [class.error]="selectionIsIncorrect && isCoordSelected(rIdx, cIdx)">
-                  {{ letter }}
-                </button>
-              </ng-container>
-            </div>
-
-            <div class="selection-bar">
-              <div class="selection-display">
-                <span *ngIf="selectedCoords.length > 0">
-                  Selección: <strong>{{ currentFormedWord }}</strong>
-                </span>
-                <span *ngIf="selectedCoords.length === 0" class="placeholder">
-                  Desliza sobre las letras del clima en Lima
-                </span>
-              </div>
-              <button
-                type="button"
-                class="rpg-btn rpg-btn-secondary clear-btn"
-                [disabled]="selectedCoords.length === 0"
-                (click)="clearSelection()">
-                ↺
-              </button>
-            </div>
-          </div>
-
-          <!-- Target Words Checklist -->
-          <div class="targets-col">
-            <div class="targets-title">Palabras a encontrar:</div>
-            <div class="targets-grid">
+        <!-- Clean White/Ivory Centered Content -->
+        <div class="lvl1-body">
+          <div class="ws-layout">
+            <!-- 9x9 Letter Grid -->
+            <div class="grid-col">
               <div
-                *ngFor="let target of targets"
-                class="target-card"
-                [class.completed]="isWordFound(target.word)">
-                <span class="target-icon">{{ target.icon }}</span>
-                <div class="target-text">
-                  <span class="word-en" [class.crossed]="isWordFound(target.word)">{{ target.word }}</span>
-                  <span class="word-es">{{ target.translation }}</span>
+                class="word-grid"
+                (pointerdown)="onPointerDown($event)"
+                (pointermove)="onPointerMove($event)">
+                <ng-container *ngFor="let row of grid; let rIdx = index">
+                  <button
+                    *ngFor="let letter of row; let cIdx = index"
+                    type="button"
+                    class="grid-cell"
+                    [attr.data-row]="rIdx"
+                    [attr.data-col]="cIdx"
+                    [class.found]="isCoordFound(rIdx, cIdx)"
+                    [class.selected]="isCoordSelected(rIdx, cIdx)"
+                    [class.error]="selectionIsIncorrect && isCoordSelected(rIdx, cIdx)">
+                    {{ letter }}
+                  </button>
+                </ng-container>
+              </div>
+
+              <div class="selection-bar">
+                <div class="selection-display">
+                  <span *ngIf="selectedCoords.length > 0" class="selection-word">
+                    Selección: <strong>{{ currentFormedWord }}</strong>
+                  </span>
+                  <span *ngIf="selectedCoords.length === 0" class="placeholder">
+                    Desliza en línea recta sobre las letras
+                  </span>
                 </div>
-                <button type="button" class="audio-btn" (click)="speak(target.word)">🔊</button>
+                <button
+                  type="button"
+                  class="clear-pill-btn"
+                  [disabled]="selectedCoords.length === 0"
+                  (click)="clearSelection()"
+                  title="Limpiar selección">
+                  ↺
+                </button>
               </div>
             </div>
 
-            <div class="progress-status">
-              Progreso: {{ foundWords.length }} de {{ targets.length }} palabras
+            <!-- Target Words Checklist -->
+            <div class="targets-col">
+              <div class="targets-header">
+                <span class="targets-title">Palabras a encontrar</span>
+                <span class="progress-chip">{{ foundWords.length }} / {{ targets.length }}</span>
+              </div>
+
+              <div class="targets-grid">
+                <div
+                  *ngFor="let target of targets"
+                  class="target-card"
+                  [class.completed]="isWordFound(target.word)">
+                  <div class="target-icon-wrap">{{ target.icon }}</div>
+                  <div class="target-text">
+                    <span class="word-en" [class.crossed]="isWordFound(target.word)">{{ target.word }}</span>
+                    <span class="word-es">{{ target.translation }}</span>
+                  </div>
+                  <button
+                    type="button"
+                    class="audio-pill-btn"
+                    (click)="speak(target.word)"
+                    title="Escuchar pronunciación">
+                    🔊
+                  </button>
+                </div>
+              </div>
+
+              <div class="tip-pill">
+                💡 Las palabras cambian de posición en cada partida (horizontal, vertical o diagonal).
+              </div>
             </div>
           </div>
         </div>
@@ -96,246 +113,282 @@ type Coordinate = [number, number];
     </div>
   `,
   styles: [`
-    .modal-backdrop {
-      position: absolute;
-      inset: 0;
+    .ws-shell {
+      max-width: 670px;
+    }
+
+    .banner-title-group {
       display: flex;
       align-items: center;
-      justify-content: center;
-      z-index: 160;
-      padding: 10px;
-      overflow: hidden;
-    }
-
-    .airport-bg {
-      position: absolute;
-      inset: 0;
-      background-size: cover;
-      background-position: center;
-      filter: brightness(0.38) blur(2px);
-      z-index: 1;
-    }
-
-    .modal-box {
-      position: relative;
-      z-index: 10;
-      width: 100%;
-      max-width: 640px;
-      padding: 12px 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      background-color: rgba(255, 251, 235, 0.97);
-      backdrop-filter: blur(8px);
-      border: 4px solid #b45309;
-      box-shadow: 0 12px 30px rgba(0,0,0,0.6);
-      max-height: 95%;
-      overflow-y: auto;
-    }
-
-    .modal-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      border-bottom: 2px solid #fde68a;
-      padding-bottom: 6px;
-
-      .badge {
-        font-size: 10px;
-        font-weight: 900;
-        background-color: #fed7aa;
-        color: #9a3412;
-        padding: 2px 8px;
-        border-radius: 8px;
-        text-transform: uppercase;
-      }
-
-      h3 {
-        font-size: 15px;
-        font-weight: 900;
-        color: #78350f;
-        margin: 2px 0 0 0;
-      }
-    }
-
-    .close-x {
-      background: #fef3c7;
-      border: 2px solid #b45309;
-      border-radius: 8px;
-      padding: 4px 8px;
-      cursor: pointer;
-      font-weight: 800;
-      font-size: 12px;
+      gap: 10px;
+      flex-wrap: wrap;
     }
 
     .ws-layout {
       display: grid;
-      grid-template-columns: 1.25fr 1fr;
-      gap: 12px;
-      align-items: start;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 16px;
+      align-items: center;
     }
 
     .grid-col {
       display: flex;
       flex-direction: column;
+      align-items: center;
       gap: 8px;
     }
 
     .word-grid {
+      width: 100%;
+      max-width: 332px;
       display: grid;
       grid-template-columns: repeat(9, 1fr);
       gap: 4px;
-      background-color: #fef3c7;
+      background: #fef3c7;
       padding: 8px;
-      border-radius: 12px;
-      border: 3px solid #b45309;
+      border-radius: 20px;
+      border: 3.5px solid #f5dfc0;
+      box-shadow: inset 0 2px 5px rgba(180, 83, 9, 0.12), 0 4px 12px rgba(15, 23, 42, 0.08);
       touch-action: none;
       user-select: none;
     }
 
     .grid-cell {
       aspect-ratio: 1;
-      border-radius: 6px;
-      background-color: #ffffff;
+      border-radius: 8px;
+      background: #ffffff;
       color: #1e293b;
-      border: 1.5px solid #cbd5e1;
-      font-weight: 800;
+      border: 1.5px solid #e2e8f0;
+      border-bottom: 3px solid #cbd5e1;
+      font-family: 'Outfit', system-ui, sans-serif;
+      font-weight: 900;
       font-size: 13px;
       display: flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
-      transition: all 0.1s ease;
+      transition: transform 0.08s ease, background-color 0.12s ease, border-color 0.12s ease;
       padding: 0;
 
       &.found {
-        background-color: #bbf7d0;
+        background: linear-gradient(180deg, #dcfce7 0%, #bbf7d0 100%);
         color: #14532d;
-        border-color: #16a34a;
+        border-color: #22c55e;
+        border-bottom-color: #15803d;
       }
 
       &.selected {
-        background-color: #fde68a;
-        border-color: #d97706;
-        transform: scale(1.06);
+        background: linear-gradient(180deg, #fef08a 0%, #fbbf24 100%);
+        color: #78350f;
+        border-color: #f59e0b;
+        border-bottom-color: #d97706;
+        transform: scale(1.07);
       }
 
       &.error {
-        background-color: #fecaca;
+        background: linear-gradient(180deg, #fee2e2 0%, #fca5a5 100%);
         color: #991b1b;
-        border-color: #dc2626;
+        border-color: #ef4444;
+        border-bottom-color: #b91c1c;
       }
     }
 
     .selection-bar {
+      width: 100%;
+      max-width: 332px;
       display: flex;
-      gap: 6px;
+      gap: 8px;
       align-items: center;
+    }
 
-      .selection-display {
-        flex: 1;
-        background: #ffffff;
-        border: 2px dashed #94a3b8;
-        border-radius: 8px;
-        padding: 5px 8px;
-        font-size: 11px;
-        font-weight: 700;
-        color: #1e293b;
-        min-height: 30px;
-        display: flex;
-        align-items: center;
+    .selection-display {
+      flex: 1;
+      background: #ffffff;
+      border: 2.5px solid #f5dfc0;
+      border-radius: 14px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #334155;
+      min-height: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
 
-        .placeholder {
-          color: #94a3b8;
-          font-size: 10.5px;
-        }
+      .selection-word strong {
+        color: #ea580c;
+        font-weight: 900;
+        letter-spacing: 0.05em;
       }
 
-      .clear-btn {
-        padding: 4px 10px;
+      .placeholder {
+        color: #94a3b8;
+        font-size: 11px;
+      }
+    }
+
+    .clear-pill-btn {
+      width: 36px;
+      height: 34px;
+      border-radius: 12px;
+      border: 2.5px solid #f5dfc0;
+      background: #fff7ed;
+      color: #c2410c;
+      font-size: 15px;
+      font-weight: 900;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+
+      &:disabled {
+        opacity: 0.45;
+        cursor: default;
       }
     }
 
     .targets-col {
       display: flex;
       flex-direction: column;
+      gap: 9px;
+    }
+
+    .targets-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
       gap: 8px;
     }
 
     .targets-title {
+      font-size: 12px;
+      font-weight: 900;
+      color: #9a3412;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .progress-chip {
+      background: linear-gradient(180deg, #fbbf24 0%, #f97316 100%);
+      color: #ffffff;
+      border: 2px solid #f5dfc0;
+      border-radius: 999px;
+      padding: 2px 10px;
       font-size: 11px;
       font-weight: 900;
-      color: #92400e;
-      text-transform: uppercase;
     }
 
     .targets-grid {
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 7px;
     }
 
     .target-card {
-      padding: 7px 9px;
-      border-radius: 8px;
-      background-color: #ffffff;
-      border: 2px solid #fde68a;
+      padding: 8px 10px;
+      border-radius: 16px;
+      background: #ffffff;
+      border: 2.5px solid #f5dfc0;
+      border-bottom: 4px solid #e7cba3;
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
+      transition: all 0.15s ease;
 
       &.completed {
-        background-color: #dcfce7;
-        border-color: #16a34a;
-      }
-
-      .target-icon {
-        font-size: 18px;
-      }
-
-      .target-text {
-        flex: 1;
-        display: flex;
-        flex-direction: column;
-
-        .word-en {
-          font-size: 12px;
-          font-weight: 900;
-          color: #1e293b;
-
-          &.crossed {
-            text-decoration: line-through;
-            color: #15803d;
-          }
-        }
-
-        .word-es {
-          font-size: 9.5px;
-          color: #64748b;
-        }
-      }
-
-      .audio-btn {
-        background: none;
-        border: none;
-        cursor: pointer;
-        font-size: 14px;
+        background: #ecfdf5;
+        border-color: #22c55e;
+        border-bottom-color: #16a34a;
       }
     }
 
-    .progress-status {
+    .target-icon-wrap {
+      width: 36px;
+      height: 36px;
+      border-radius: 12px;
+      background: #fff7ed;
+      border: 2px solid #fed7aa;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+
+    .target-card.completed .target-icon-wrap {
+      background: #dcfce7;
+      border-color: #86efac;
+    }
+
+    .target-text {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+
+      .word-en {
+        font-size: 13px;
+        font-weight: 900;
+        color: #1e293b;
+        letter-spacing: 0.03em;
+
+        &.crossed {
+          text-decoration: line-through;
+          color: #15803d;
+        }
+      }
+
+      .word-es {
+        font-size: 11px;
+        font-weight: 600;
+        color: #64748b;
+      }
+    }
+
+    .audio-pill-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      border: 2px solid #bae6fd;
+      background: #e0f2fe;
+      color: #0284c7;
+      cursor: pointer;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: transform 0.12s ease;
+
+      &:hover {
+        transform: scale(1.08);
+      }
+    }
+
+    .tip-pill {
+      background: #fff7ed;
+      border: 2px solid #fed7aa;
+      border-radius: 14px;
+      padding: 7px 10px;
       font-size: 11px;
       font-weight: 700;
-      color: #78350f;
-      background: #fef3c7;
-      padding: 6px 8px;
-      border-radius: 8px;
+      color: #9a3412;
+      line-height: 1.35;
       text-align: center;
     }
 
-    @media (max-width: 580px) {
+    @media (max-width: 600px) {
       .ws-layout {
         grid-template-columns: 1fr;
+      }
+
+      .word-grid {
+        max-width: 290px;
+      }
+
+      .selection-bar {
+        max-width: 290px;
       }
     }
   `]
@@ -345,11 +398,14 @@ export class WordSearchModalComponent {
   private gameService = inject(GameService);
   private playerService = inject(PlayerService);
   private speech = inject(SpeechService);
+  private audio = inject(AudioSynthesisService);
 
   public activeModal = this.questService.activeActivityModal;
-  public grid = WORD_SEARCH_GRID;
   public targets = WORD_SEARCH_TARGETS;
   public bgUrl = EXTERIOR_ASSETS.taxiBg;
+
+  public grid: string[][] = [];
+  public wordCoordinates: Record<string, Coordinate[]> = {};
 
   public foundWords: string[] = [];
   public selectedCoords: Coordinate[] = [];
@@ -359,17 +415,26 @@ export class WordSearchModalComponent {
   private wrongAttempts: number = 0;
 
   constructor() {
+    this.resetPuzzle();
+
     effect(() => {
       if (this.activeModal() === 'word_search') {
-        this.foundWords = [];
-        this.wrongAttempts = 0;
-        this.clearSelection();
+        this.resetPuzzle();
       }
     });
   }
 
+  private resetPuzzle(): void {
+    const generated = generateWordSearchPuzzle(this.targets, 9);
+    this.grid = generated.grid;
+    this.wordCoordinates = generated.coordinates;
+    this.foundWords = [];
+    this.wrongAttempts = 0;
+    this.clearSelection();
+  }
+
   get currentFormedWord(): string {
-    return this.selectedCoords.map(([r, c]) => this.grid[r][c]).join('');
+    return this.selectedCoords.map(([r, c]) => this.grid[r]?.[c] ?? '').join('');
   }
 
   public isCoordSelected(r: number, c: number): boolean {
@@ -378,7 +443,7 @@ export class WordSearchModalComponent {
 
   public isCoordFound(r: number, c: number): boolean {
     return this.foundWords.some(word => {
-      const coords = WORD_COORDINATES[word];
+      const coords = this.wordCoordinates[word];
       return coords && coords.some(([row, col]) => row === r && col === c);
     });
   }
@@ -412,6 +477,7 @@ export class WordSearchModalComponent {
     }
   }
 
+  @HostListener('window:pointerup', ['$event'])
   public onPointerUp(_event: PointerEvent): void {
     if (!this.pointerDown) return;
     this.pointerDown = false;
@@ -446,6 +512,7 @@ export class WordSearchModalComponent {
 
     if (matched) {
       this.foundWords.push(matched.word);
+      this.audio.playSuccess();
       this.speech.speak(matched.word.toLowerCase());
       this.selectedCoords = [];
 
@@ -454,8 +521,11 @@ export class WordSearchModalComponent {
       }
     } else if (this.selectedCoords.length > 1) {
       this.wrongAttempts++;
+      this.audio.playError();
       this.selectionIsIncorrect = true;
-      setTimeout(() => this.clearSelection(), 700);
+      setTimeout(() => this.clearSelection(), 650);
+    } else {
+      this.clearSelection();
     }
   }
 
@@ -498,9 +568,7 @@ export class WordSearchModalComponent {
         ? 'Actividad rejugada. Tu nota fue actualizada en la Bitácora.'
         : 'Ahora continúa conversando con el turista sobre qué ropa usar.',
       onContinue: () => {
-        this.foundWords = [];
-        this.wrongAttempts = 0;
-        this.clearSelection();
+        this.resetPuzzle();
         this.questService.activeActivityModal.set('none');
         if (!wasLevelCompleted) {
           this.questService.openDialogue('john', 'act3_done');

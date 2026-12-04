@@ -1,6 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { QuestService } from './quest.service';
-import { WORD_COORDINATES, WORD_SEARCH_GRID, WORD_SEARCH_TARGETS } from '../data/activities.data';
+import {
+  WORD_COORDINATES,
+  WORD_SEARCH_GRID,
+  WORD_SEARCH_TARGETS,
+  generateWordSearchPuzzle,
+} from '../data/activities.data';
 
 describe('QuestService (Updated Level 1 Flow)', () => {
   beforeEach(() => {
@@ -85,5 +90,37 @@ describe('QuestService (Updated Level 1 Flow)', () => {
       const formed = coords.map(([r, c]) => WORD_SEARCH_GRID[r][c]).join('');
       expect(formed).toBe(target.word);
     }
+  });
+
+  it('generates randomized 9x9 word search grids with all target words placed along valid lines', () => {
+    const signatures = new Set<string>();
+
+    for (let run = 0; run < 6; run++) {
+      const puzzle = generateWordSearchPuzzle(WORD_SEARCH_TARGETS, 9);
+      expect(puzzle.grid.length).toBe(9);
+      puzzle.grid.forEach(row => expect(row.length).toBe(9));
+
+      for (const target of WORD_SEARCH_TARGETS) {
+        const coords = puzzle.coordinates[target.word];
+        expect(coords).toBeDefined();
+        expect(coords.length).toBe(target.word.length);
+
+        const formed = coords.map(([r, c]) => puzzle.grid[r][c]).join('');
+        expect(formed).toBe(target.word);
+
+        if (coords.length > 1) {
+          const dr = coords[1][0] - coords[0][0];
+          const dc = coords[1][1] - coords[0][1];
+          for (let i = 1; i < coords.length; i++) {
+            expect(coords[i][0] - coords[i - 1][0]).toBe(dr);
+            expect(coords[i][1] - coords[i - 1][1]).toBe(dc);
+          }
+        }
+      }
+
+      signatures.add(JSON.stringify(puzzle.coordinates));
+    }
+
+    expect(signatures.size).toBeGreaterThan(1);
   });
 });

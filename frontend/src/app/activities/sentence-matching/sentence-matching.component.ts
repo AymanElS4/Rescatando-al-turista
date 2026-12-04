@@ -1,4 +1,4 @@
-import { Component, ElementRef, OnDestroy, OnInit, ViewChild, effect, inject } from '@angular/core';
+import { Component, ElementRef, HostListener, OnDestroy, OnInit, ViewChild, effect, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { QuestService } from '../../services/quest.service';
 import { GameService } from '../../services/game.service';
@@ -92,7 +92,8 @@ type MatchOption = { id: string; column: MatchColumn };
   selector: 'app-sentence-matching-modal',
   standalone: true,
   imports: [CommonModule],
-  templateUrl: './sentence-matching.component.html'
+  templateUrl: './sentence-matching.component.html',
+  styleUrl: './sentence-matching.component.scss'
 })
 export class SentenceMatchingModalComponent implements OnInit, OnDestroy {
   @ViewChild('matchingGrid') matchingGridRef!: ElementRef<HTMLDivElement>;
@@ -110,6 +111,7 @@ export class SentenceMatchingModalComponent implements OnInit, OnDestroy {
   public colPlaces = COL_PLACES;
   public introSteps = FAMILY_INTRO_STEPS;
   public turistaPortrait = EXTERIOR_ASSETS.turistaPortrait;
+  public bgUrl = EXTERIOR_ASSETS.doorsBg;
 
   public showIntroBanner: boolean = true;
   public introStepIndex: number = 0;
@@ -266,6 +268,14 @@ export class SentenceMatchingModalComponent implements OnInit, OnDestroy {
         this.audio.playPop();
         return;
       }
+
+      if (this.activePath.length === 2 && this.activePath[1].column === 1 && this.activePath[1].id !== opt.id) {
+        this.activePath[1] = opt;
+        this.isPointerDown = true;
+        this.updatePointerCoords(event.clientX, event.clientY);
+        this.audio.playPop();
+        return;
+      }
     }
 
     if (opt.column === 2) {
@@ -281,6 +291,27 @@ export class SentenceMatchingModalComponent implements OnInit, OnDestroy {
   public onPointerMove(event: PointerEvent): void {
     if (!this.isPointerDown) return;
     this.updatePointerCoords(event.clientX, event.clientY);
+
+    const opt = this.getOptionFromPoint(event.clientX, event.clientY);
+    if (!opt) return;
+
+    if (opt.column === 1 && !this.isProfessionCompleted(opt.id)) {
+      if (this.activePath.length === 1 && this.activePath[0].column === 0) {
+        this.activePath.push(opt);
+        this.audio.playPop();
+      } else if (this.activePath.length === 2 && this.activePath[1].id !== opt.id) {
+        this.activePath[1] = opt;
+        this.audio.playPop();
+      }
+    } else if (opt.column === 2 && !this.isPlaceCompleted(opt.id)) {
+      if (this.activePath.length === 2 && this.activePath[1].column === 1) {
+        this.activePath.push(opt);
+        this.audio.playPop();
+      } else if (this.activePath.length === 3 && this.activePath[2].id !== opt.id) {
+        this.activePath[2] = opt;
+        this.audio.playPop();
+      }
+    }
   }
 
   private updatePointerCoords(clientX: number, clientY: number): void {
@@ -292,6 +323,7 @@ export class SentenceMatchingModalComponent implements OnInit, OnDestroy {
     };
   }
 
+  @HostListener('window:pointerup', ['$event'])
   public onPointerUp(event: PointerEvent): void {
     if (!this.isPointerDown) return;
     this.isPointerDown = false;
@@ -312,6 +344,11 @@ export class SentenceMatchingModalComponent implements OnInit, OnDestroy {
     if (this.activePath.length === 3) {
       this.validateActivePath();
     }
+  }
+
+  @HostListener('window:resize')
+  public onWindowResize(): void {
+    // Triggers change detection so SVG line coordinates stay aligned
   }
 
   public onPointerCancel(): void {

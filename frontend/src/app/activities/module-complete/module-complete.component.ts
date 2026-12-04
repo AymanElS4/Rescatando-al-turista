@@ -10,45 +10,47 @@ import { PlayerService } from '../../services/player.service';
   imports: [CommonModule],
   template: `
     <div class="modal-backdrop" *ngIf="activeModal() === 'module_complete'">
-      <div class="modal-box rpg-box animate-float">
-        <!-- Golden Crest Header -->
-        <div class="trophy-crest">
-          <span class="trophy-emoji">🏆</span>
-        </div>
-
-        <h2 class="title">¡MÓDULO 1 SUPERADO!</h2>
-        <span class="subtitle">San Pedro de las Nubes • Certificación de Guía</span>
-
-        <div class="rewards-card">
-          <h4>Recompensas Obtenidas:</h4>
-          <div class="reward-item">
-            <span class="reward-icon">🗝️</span>
-            <div>
-              <strong>Llave Dorada de San Pedro</strong>
-              <p>Desbloquea los siguientes valles y rutas turísticas.</p>
-            </div>
-          </div>
-          <div class="reward-item">
-            <span class="reward-icon">👑</span>
-            <div>
-              <strong>Chullo Sagrado de Guía Experto</strong>
-              <p>Prenda cosmética distintiva añadida a tu avatar.</p>
-            </div>
-          </div>
-          <div class="stats-row">
-            <span>+250 XP ⭐</span>
-            <span *ngIf="!alreadyClaimedSoles">+100 Soles 🪙</span>
-            <span *ngIf="alreadyClaimedSoles" style="color: #64748b;">100 Soles ya cobrados ✓</span>
+      <div class="mc-shell animate-float">
+        <div class="mc-banner">
+          <div class="trophy-crest">🏆</div>
+          <div>
+            <h2 class="title">¡NIVEL 1 COMPLETADO!</h2>
+            <span class="subtitle">Aeropuerto Jorge Chávez • Guía Certificado</span>
           </div>
         </div>
 
-        <button type="button" class="stone-btn stone-btn-green return-btn" (click)="finishModule()">
-          <span>CONTINUAR AL MAPA DE REGIONES ▶</span>
-        </button>
+        <div class="mc-body">
+          <div class="rewards-card">
+            <div class="reward-item">
+              <span class="reward-icon">🗝️</span>
+              <div>
+                <strong>Llave Dorada de San Pedro</strong>
+                <p>Desbloquea los siguientes valles y rutas turísticas.</p>
+              </div>
+            </div>
+            <div class="reward-item">
+              <span class="reward-icon">👑</span>
+              <div>
+                <strong>Chullo Sagrado de Guía Experto</strong>
+                <p>Prenda cosmética distintiva añadida a tu avatar.</p>
+              </div>
+            </div>
+            <div class="stats-row">
+              <span class="stat-pill xp-pill">+250 XP ⭐</span>
+              <span class="stat-pill soles-pill" *ngIf="!alreadyClaimedSoles">+100 Soles 🪙</span>
+              <span class="stat-pill claimed-pill" *ngIf="alreadyClaimedSoles">100 Soles ya cobrados ✓</span>
+            </div>
+          </div>
 
-        <button type="button" class="stone-btn stone-btn-secondary return-btn" (click)="replayLevelOne()">
-          <span>🔄 VOLVER A JUGAR NIVEL 1</span>
-        </button>
+          <div class="actions-col">
+            <button type="button" class="cartoon-btn cartoon-btn-orange" (click)="finishModule()">
+              CONTINUAR AL MAPA ▶
+            </button>
+            <button type="button" class="cartoon-btn cartoon-btn-teal" (click)="replayLevelOne()">
+              🔄 VOLVER A JUGAR NIVEL 1
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   `,
@@ -56,74 +58,83 @@ import { PlayerService } from '../../services/player.service';
     .modal-backdrop {
       position: absolute;
       inset: 0;
-      background: rgba(15, 23, 42, 0.9);
-      backdrop-filter: blur(6px);
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(5px);
       display: flex;
       align-items: center;
       justify-content: center;
       z-index: 180;
-      padding: 16px;
+      padding: 14px;
+      font-family: 'Outfit', system-ui, sans-serif;
     }
 
-    .modal-box {
+    .mc-shell {
       width: 100%;
-      max-width: 420px;
-      padding: 24px 20px;
-      background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
-      border: 4px solid #b45309;
+      max-width: 440px;
+      border-radius: 30px;
+      border: 5px solid #f5dfc0;
+      background: #ffffff;
+      box-shadow: 0 18px 42px rgba(15, 23, 42, 0.55);
+      overflow: hidden;
       display: flex;
       flex-direction: column;
+      max-height: 95%;
+    }
+
+    .mc-banner {
+      background: linear-gradient(95deg, #fbbf24 0%, #f59e0b 50%, #f97316 100%);
+      border-bottom: 4px solid #f5dfc0;
+      padding: 14px 18px;
+      display: flex;
       align-items: center;
-      text-align: center;
-      gap: 12px;
-      box-shadow: 0 16px 36px rgba(0,0,0,0.7);
+      gap: 14px;
     }
 
     .trophy-crest {
-      width: 70px;
-      height: 70px;
-      border-radius: 50%;
-      background: #fde047;
-      border: 4px solid #b45309;
+      width: 56px;
+      height: 56px;
+      border-radius: 18px;
+      background: #ffffff;
+      border: 3px solid #f5dfc0;
       display: flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
-
-      .trophy-emoji {
-        font-size: 36px;
-      }
+      font-size: 30px;
+      flex-shrink: 0;
+      box-shadow: 0 4px 10px rgba(154, 52, 18, 0.3);
     }
 
     .title {
-      font-size: 18px;
+      font-size: 19px;
       font-weight: 900;
-      color: #78350f;
+      color: #ffffff;
       margin: 0;
+      text-shadow: 0 2px 4px rgba(154, 52, 18, 0.45);
     }
 
     .subtitle {
-      font-size: 12px;
-      font-weight: 700;
-      color: #92400e;
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #fff7ed;
+    }
+
+    .mc-body {
+      padding: 14px 18px 18px;
+      background: linear-gradient(180deg, #ffffff 0%, #fffaf0 100%);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
     }
 
     .rewards-card {
-      width: 100%;
       background: #ffffff;
-      border: 2px solid #fde68a;
-      border-radius: 12px;
+      border: 3px solid #f5dfc0;
+      border-radius: 20px;
       padding: 12px;
       display: flex;
       flex-direction: column;
-      gap: 8px;
-      text-align: left;
-
-      h4 {
-        margin: 0 0 4px 0;
-        font-size: 12px;
-        color: #78350f;
-      }
+      gap: 10px;
     }
 
     .reward-item {
@@ -132,37 +143,98 @@ import { PlayerService } from '../../services/player.service';
       gap: 10px;
 
       .reward-icon {
-        font-size: 24px;
+        width: 38px;
+        height: 38px;
+        border-radius: 12px;
+        background: #fff7ed;
+        border: 2px solid #fed7aa;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 20px;
+        flex-shrink: 0;
       }
 
       strong {
-        font-size: 12px;
+        font-size: 13px;
+        font-weight: 900;
         color: #1e293b;
       }
 
       p {
-        margin: 0;
-        font-size: 10px;
+        margin: 1px 0 0;
+        font-size: 11px;
+        font-weight: 600;
         color: #64748b;
       }
     }
 
     .stats-row {
       display: flex;
-      justify-content: space-around;
-      border-top: 1px dashed #cbd5e1;
-      padding-top: 6px;
-      margin-top: 4px;
-      font-size: 12px;
-      font-weight: 800;
-      color: #15803d;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      border-top: 2px dashed #f5dfc0;
+      padding-top: 8px;
     }
 
-    .return-btn {
+    .stat-pill {
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 900;
+    }
+
+    .xp-pill {
+      background: #dcfce7;
+      color: #15803d;
+      border: 1.5px solid #86efac;
+    }
+
+    .soles-pill {
+      background: #fef3c7;
+      color: #b45309;
+      border: 1.5px solid #fde68a;
+    }
+
+    .claimed-pill {
+      background: #f1f5f9;
+      color: #64748b;
+      border: 1.5px solid #cbd5e1;
+    }
+
+    .actions-col {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .cartoon-btn {
       width: 100%;
-      padding: 14px;
+      border-radius: 999px;
+      border: 4px solid #f5dfc0;
+      padding: 11px 18px;
+      font-family: inherit;
       font-size: 14px;
-      margin-top: 6px;
+      font-weight: 900;
+      color: #ffffff;
+      cursor: pointer;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+      transition: transform 0.12s ease;
+
+      &:hover {
+        transform: translateY(-2px);
+      }
+    }
+
+    .cartoon-btn-orange {
+      background: linear-gradient(180deg, #fbbf24 0%, #f59e0b 45%, #f97316 100%);
+      box-shadow: 0 4px 0 #c2410c, 0 8px 16px rgba(15, 23, 42, 0.25);
+    }
+
+    .cartoon-btn-teal {
+      background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+      box-shadow: 0 4px 0 #0369a1, 0 8px 16px rgba(15, 23, 42, 0.2);
     }
   `]
 })

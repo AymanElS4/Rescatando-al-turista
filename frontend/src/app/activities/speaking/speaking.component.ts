@@ -1,9 +1,10 @@
-import { Component, computed, effect, inject } from '@angular/core';
+import { Component, OnDestroy, computed, effect, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { QuestService } from '../../services/quest.service';
 import { GameService } from '../../services/game.service';
 import { PlayerService } from '../../services/player.service';
 import { SpeechService } from '../../services/speech.service';
+import { AudioSynthesisService } from '../../services/audio.service';
 import { SPEAKING_LIMA_PHRASES, SPEAKING_CUSCO_PHRASES } from '../../data/activities.data';
 import { EXTERIOR_ASSETS } from '../../utils/assets.constants';
 import confetti from 'canvas-confetti';
@@ -13,185 +14,239 @@ import confetti from 'canvas-confetti';
   standalone: true,
   imports: [CommonModule],
   template: `
-    <div class="modal-backdrop" *ngIf="isOpen()">
-      <div class="modal-box rpg-box animate-float">
-        <!-- Header -->
-        <div class="modal-header">
-          <div class="header-left">
-            <img [src]="guiaPortrait" alt="Guía" class="guide-mini-avatar" />
-            <div>
-              <span class="badge">{{ isCuscoStage() ? 'Actividad 4 (Parte 2) • Clima Frío de Cusco' : 'Actividad 4 (Parte 1) • Clima Cálido de Lima' }}</span>
+    <div class="lvl1-backdrop" *ngIf="isOpen()">
+      <div class="lvl1-bg-blur" [style.background-image]="'url(' + bgUrl + ')'"></div>
+
+      <div class="lvl1-shell sp-shell animate-float">
+        <!-- Warm Orange Cartoon Banner Header -->
+        <div class="lvl1-banner">
+          <div class="banner-left">
+            <div class="guide-portrait-frame">
+              <img [src]="guiaPortrait" alt="Guía" class="guide-mini-avatar" />
+            </div>
+            <div class="banner-titles">
+              <span class="lvl1-banner-pill" [class.cusco-pill]="isCuscoStage()">
+                {{ isCuscoStage() ? 'ACTIVIDAD 4 (PARTE 2) • CUSCO FRÍO' : 'ACTIVIDAD 4 (PARTE 1) • LIMA CÁLIDA' }}
+              </span>
               <h3>Speaking • Tú eres el Guía</h3>
             </div>
           </div>
-          <button type="button" class="close-x" (click)="close()">✕</button>
+          <button type="button" class="lvl1-close-btn" (click)="close()" title="Cerrar">✕</button>
         </div>
 
-        <!-- Current Phrase Card -->
-        <div class="phrase-card">
-          <span class="phrase-context">{{ currentPhrase.context }}</span>
-          <h2 class="phrase-en">"{{ currentPhrase.en }}"</h2>
-          <span class="phrase-phonetic">[{{ currentPhrase.phonetic }}]</span>
-          <span class="phrase-es">{{ currentPhrase.es }}</span>
+        <div class="lvl1-body sp-body">
+          <!-- Step Progress Pills -->
+          <div class="progress-header">
+            <span class="step-counter">Frase {{ currentIndex + 1 }} de {{ phrases().length }}</span>
+            <div class="steps-row">
+              <span
+                *ngFor="let p of phrases(); let i = index"
+                class="step-pill"
+                [class.active]="currentIndex === i"
+                [class.done]="i < currentIndex">
+              </span>
+            </div>
+          </div>
 
-          <div class="audio-actions">
-            <button type="button" class="listen-btn" (click)="listen()">
+          <!-- Centered Phrase Card -->
+          <div class="phrase-card">
+            <span class="phrase-context">{{ currentPhrase.context }}</span>
+            <h2 class="phrase-en">"{{ currentPhrase.en }}"</h2>
+            <div class="phrase-meta">
+              <span class="phrase-phonetic">[{{ currentPhrase.phonetic }}]</span>
+              <span class="phrase-es">{{ currentPhrase.es }}</span>
+            </div>
+
+            <button type="button" class="listen-pill-btn" (click)="listen()">
               <span>🔊 Escuchar Modelo</span>
             </button>
           </div>
-        </div>
 
-        <!-- Mic Practice Trigger -->
-        <div class="speaking-area">
-          <button
-            type="button"
-            class="mic-btn"
-            [class.recording]="isRecording"
-            (click)="toggleRecord()">
-            <span class="mic-icon">🎙️</span>
-            <span class="mic-label">{{ isRecording ? 'Escuchando tu voz...' : 'Tocar para Hablar (Guía)' }}</span>
-          </button>
-          <span class="recording-hint" *ngIf="isRecording">¡Pronuncia la recomendación claramente!</span>
-        </div>
-
-        <!-- Pagination / Steps -->
-        <div class="steps-row">
-          <span
-            *ngFor="let p of phrases(); let i = index"
-            class="step-dot"
-            [class.active]="currentIndex === i"
-            [class.done]="i < currentIndex">
-          </span>
+          <!-- Mic Practice Trigger -->
+          <div class="speaking-area">
+            <button
+              type="button"
+              class="mic-cartoon-btn"
+              [class.recording]="isRecording"
+              (click)="toggleRecord()">
+              <span class="mic-icon">{{ isRecording ? '🎙️' : '🎤' }}</span>
+              <span class="mic-label">
+                {{ isRecording ? 'Escuchando tu voz...' : 'Tocar para Hablar (Guía)' }}
+              </span>
+              <span class="wave-bars" *ngIf="isRecording" aria-hidden="true">
+                <i></i><i></i><i></i><i></i>
+              </span>
+            </button>
+            <span class="recording-hint" *ngIf="isRecording">
+              ¡Pronuncia la recomendación claramente en inglés!
+            </span>
+          </div>
         </div>
       </div>
     </div>
   `,
   styles: [`
-    .modal-backdrop {
-      position: absolute;
-      inset: 0;
-      background: rgba(15, 23, 42, 0.85);
-      backdrop-filter: blur(5px);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      z-index: 160;
-      padding: 12px;
+    .sp-shell {
+      max-width: 500px;
     }
 
-    .modal-box {
-      width: 100%;
-      max-width: 470px;
-      padding: 16px 18px;
-      background: #fffbeb;
-      border: 4px solid #b45309;
+    .banner-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .guide-portrait-frame {
+      width: 50px;
+      height: 50px;
+      border-radius: 16px;
+      border: 3px solid #f5dfc0;
+      background: #ffffff;
+      overflow: hidden;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 3px 8px rgba(124, 45, 18, 0.25);
+
+      .guide-mini-avatar {
+        width: 92%;
+        height: 92%;
+        object-fit: contain;
+        object-position: bottom center;
+      }
+    }
+
+    .banner-titles {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 3px;
+    }
+
+    .cusco-pill {
+      background: rgba(2, 132, 199, 0.78);
+    }
+
+    .sp-body {
       display: flex;
       flex-direction: column;
       gap: 12px;
-      box-shadow: 0 12px 32px rgba(0,0,0,0.6);
-      max-height: 94%;
-      overflow-y: auto;
     }
 
-    .modal-header {
+    .progress-header {
       display: flex;
-      justify-content: space-between;
       align-items: center;
-      border-bottom: 2px solid #fde68a;
-      padding-bottom: 8px;
-
-      .header-left {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-      }
-
-      .guide-mini-avatar {
-        width: 42px;
-        height: 42px;
-        border-radius: 12px;
-        border: 2px solid #f59e0b;
-        background: #ffffff;
-        object-fit: contain;
-      }
-
-      .badge {
-        font-size: 9.5px;
-        font-weight: 900;
-        background-color: #fed7aa;
-        color: #9a3412;
-        padding: 2px 8px;
-        border-radius: 8px;
-      }
-
-      h3 {
-        font-size: 15px;
-        font-weight: 900;
-        color: #78350f;
-        margin: 3px 0 0 0;
-      }
+      justify-content: space-between;
+      gap: 10px;
     }
 
-    .close-x {
-      background: #fef3c7;
-      border: 2px solid #b45309;
-      border-radius: 8px;
-      padding: 4px 8px;
-      cursor: pointer;
-      font-weight: 800;
-      font-size: 12px;
+    .step-counter {
+      font-size: 11px;
+      font-weight: 900;
+      color: #9a3412;
+      background: #ffedd5;
+      border: 1.5px solid #fed7aa;
+      border-radius: 999px;
+      padding: 2px 10px;
+    }
+
+    .steps-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+
+      .step-pill {
+        width: 18px;
+        height: 8px;
+        border-radius: 999px;
+        background: #e2e8f0;
+        transition: all 0.15s ease;
+
+        &.active {
+          width: 28px;
+          background: #f97316;
+        }
+
+        &.done {
+          background: #22c55e;
+        }
+      }
     }
 
     .phrase-card {
       background: #ffffff;
-      border: 2px solid #cbd5e1;
-      border-radius: 12px;
-      padding: 14px;
+      border: 3px solid #f5dfc0;
+      border-bottom: 5px solid #e7cba3;
+      border-radius: 22px;
+      padding: 16px 16px 14px;
       display: flex;
       flex-direction: column;
       align-items: center;
       text-align: center;
-      gap: 5px;
+      gap: 8px;
 
       .phrase-context {
-        font-size: 10px;
-        font-weight: 800;
+        font-size: 10.5px;
+        font-weight: 900;
         color: #0284c7;
+        background: #e0f2fe;
+        border: 1.5px solid #bae6fd;
+        border-radius: 999px;
+        padding: 2px 10px;
         text-transform: uppercase;
       }
 
       .phrase-en {
-        font-size: 16px;
+        font-size: 19px;
         font-weight: 900;
         color: #1e293b;
-        margin: 0;
+        margin: 2px 0 0;
+        line-height: 1.25;
+      }
+
+      .phrase-meta {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        align-items: center;
       }
 
       .phrase-phonetic {
-        font-size: 11px;
-        color: #64748b;
-        font-family: monospace;
+        font-size: 12px;
+        font-weight: 700;
+        color: #9a3412;
+        background: #fff7ed;
+        border: 1.5px solid #fed7aa;
+        border-radius: 10px;
+        padding: 2px 10px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       }
 
       .phrase-es {
-        font-size: 12px;
+        font-size: 12.5px;
+        font-weight: 600;
         color: #475569;
         font-style: italic;
       }
+    }
 
-      .audio-actions {
-        margin-top: 6px;
-      }
+    .listen-pill-btn {
+      margin-top: 2px;
+      background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+      border: 3px solid #e0f2fe;
+      box-shadow: 0 3px 0 #0369a1;
+      color: #ffffff;
+      padding: 7px 18px;
+      border-radius: 999px;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 900;
+      cursor: pointer;
+      transition: transform 0.12s ease;
 
-      .listen-btn {
-        background: #eff6ff;
-        border: 1px solid #3b82f6;
-        color: #1d4ed8;
-        padding: 5px 14px;
-        border-radius: 8px;
-        font-size: 12px;
-        font-weight: 800;
-        cursor: pointer;
+      &:hover {
+        transform: translateY(-1px);
       }
     }
 
@@ -202,26 +257,33 @@ import confetti from 'canvas-confetti';
       gap: 6px;
     }
 
-    .mic-btn {
+    .mic-cartoon-btn {
       width: 100%;
-      padding: 12px;
-      border-radius: 14px;
-      background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
-      border: 3px solid #0369a1;
-      color: white;
+      padding: 13px 18px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #fbbf24 0%, #f59e0b 45%, #f97316 100%);
+      border: 4px solid #f5dfc0;
+      box-shadow: 0 4px 0 #c2410c, 0 8px 18px rgba(15, 23, 42, 0.22);
+      color: #ffffff;
+      text-shadow: 0 1px 2px rgba(124, 45, 18, 0.5);
       display: flex;
       align-items: center;
       justify-content: center;
       gap: 10px;
+      font-family: inherit;
       font-weight: 900;
-      font-size: 14px;
+      font-size: 15px;
       cursor: pointer;
-      box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+      transition: transform 0.12s ease;
+
+      &:hover:not(.recording) {
+        transform: translateY(-2px);
+      }
 
       &.recording {
-        background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
-        border-color: #7f1d1d;
-        animation: pulseRecord 1s infinite alternate;
+        background: linear-gradient(180deg, #f87171 0%, #dc2626 100%);
+        box-shadow: 0 4px 0 #991b1b, 0 8px 18px rgba(220, 38, 38, 0.35);
+        animation: pulseRecord 0.9s infinite alternate;
       }
 
       .mic-icon {
@@ -229,48 +291,54 @@ import confetti from 'canvas-confetti';
       }
     }
 
+    .wave-bars {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      height: 16px;
+
+      i {
+        display: block;
+        width: 3px;
+        height: 8px;
+        border-radius: 999px;
+        background: #ffffff;
+        animation: waveBounce 0.55s ease-in-out infinite alternate;
+
+        &:nth-child(2) { animation-delay: 0.12s; }
+        &:nth-child(3) { animation-delay: 0.24s; }
+        &:nth-child(4) { animation-delay: 0.36s; }
+      }
+    }
+
+    @keyframes waveBounce {
+      0% { height: 5px; }
+      100% { height: 16px; }
+    }
+
     @keyframes pulseRecord {
       0% { transform: scale(1); }
-      100% { transform: scale(1.03); }
+      100% { transform: scale(1.02); }
     }
 
     .recording-hint {
-      font-size: 11px;
-      color: #ef4444;
-      font-weight: 700;
-    }
-
-    .steps-row {
-      display: flex;
-      justify-content: center;
-      gap: 8px;
-
-      .step-dot {
-        width: 10px;
-        height: 10px;
-        border-radius: 50%;
-        background: #cbd5e1;
-
-        &.active {
-          background: #3b82f6;
-          transform: scale(1.2);
-        }
-
-        &.done {
-          background: #16a34a;
-        }
-      }
+      font-size: 11.5px;
+      color: #dc2626;
+      font-weight: 800;
+      text-align: center;
     }
   `]
 })
-export class SpeakingModalComponent {
+export class SpeakingModalComponent implements OnDestroy {
   private questService = inject(QuestService);
   private gameService = inject(GameService);
   private playerService = inject(PlayerService);
   private speech = inject(SpeechService);
+  private audio = inject(AudioSynthesisService);
 
   public activeModal = this.questService.activeActivityModal;
   public guiaPortrait = EXTERIOR_ASSETS.guiaPortrait;
+  public bgUrl = EXTERIOR_ASSETS.taxiBg;
 
   public isCuscoStage = computed(() => this.activeModal() === 'listening_speaking_cusco');
   public isOpen = computed(() =>
@@ -302,11 +370,13 @@ export class SpeakingModalComponent {
   }
 
   public listen(): void {
+    this.audio.playClick();
     this.speech.speak(this.currentPhrase.en);
   }
 
   public toggleRecord(): void {
     if (this.isRecording) return;
+    this.audio.playPop();
     this.isRecording = true;
 
     this.recordTimer = setTimeout(() => {
@@ -317,6 +387,7 @@ export class SpeakingModalComponent {
   }
 
   private onPhrasePassed(): void {
+    this.audio.playSuccess();
     try {
       confetti({ particleCount: 45, spread: 50 });
     } catch {}
@@ -329,14 +400,12 @@ export class SpeakingModalComponent {
     }
 
     if (!this.isCuscoStage()) {
-      // Completed Lima warm weather speaking -> introduce Cusco cold/rainy weather in medium shot
       this.currentIndex = 0;
       this.questService.activeActivityModal.set('none');
       this.questService.openDialogue('john', 'act4_cusco_1');
       return;
     }
 
-    // Completed Cusco cold weather speaking -> record grade, return to general shot, and finish Level 1!
     const attempts = this.sessionAttempts;
     const wasLevelCompleted = this.questService.quest().status === 'completed';
     const firstCompletion = !this.questService.quest().steps[6]?.isCompleted;
@@ -384,5 +453,12 @@ export class SpeakingModalComponent {
     this.isRecording = false;
     this.sessionAttempts++;
     this.questService.activeActivityModal.set('none');
+  }
+
+  ngOnDestroy(): void {
+    if (this.recordTimer) {
+      clearTimeout(this.recordTimer);
+      this.recordTimer = null;
+    }
   }
 }
