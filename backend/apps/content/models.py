@@ -34,6 +34,7 @@ class Ejercicio(models.Model):
     tipo = models.CharField(max_length=30, choices=Tipo.choices)
     orden = models.SmallIntegerField()
     enunciado = models.TextField()
+    frases_objetivo = models.JSONField(default=list, blank=True)
     recompensa_soles = models.PositiveIntegerField(default=10)
     instruccion = models.TextField(blank=True)
     obligatorio = models.BooleanField(default=True)
@@ -52,6 +53,11 @@ class Ejercicio(models.Model):
 
     def __str__(self):
         return f"{self.nivel} - {self.orden}"
+
+    @property
+    def texto_objetivo_oral(self):
+        frases = self.frases_objetivo or [self.enunciado]
+        return " ".join(frase.strip() for frase in frases if frase.strip())
 
 
 class Opcion(models.Model):

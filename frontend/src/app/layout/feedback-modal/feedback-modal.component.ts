@@ -52,7 +52,15 @@ import { SpeechService } from '../../services/speech.service';
             [class.cartoon-btn-red]="!modal()?.isSuccess"
             (click)="handleAction()"
           >
-            {{ modal()?.isSuccess ? 'CONTINUE ➔' : 'TRY AGAIN ↺' }}
+            {{ modal()?.primaryActionLabel ?? (modal()?.isSuccess ? 'CONTINUE ➔' : 'TRY AGAIN ↺') }}
+          </button>
+          <button
+            *ngIf="modal()?.secondaryActionLabel && modal()?.onSecondaryAction"
+            type="button"
+            class="cartoon-btn cartoon-btn-secondary"
+            (click)="handleSecondaryAction()"
+          >
+            {{ modal()?.secondaryActionLabel }}
           </button>
         </div>
       </div>
@@ -228,6 +236,12 @@ import { SpeechService } from '../../services/speech.service';
       background: linear-gradient(180deg, #f87171 0%, #dc2626 100%);
       box-shadow: 0 4px 0 #991b1b, 0 8px 16px rgba(15, 23, 42, 0.25);
     }
+
+    .cartoon-btn-secondary {
+      background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+      box-shadow: 0 4px 0 #0369a1, 0 8px 16px rgba(15, 23, 42, 0.2);
+      font-size: 13px;
+    }
   `]
 })
 export class FeedbackModalComponent {
@@ -250,5 +264,11 @@ export class FeedbackModalComponent {
     } else if (!current.isSuccess && current.onRetry) {
       current.onRetry();
     }
+  }
+
+  public handleSecondaryAction(): void {
+    const current = this.modal();
+    this.gameService.closeFeedback();
+    current?.onSecondaryAction?.();
   }
 }

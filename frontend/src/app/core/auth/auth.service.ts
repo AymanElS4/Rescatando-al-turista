@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
-import { Observable, catchError, map, of, switchMap, tap, throwError } from 'rxjs';
+import { Observable, catchError, finalize, map, of, shareReplay, switchMap, tap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
 export interface AuthUser {
@@ -26,10 +26,19 @@ export class AuthService {
   private readonly accountsUrl = `${environment.apiBaseUrl}/accounts`;
   private readonly accessKey = 'rescatando_access_token';
   private readonly refreshKey = 'rescatando_refresh_token';
+  private refreshRequest: Observable<void> | null = null;
   readonly currentUser = signal<AuthUser | null>(null);
 
   get hasSession(): boolean {
     return !!this.getStoredToken(this.accessKey);
+  }
+
+  get accessToken(): string | null {
+    return this.getStoredToken(this.accessKey);
+  }
+
+  get hasRefreshToken(): boolean {
+    return !!this.getStoredToken(this.refreshKey);
   }
 
   login(email: string, password: string): Observable<AuthUser> {
@@ -63,13 +72,12 @@ export class AuthService {
           return throwError(() => error);
         }
 
-        const refresh = this.getStoredToken(this.refreshKey);
-        if (!refresh) {
+        if (!this.hasRefreshToken) {
           this.clearSession();
           return of(null);
         }
 
-        return this.refreshTokens(refresh).pipe(
+        return this.refreshAccessToken().pipe(
           switchMap(() => this.fetchProfile()),
           catchError((refreshError: unknown) => {
             if (
@@ -91,24 +99,55 @@ export class AuthService {
     this.clearSession();
   }
 
+  refreshAccessToken(): Observable<string> {
+    const refresh = this.getStoredToken(this.refreshKey);
+    if (!refresh) {
+      this.clearSession();
+      return throwError(() => new Error('No hay un token de renovación disponible.'));
+    }
+
+    if (!this.refreshRequest) {
+      this.refreshRequest = this.http
+        .post<RefreshedTokens>(`${this.accountsUrl}/token/refresh/`, { refresh })
+        .pipe(
+          tap((tokens) => {
+            localStorage.setItem(this.accessKey, tokens.access);
+            if (tokens.refresh) {
+              localStorage.setItem(this.refreshKey, tokens.refresh);
+            }
+          }),
+          map(() => undefined),
+          catchError((error: unknown) => {
+            if (
+              error instanceof HttpErrorResponse &&
+              [400, 401].includes(error.status)
+            ) {
+              this.clearSession();
+            }
+            return throwError(() => error);
+          }),
+          finalize(() => {
+            this.refreshRequest = null;
+          }),
+          shareReplay({ bufferSize: 1, refCount: false }),
+        );
+    }
+
+    return this.refreshRequest.pipe(
+      map(() => {
+        const access = this.getStoredToken(this.accessKey);
+        if (!access) {
+          throw new Error('El servidor no devolvió un token de acceso.');
+        }
+        return access;
+      }),
+    );
+  }
+
   private fetchProfile(): Observable<AuthUser> {
     const access = this.getStoredToken(this.accessKey);
     const headers = new HttpHeaders({ Authorization: `Bearer ${access}` });
     return this.http.get<AuthUser>(`${this.accountsUrl}/profile/`, { headers });
-  }
-
-  private refreshTokens(refresh: string): Observable<void> {
-    return this.http
-      .post<RefreshedTokens>(`${this.accountsUrl}/token/refresh/`, { refresh })
-      .pipe(
-        tap((tokens) => {
-          localStorage.setItem(this.accessKey, tokens.access);
-          if (tokens.refresh) {
-            localStorage.setItem(this.refreshKey, tokens.refresh);
-          }
-        }),
-        map(() => undefined),
-      );
   }
 
   private storeTokens(tokens: TokenPair): void {

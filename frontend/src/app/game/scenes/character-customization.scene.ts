@@ -1,6 +1,8 @@
 import * as Phaser from 'phaser';
 import { PlayerService } from '../../services/player.service';
 import { GameService } from '../../services/game.service';
+import { GameApiService } from '../../services/game-api.service';
+import { switchMap, tap } from 'rxjs';
 import { PlayerCustomization } from '../../models/player.models';
 
 type AttributeCategory = 'head' | 'shirt' | 'pants' | 'skin';
@@ -56,10 +58,12 @@ export class CharacterCustomizationScene extends Phaser.Scene {
   private pantsGraphic!: Phaser.GameObjects.Graphics;
   private charSprite!: Phaser.GameObjects.Image;
   private slotContainer!: Phaser.GameObjects.Container;
+  private isSubmittingAttribute = false;
 
   constructor(
     private playerService?: PlayerService,
     private gameService?: GameService,
+    private gameApi?: GameApiService,
   ) {
     super({ key: 'CharacterCustomizationScene' });
   }
@@ -294,7 +298,11 @@ export class CharacterCustomizationScene extends Phaser.Scene {
 
         if (!item) continue;
 
-        const unlocked = this.playerService ? this.playerService.isCustomizationUnlocked(item.id) : item.price === 0;
+        const shopItem = this.gameApi?.shopElementByKey(item.id);
+        const owned = shopItem && this.gameApi?.ownedAvatarElement(shopItem.elemento_id);
+        const unlocked = this.gameApi
+          ? item.price === 0 || !!owned
+          : this.playerService ? this.playerService.isCustomizationUnlocked(item.id) : item.price === 0;
 
         // Visual item preview inside slot
         if (item.textureKey) {
@@ -354,27 +362,58 @@ export class CharacterCustomizationScene extends Phaser.Scene {
   }
 
   private onSelectItem(item: AttributeCatalogItem): void {
-    if (!this.playerService) return;
+    const playerService = this.playerService;
+    if (!playerService || this.isSubmittingAttribute) return;
 
-    const result = this.playerService.purchaseOrEquipAttribute(item);
-    if (!result.ok) {
-      this.statusText.setText(
-        `🔒 "${item.name}" cuesta ${item.price} Soles (tienes ${this.playerService.soles()}). ¡Completa niveles!`,
-      );
+    if (!this.gameApi) {
+      const result = playerService.purchaseOrEquipAttribute(item);
+      if (!result.ok) {
+        this.statusText.setText(
+          `🔒 "${item.name}" cuesta ${item.price} Soles (tienes ${playerService.soles()}). ¡Completa niveles!`,
+        );
+        this.statusText.setColor('#fca5a5');
+        return;
+      }
+      this.refreshSolesDisplay();
+      this.refreshCharacterPreview();
+      this.renderSlots();
+      return;
+    }
+
+    const shopItem = this.gameApi.shopElementByKey(item.id);
+    if (!shopItem) {
+      this.statusText.setText(`No se encontró "${item.name}" en la tienda del backend.`);
       this.statusText.setColor('#fca5a5');
       return;
     }
 
-    if (result.purchased) {
-      this.statusText.setText(`🎉 ¡Compraste y equipaste "${item.name}" por ${item.price} Soles!`);
-      this.statusText.setColor('#86efac');
-    } else {
-      this.statusText.setText(`✨ Equipado: ${item.name}`);
-      this.statusText.setColor('#fef08a');
-    }
-
-    this.refreshSolesDisplay();
-    this.refreshCharacterPreview();
-    this.renderSlots();
+    const owned = this.gameApi.ownedAvatarElement(shopItem.elemento_id);
+    let purchased = false;
+    const equipRequest = owned
+      ? this.gameApi.equipElement(owned.avatar_elemento_id, true)
+      : this.gameApi.purchaseElement(shopItem.elemento_id).pipe(
+        tap((result) => purchased = result.comprado),
+        switchMap((result) => this.gameApi!.equipElement(result.elemento.avatar_elemento_id, true)),
+      );
+    this.isSubmittingAttribute = true;
+    this.statusText.setText(`Guardando "${item.name}"...`);
+    equipRequest.subscribe({
+      next: () => {
+        this.isSubmittingAttribute = false;
+        playerService.applyBackendAttribute(item);
+        this.statusText.setText(
+          purchased ? `🎉 ¡Compraste y equipaste "${item.name}" por ${item.price} Soles!` : `✨ Equipado: ${item.name}`,
+        );
+        this.statusText.setColor(purchased ? '#86efac' : '#fef08a');
+        this.refreshSolesDisplay();
+        this.refreshCharacterPreview();
+        this.renderSlots();
+      },
+      error: (error: unknown) => {
+        this.isSubmittingAttribute = false;
+        this.statusText.setText(this.gameApi?.getErrorMessage(error) ?? 'No se pudo guardar el atributo.');
+        this.statusText.setColor('#fca5a5');
+      },
+    });
   }
 }

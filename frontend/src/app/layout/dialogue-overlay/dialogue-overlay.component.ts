@@ -4,6 +4,7 @@ import { QuestService } from '../../services/quest.service';
 import { SpeechService } from '../../services/speech.service';
 import { AudioSynthesisService } from '../../services/audio.service';
 import { GameService } from '../../services/game.service';
+import { GameApiService } from '../../services/game-api.service';
 import { NPCS_DATA } from '../../data/npcs.data';
 import { DialogueNode, DialogueOption, NPCData } from '../../models/dialogue.models';
 import { EXTERIOR_ASSETS } from '../../utils/assets.constants';
@@ -332,6 +333,7 @@ export class DialogueOverlayComponent implements OnDestroy {
   private speech = inject(SpeechService);
   private audio = inject(AudioSynthesisService);
   private gameService = inject(GameService);
+  private gameApi = inject(GameApiService);
 
   private lastRenderedNodeKey = '';
 
@@ -390,53 +392,40 @@ export class DialogueOverlayComponent implements OnDestroy {
         this.close();
         return;
 
-      case 'go_to_exterior_doors':
+      case 'go_to_word_search':
         this.questService.advanceQuestTo(2);
-        this.questService.airportZone.set('exterior_doors');
-        this.questService.cameraShot.set('general');
+        this.questService.pendingWalkToTaxi.set(true);
         this.close();
         return;
 
       case 'open_family_matching':
         this.questService.advanceQuestTo(3);
+        this.questService.airportZone.set('exterior_doors');
+        this.questService.cameraShot.set('general');
         this.close();
-        this.questService.activeActivityModal.set('sentence_matching');
-        return;
-
-      case 'walk_to_taxi':
-        this.questService.advanceQuestTo(4);
-        this.questService.pendingWalkToTaxi.set(true);
-        this.close();
+        this.questService.activeActivityModal.set('activity_3_intro');
         return;
 
       case 'open_word_search':
-        this.questService.advanceQuestTo(5);
+        this.questService.advanceQuestTo(2);
+        this.questService.airportZone.set('exterior_taxi');
         this.close();
         this.questService.activeActivityModal.set('word_search');
         return;
 
-      case 'enter_medium_shot':
-        this.questService.advanceQuestTo(6);
-        this.questService.cameraShot.set('medium');
-        this.questService.openDialogue('john', 'act4_lima_1');
-        return;
-
       case 'open_speaking_lima':
-        this.questService.advanceQuestTo(6);
+        this.questService.advanceQuestTo(4);
         this.close();
+        if (this.hasCompletedFirstOralExercise()) {
+          this.questService.openDialogue('john', 'act4_cusco_1');
+          return;
+        }
         this.questService.activeActivityModal.set('listening_speaking');
         return;
 
       case 'open_speaking_cusco':
-        this.questService.advanceQuestTo(6);
         this.close();
         this.questService.activeActivityModal.set('listening_speaking_cusco');
-        return;
-
-      case 'park_taxi':
-        this.questService.advanceQuestTo(7);
-        this.questService.pendingTaxiAnimation.set(true);
-        this.close();
         return;
 
       case 'complete_level_1':
@@ -459,6 +448,21 @@ export class DialogueOverlayComponent implements OnDestroy {
   public close(): void {
     this.questService.closeDialogue();
     (document.activeElement as HTMLElement | null)?.blur?.();
+  }
+
+  private hasCompletedFirstOralExercise(): boolean {
+    const firstOralExercise = this.gameApi.level()?.ejercicios
+      .filter((exercise) => exercise.tipo === 'ORAL' && exercise.obligatorio)
+      .sort((left, right) => left.orden - right.orden)[0];
+    if (!firstOralExercise) return false;
+
+    const resetAtValue = this.gameApi.progress()?.fecha_reinicio;
+    const resetAt = resetAtValue ? Date.parse(resetAtValue) : 0;
+    return this.gameApi.attempts().some((attempt) =>
+      attempt.ejercicio === firstOralExercise.ejercicio_id &&
+      attempt.completado &&
+      (!resetAt || Date.parse(attempt.fecha_hora) > resetAt),
+    );
   }
 
   ngOnDestroy(): void {}

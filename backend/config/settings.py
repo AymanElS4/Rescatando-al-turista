@@ -120,7 +120,7 @@ if DB_ENGINE in {"postgres", "postgresql"}:
         "PASSWORD": os.getenv("DB_PASSWORD", ""),
         "HOST": os.getenv("DB_HOST", "127.0.0.1"),
         "PORT": os.getenv("DB_PORT", "5432"),
-        "CONN_MAX_AGE": 60,
+        "CONN_MAX_AGE": 0,
         "OPTIONS": {"sslmode": os.getenv("DB_SSLMODE", "require")},
     }}
 else:
@@ -175,7 +175,33 @@ SIMPLE_JWT = {
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
 SUPABASE_BUCKET = os.getenv("SUPABASE_BUCKET", "game-assets")
 SUPABASE_SERVICE_ROLE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
-VOSK_MODEL_PATH = (BASE_DIR / "models" / "vosk-model-small-en-us-0.15" / "vosk-model-small-en-us-0.15")
+SPEECH_RECOGNITION_BACKEND = os.getenv(
+    "SPEECH_RECOGNITION_BACKEND",
+    "vosk",
+).strip().lower()
+VOSK_MODEL_PATH = Path(os.getenv(
+    "VOSK_MODEL_PATH",
+    str(BASE_DIR / "models" / "vosk-model-small-en-us-0.15"
+        / "vosk-model-small-en-us-0.15"),
+))
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {
+        "speech_console": {
+            "class": "logging.StreamHandler",
+        },
+    },
+    "loggers": {
+        "apps.speech": {
+            "handlers": ["speech_console"],
+            "level": "INFO",
+            "propagate": False,
+        },
+    },
+}
+
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 

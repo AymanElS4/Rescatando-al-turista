@@ -133,12 +133,12 @@ export const NPCS_DATA: Record<string, NPCData> = {
         englishSnippet: d.airportArrivalActivity.backpackSearch.foundBackpack,
         audioSimulated: true,
         options: [
-          { text: 'Salir del aeropuerto', action: 'go_to_exterior_doors' }
+          { text: 'Ir a la zona de taxis', action: 'go_to_word_search' }
         ]
       },
 
       // ================================================================
-      // ACTIVIDAD 2 - EXTERIOR DEL AEROPUERTO (UNIR CON LÍNEAS - FAMILIA)
+      // ACTIVIDAD 3 - EXTERIOR DEL AEROPUERTO (UNIR CON LÍNEAS - FAMILIA)
       // ================================================================
       act2_start: {
         id: 'act2_start',
@@ -166,35 +166,8 @@ export const NPCS_DATA: Record<string, NPCData> = {
           { text: 'Abrir minijuego', action: 'open_family_matching' }
         ]
       },
-      act2_done_1: {
-        id: 'act2_done_1',
-        speaker: 'Turista',
-        speakerRole: 'Tourist • Exterior del Aeropuerto',
-        speakerType: 'tourist',
-        avatarIcon: '😄',
-        text: d.airportExteriorFamilyActivity.activityCompleted.familyCanHelp,
-        englishSnippet: d.airportExteriorFamilyActivity.activityCompleted.familyCanHelp,
-        audioSimulated: true,
-        options: [
-          { text: 'Continuar', nextDialogId: 'act2_done_2' }
-        ]
-      },
-      act2_done_2: {
-        id: 'act2_done_2',
-        speaker: 'Turista',
-        speakerRole: 'Tourist • Exterior del Aeropuerto',
-        speakerType: 'tourist',
-        avatarIcon: '😄',
-        text: d.airportExteriorFamilyActivity.activityCompleted.continueTour,
-        englishSnippet: d.airportExteriorFamilyActivity.activityCompleted.continueTour,
-        audioSimulated: true,
-        options: [
-          { text: 'Ir a la zona de taxis', action: 'walk_to_taxi' }
-        ]
-      },
-
       // ================================================================
-      // ACTIVIDAD 3 - EXTERIOR (ZONA DE TAXIS - SOPA DE LETRAS CLIMA)
+      // ACTIVIDAD 2 - EXTERIOR (ZONA DE TAXIS - SOPA DE LETRAS CLIMA)
       // ================================================================
       act3_start: {
         id: 'act3_start',
@@ -219,12 +192,12 @@ export const NPCS_DATA: Record<string, NPCData> = {
         englishSnippet: d.airportTaxiActivity.wordSearchCompleted.sunnyWeather,
         audioSimulated: true,
         options: [
-          { text: 'Continuar', action: 'enter_medium_shot' }
+          { text: 'Continuar', nextDialogId: 'act2_start' }
         ]
       },
 
       // ================================================================
-      // ACTIVIDAD 4 - SPEAKING (PLANO MEDIO -> LIMA Y CUSCO -> TAXI)
+      // ACTIVIDAD 4 - SPEAKING (UNA RECOMENDACIÓN PARA LIMA)
       // ================================================================
       act4_lima_1: {
         id: 'act4_lima_1',
@@ -244,20 +217,20 @@ export const NPCS_DATA: Record<string, NPCData> = {
         speaker: 'Turista',
         speakerRole: 'Tourist • Speaking (Lima)',
         speakerType: 'tourist',
-        avatarIcon: '👕',
+        avatarIcon: '☀️',
         text: d.airportWeatherSpeakingActivity.clothingQuestion,
         englishSnippet: d.airportWeatherSpeakingActivity.clothingQuestion,
         audioSimulated: true,
         options: [
-          { text: 'Responder (Speaking)', action: 'open_speaking_lima' }
+          { text: 'Iniciar Speaking', action: 'open_speaking_lima' }
         ]
       },
       act4_cusco_1: {
         id: 'act4_cusco_1',
         speaker: 'Turista',
-        speakerRole: 'Tourist • Speaking (Cusco)',
+        speakerRole: 'Tourist • Cusco frío y lluvioso',
         speakerType: 'tourist',
-        avatarIcon: '🏔️',
+        avatarIcon: '🌧️',
         text: d.airportWeatherSpeakingActivity.cuscoWeatherIntroduction.weatherWonder,
         englishSnippet: d.airportWeatherSpeakingActivity.cuscoWeatherIntroduction.weatherWonder,
         audioSimulated: true,
@@ -268,14 +241,14 @@ export const NPCS_DATA: Record<string, NPCData> = {
       act4_cusco_2: {
         id: 'act4_cusco_2',
         speaker: 'Turista',
-        speakerRole: 'Tourist • Speaking (Cusco)',
+        speakerRole: 'Tourist • Cusco frío y lluvioso',
         speakerType: 'tourist',
-        avatarIcon: '🧥',
+        avatarIcon: '🌧️',
         text: d.airportWeatherSpeakingActivity.cuscoWeatherIntroduction.clothingQuestion,
         englishSnippet: d.airportWeatherSpeakingActivity.cuscoWeatherIntroduction.clothingQuestion,
         audioSimulated: true,
         options: [
-          { text: 'Responder (Speaking)', action: 'open_speaking_cusco' }
+          { text: 'Iniciar Speaking de Cusco', action: 'open_speaking_cusco' }
         ]
       },
       act4_end_1: {
@@ -288,7 +261,7 @@ export const NPCS_DATA: Record<string, NPCData> = {
         englishSnippet: d.airportWeatherSpeakingActivity.activityCompleted.clothingPreparation,
         audioSimulated: true,
         options: [
-          { text: 'Esperar taxi', action: 'park_taxi' }
+          { text: 'Continuar', nextDialogId: 'act4_end_2' }
         ]
       },
       act4_end_2: {

@@ -13,6 +13,7 @@ class RegistroNivel(models.Model):
     puntaje_total = models.DecimalField(max_digits=7, decimal_places=2, default=0)
     cantidad_aciertos = models.PositiveIntegerField(default=0)
     cantidad_errores = models.PositiveIntegerField(default=0)
+    soles_ganados = models.PositiveIntegerField(default=0)
 
     def __str__(self):
         return f"Registro de {self.jugador} - {self.nivel}"
@@ -178,6 +179,6 @@ class ObjetoEncontrado(models.Model):
         constraints = [
             models.UniqueConstraint(
                 fields=("intento", "objeto"),
-                name="uq_objeto_encontrado_intento"
+                name="uq_progress_objeto_encontrado_intento"
             )
         ]

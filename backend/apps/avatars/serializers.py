@@ -1,3 +1,4 @@
+from django.db import transaction
 from rest_framework import serializers
 
 from .models import Avatar, AvatarElemento, Elemento, Insignia, RegistroInsignia, Tienda
@@ -33,6 +34,16 @@ class AvatarElementoUpdateSerializer(serializers.ModelSerializer):
             "recurso_visual",
         )
         read_only_fields = ("avatar_elemento_id", "elemento_id", "fecha_seleccion")
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        if validated_data.get("equipado"):
+            AvatarElemento.objects.filter(
+                avatar=instance.avatar,
+                categoria=instance.categoria,
+                equipado=True,
+            ).exclude(pk=instance.pk).update(equipado=False)
+        return super().update(instance, validated_data)
 
 
 class AvatarSerializer(serializers.ModelSerializer):

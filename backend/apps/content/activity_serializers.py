@@ -391,6 +391,10 @@ def _validate_word_grid(rows, columns, matrix, words):
 class EjercicioActivityAdminSerializer(serializers.ModelSerializer):
     opciones = OpcionInputSerializer(many=True, required=False, write_only=True)
     audios = AudioInputSerializer(many=True, required=False, write_only=True)
+    frases_objetivo = serializers.ListField(
+        child=serializers.CharField(allow_blank=False),
+        required=False,
+    )
     sopa_letras = SopaInputSerializer(required=False)
     unir_lineas = UnirInputSerializer(required=False)
     busqueda_objetos = BusquedaInputSerializer(required=False)
@@ -399,6 +403,7 @@ class EjercicioActivityAdminSerializer(serializers.ModelSerializer):
         model = Ejercicio
         fields = (
             "ejercicio_id", "nivel", "tipo", "orden", "enunciado", "instruccion",
+            "frases_objetivo",
             "recompensa_soles", "obligatorio", "contenido", "idioma", "introduccion_titulo",
             "introduccion_contenido", "objetivo_aprendizaje",
             "introduccion_recurso_visual", "opciones", "audios",
@@ -872,7 +877,8 @@ class EjercicioAdminReadSerializer(serializers.ModelSerializer):
     class Meta:
         model = Ejercicio
         fields = (
-            "ejercicio_id", "nivel", "tipo", "orden", "enunciado", "instruccion",
+            "ejercicio_id", "nivel", "tipo", "orden", "enunciado", "frases_objetivo",
+            "instruccion",
             "recompensa_soles", "obligatorio", "contenido", "idioma", "introduccion_titulo",
             "introduccion_contenido", "objetivo_aprendizaje",
             "introduccion_recurso_visual", "opciones", "audios",

@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { forkJoin } from 'rxjs';
 import { AuthService } from './auth.service';
 
 describe('AuthService', () => {
@@ -92,6 +93,25 @@ describe('AuthService', () => {
     });
 
     expect(restoredName).toBe('Jugador');
+    expect(localStorage.getItem('rescatando_refresh_token')).toBe('new-refresh');
+  });
+
+  it('shares one refresh request between concurrent callers', () => {
+    localStorage.setItem('rescatando_refresh_token', 'valid-refresh');
+    let accessTokens: string[] = [];
+
+    forkJoin([
+      auth.refreshAccessToken(),
+      auth.refreshAccessToken(),
+    ]).subscribe((tokens) => {
+      accessTokens = tokens;
+    });
+
+    const refresh = http.expectOne('http://localhost:8000/api/v1/accounts/token/refresh/');
+    refresh.flush({ access: 'new-access', refresh: 'new-refresh' });
+
+    expect(accessTokens).toEqual(['new-access', 'new-access']);
+    expect(localStorage.getItem('rescatando_access_token')).toBe('new-access');
     expect(localStorage.getItem('rescatando_refresh_token')).toBe('new-refresh');
   });
 });

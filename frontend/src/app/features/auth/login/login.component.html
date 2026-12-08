@@ -84,4 +84,25 @@
       }
     </div>
   </section>
+
+  @if (showRegisterPopup) {
+    <div class="register-popup-backdrop">
+      <section
+        class="register-popup"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="register-popup-title"
+        aria-describedby="register-popup-description"
+      >
+        <h2 id="register-popup-title">No pudimos iniciar sesión</h2>
+        <p id="register-popup-description">
+          El correo o la contraseña no coinciden con una cuenta. Si aún no tienes una, regístrate primero.
+        </p>
+        <div class="register-popup-actions">
+          <button type="button" class="submit-button" (click)="registerFromPopup()">Registrarme</button>
+          <button type="button" class="register-popup-close" (click)="closeRegisterPopup()">Volver</button>
+        </div>
+      </section>
+    </div>
+  }
 </main>

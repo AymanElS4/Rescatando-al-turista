@@ -3,6 +3,8 @@ import { CommonModule } from '@angular/common';
 import { QuestService } from '../../services/quest.service';
 import { GameService } from '../../services/game.service';
 import { PlayerService } from '../../services/player.service';
+import { GameApiService } from '../../services/game-api.service';
+import { switchMap } from 'rxjs';
 
 @Component({
   selector: 'app-module-complete-modal',
@@ -43,12 +45,13 @@ import { PlayerService } from '../../services/player.service';
           </div>
 
           <div class="actions-col">
-            <button type="button" class="cartoon-btn cartoon-btn-orange" (click)="finishModule()">
-              CONTINUAR AL MAPA ▶
+            <button type="button" class="cartoon-btn cartoon-btn-orange" [disabled]="isSubmitting" (click)="finishModule()">
+              {{ isSubmitting ? 'GUARDANDO…' : 'CONTINUAR AL MAPA ▶' }}
             </button>
-            <button type="button" class="cartoon-btn cartoon-btn-teal" (click)="replayLevelOne()">
+            <button type="button" class="cartoon-btn cartoon-btn-teal" [disabled]="isSubmitting" (click)="replayLevelOne()">
               🔄 VOLVER A JUGAR NIVEL 1
             </button>
+            <p *ngIf="submissionError" role="alert">{{ submissionError }}</p>
           </div>
         </div>
       </div>
@@ -242,32 +245,56 @@ export class ModuleCompleteModalComponent {
   private questService = inject(QuestService);
   private gameService = inject(GameService);
   private playerService = inject(PlayerService);
+  private gameApi = inject(GameApiService);
 
   public activeModal = this.questService.activeActivityModal;
+  public submissionError = '';
+  public isSubmitting = false;
 
   get alreadyClaimedSoles(): boolean {
-    return this.playerService.hasLevelSolesReward(1);
+    return this.playerService.hasLevelSolesReward(1) || this.gameApi.levelRecords().length > 0;
   }
 
   public finishModule(): void {
-    this.applyLevelCompletionRewards();
-    this.questService.activeActivityModal.set('none');
-    this.questService.requestLevelSelectReturn();
-    this.gameService.setScreen('world_map');
+    const firstCompletion = this.questService.quest().status !== 'completed';
+    this.isSubmitting = true;
+    this.submissionError = '';
+    this.gameApi.finalizeLevel().subscribe({
+      next: () => {
+        this.isSubmitting = false;
+        this.applyLevelCompletionRewards(firstCompletion);
+        this.questService.activeActivityModal.set('none');
+        this.questService.requestLevelSelectReturn();
+      },
+      error: (error: unknown) => {
+        this.isSubmitting = false;
+        this.submissionError = this.gameApi.getErrorMessage(error);
+      },
+    });
   }
 
   public replayLevelOne(): void {
-    this.applyLevelCompletionRewards();
-    this.questService.restartLevelOne();
-    this.questService.activeActivityModal.set('none');
+    if (this.isSubmitting) return;
+    this.isSubmitting = true;
+    this.submissionError = '';
+    this.gameApi.resetLevel().pipe(
+      switchMap(() => this.gameApi.startLevel()),
+    ).subscribe({
+      next: () => {
+        this.isSubmitting = false;
+        this.questService.activeActivityModal.set('none');
+      },
+      error: (error: unknown) => {
+        this.isSubmitting = false;
+        this.submissionError = this.gameApi.getErrorMessage(error);
+      },
+    });
   }
 
-  private applyLevelCompletionRewards(): void {
-    const firstCompletion = this.questService.quest().status !== 'completed';
+  private applyLevelCompletionRewards(firstCompletion: boolean): void {
     if (firstCompletion) {
       this.playerService.addXp(250);
     }
-    const solesAwarded = this.playerService.awardLevelSolesOnce(1, 100) ? 100 : 0;
     this.playerService.addItem({
       id: 'golden_key_module1',
       name: 'Llave Dorada de San Pedro',
@@ -275,9 +302,12 @@ export class ModuleCompleteModalComponent {
       icon: '🗝️',
       category: 'key'
     });
-    this.playerService.equipHat('chullo_dorado');
+    this.playerService.applyBackendAttribute({
+      id: 'head_chullo_dorado',
+      category: 'head',
+      price: 0,
+      hatValue: 'chullo_dorado',
+    });
     this.questService.completeModuleOne();
-    this.gameService.recordLevelCompleted(1, 'Nivel 1: Aeropuerto', solesAwarded);
-    this.gameService.unlockModule(2);
   }
 }

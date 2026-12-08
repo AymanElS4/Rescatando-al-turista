@@ -16,8 +16,11 @@ export interface FeedbackModalState {
   englishPhrase?: string;
   isSuccess: boolean;
   tip?: string;
+  primaryActionLabel?: string;
+  secondaryActionLabel?: string;
   onRetry?: () => void;
   onContinue?: () => void;
+  onSecondaryAction?: () => void;
 }
 
 const DEFAULT_SETTINGS: GameSettings = {
@@ -195,6 +198,19 @@ export class GameService {
 
   public isLevelCompleted(levelId: number): boolean {
     return this.completedLevels().some(l => l.levelId === levelId);
+  }
+
+  public syncBackendRecords(
+    history: ActivityHistoryItem[],
+    completedLevels: CompletedLevelRecord[],
+    unlockedLevelIds: number[],
+  ): void {
+    this.history.set(history);
+    this.completedLevels.set(completedLevels);
+    const unlocked = new Set([1, ...unlockedLevelIds]);
+    this.modules.update((modules) =>
+      modules.map((module) => ({ ...module, isUnlocked: unlocked.has(module.id) })),
+    );
   }
 
   public setScreen(newScreen: GameScreen): void {

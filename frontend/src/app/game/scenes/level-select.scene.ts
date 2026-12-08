@@ -1,11 +1,14 @@
 import * as Phaser from 'phaser';
+import { switchMap } from 'rxjs';
 import { QuestService } from '../../services/quest.service';
 import { GameService } from '../../services/game.service';
+import { GameApiService } from '../../services/game-api.service';
 
 export class LevelSelectScene extends Phaser.Scene {
   constructor(
     private questService?: QuestService,
     private gameService?: GameService,
+    private gameApi?: GameApiService,
   ) {
     super({ key: 'LevelSelectScene' });
   }
@@ -41,7 +44,7 @@ export class LevelSelectScene extends Phaser.Scene {
       .setDisplaySize(90, 90)
       .setInteractive({ useHandCursor: true });
     this.add.image(width * 0.22, height * 0.74, 'ls_lvl1_label').setDisplaySize(110, 34);
-    lvl1.on('pointerdown', () => this.scene.start('LoadingScene', { targetScene: 'AirportScene' }));
+    lvl1.on('pointerdown', () => this.startLevel());
 
     // Locked levels 2..6
     const lockedPositions: Array<[number, number, string]> = [
@@ -56,14 +59,13 @@ export class LevelSelectScene extends Phaser.Scene {
     });
 
     // Play button for selected Level 1
-    const isLevel1Done =
-      this.questService?.quest().status === 'completed' ||
-      this.gameService?.isLevelCompleted(1) === true;
+    const isLevel1Done = this.gameApi?.progress()?.estado === 'COMPLETADO' ||
+      this.questService?.quest().status === 'completed';
 
     const playBtn = this.add.image(isLevel1Done ? width * 0.37 : width / 2, height - 54, 'ls_btn_play')
       .setDisplaySize(170, 56)
       .setInteractive({ useHandCursor: true });
-    playBtn.on('pointerdown', () => this.scene.start('LoadingScene', { targetScene: 'AirportScene' }));
+    playBtn.on('pointerdown', () => this.startLevel());
 
     if (isLevel1Done) {
       const badge = this.add.text(width * 0.22, height * 0.50, '✓ COMPLETADO', {
@@ -90,10 +92,38 @@ export class LevelSelectScene extends Phaser.Scene {
       }).setOrigin(0.5);
       const replayHit = this.add.rectangle(0, 0, 230, 52, 0x000000, 0).setInteractive({ useHandCursor: true });
       replayHit.on('pointerdown', () => {
-        this.questService?.restartLevelOne();
-        this.scene.start('LoadingScene', { targetScene: 'AirportScene' });
+        if (!this.gameApi) {
+          this.questService?.restartLevelOne();
+          this.scene.start('LoadingScene', { targetScene: 'AirportScene' });
+          return;
+        }
+        this.gameApi.resetLevel().pipe(
+          switchMap(() => this.gameApi!.startLevel()),
+        ).subscribe({
+          next: () => this.scene.start('LoadingScene', { targetScene: 'AirportScene' }),
+          error: (error: unknown) => this.gameService?.showFeedback({
+            title: 'No se pudo reiniciar el nivel',
+            message: this.gameApi?.getErrorMessage(error) ?? 'Inténtalo de nuevo más tarde.',
+            isSuccess: false,
+          }),
+        });
       });
       replayContainer.add([replayGfx, replayText, replayHit]);
     }
+  }
+
+  private startLevel(): void {
+    if (!this.gameApi) {
+      this.scene.start('LoadingScene', { targetScene: 'AirportScene' });
+      return;
+    }
+    this.gameApi.startLevel().subscribe({
+      next: () => this.scene.start('LoadingScene', { targetScene: 'AirportScene' }),
+      error: (error: unknown) => this.gameService?.showFeedback({
+        title: 'No se pudo iniciar el nivel',
+        message: this.gameApi?.getErrorMessage(error) ?? 'Inténtalo de nuevo más tarde.',
+        isSuccess: false,
+      }),
+    });
   }
 }

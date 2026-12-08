@@ -19,7 +19,7 @@ const INITIAL_QUEST: Quest = {
   id: 'rescue_johns_bag',
   title: 'Llegada al Aeropuerto Jorge Chávez',
   giverName: 'Turista',
-  description: 'Ayuda al turista a encontrar su mochila, conoce a su familia, revisa el clima de Lima y recomienda ropa para Lima y Cusco.',
+  description: 'Ayuda al turista a encontrar su mochila, revisa el clima de Lima, conoce a su familia y recomienda una prenda.',
   status: 'not_started',
   currentStepIndex: 0,
   steps: [
@@ -36,38 +36,26 @@ const INITIAL_QUEST: Quest = {
       isCompleted: false
     },
     {
-      id: 'step_exterior_talk',
-      instruction: 'Actividad 2: Sal del aeropuerto y habla con el turista.',
-      targetNpcOrObject: 'john',
-      isCompleted: false
-    },
-    {
-      id: 'step_sentence_matching',
-      instruction: 'Actividad 2: Une con líneas a la familia del turista, profesiones y lugares.',
-      targetNpcOrObject: 'sentence_matching',
-      isCompleted: false
-    },
-    {
-      id: 'step_taxi_talk',
-      instruction: 'Actividad 3: Avanza a la zona de taxis y habla con el turista.',
-      targetNpcOrObject: 'john',
-      isCompleted: false
-    },
-    {
       id: 'step_word_search',
-      instruction: 'Actividad 3: Resuelve la Sopa de Letras sobre el clima de Lima.',
+      instruction: 'Actividad 2: Resuelve la Sopa de Letras sobre el clima de Lima.',
       targetNpcOrObject: 'word_search',
       isCompleted: false
     },
     {
+      id: 'step_sentence_matching',
+      instruction: 'Actividad 3: Une con líneas a la familia del turista, profesiones y lugares.',
+      targetNpcOrObject: 'sentence_matching',
+      isCompleted: false
+    },
+    {
       id: 'step_speaking_clothes',
-      instruction: 'Actividad 4: Recomienda la ropa para Lima y Cusco en Speaking.',
+      instruction: 'Actividad 4: Recomienda ropa para el clima de Lima y Cusco en Speaking.',
       targetNpcOrObject: 'listening_speaking',
       isCompleted: false
     },
     {
-      id: 'step_start_trip',
-      instruction: '¡Sube al taxi con el turista para iniciar el viaje!',
+      id: 'step_finish_level',
+      instruction: 'Termina el nivel después de ayudar al turista con tu recomendación.',
       targetNpcOrObject: 'john',
       isCompleted: false
     }
@@ -131,7 +119,7 @@ export class QuestService {
     this.suitcasesVisible.set(q.currentStepIndex === 1 && !backpackFound && q.status !== 'completed');
 
     if (syncZone) {
-      if (q.status === 'completed' || q.currentStepIndex >= 4) {
+      if (q.status === 'completed' || q.currentStepIndex >= 5) {
         this.airportZone.set('exterior_taxi');
       } else if (q.currentStepIndex >= 2) {
         this.airportZone.set('exterior_doors');
@@ -207,11 +195,9 @@ export class QuestService {
     if (npcId === 'john') {
       if (stepIdx === 0) this.activeDialogueNodeId.set('start');
       else if (stepIdx === 1) this.activeDialogueNodeId.set('waiting_for_bag');
-      else if (stepIdx === 2) this.activeDialogueNodeId.set('act2_start');
-      else if (stepIdx === 3) this.activeDialogueNodeId.set('act2_intro_2');
-      else if (stepIdx === 4) this.activeDialogueNodeId.set('act3_start');
-      else if (stepIdx === 5) this.activeDialogueNodeId.set('act3_start');
-      else if (stepIdx === 6) this.activeDialogueNodeId.set('act4_lima_1');
+      else if (stepIdx === 2) this.activeDialogueNodeId.set('act3_start');
+      else if (stepIdx === 3) this.activeDialogueNodeId.set('act2_start');
+      else if (stepIdx === 4) this.activeDialogueNodeId.set('act4_lima_1');
       else this.activeDialogueNodeId.set(this.taxiParked() ? 'act4_end_2' : 'act4_end_1');
     } else {
       this.activeDialogueNodeId.set('start');
@@ -257,5 +243,30 @@ export class QuestService {
       steps: prev.steps.map(s => ({ ...s, isCompleted: true }))
     }));
     this.syncFromQuest();
+  }
+
+  public syncProgressFromBackend(stepIndex: number, completed: boolean, started: boolean): void {
+    if (completed) {
+      this.completeModuleOne();
+      return;
+    }
+
+    const lastIndex = INITIAL_QUEST.steps.length - 1;
+    const currentStepIndex = Math.max(0, Math.min(lastIndex, stepIndex));
+    const status = currentStepIndex === 0 && !started
+      ? 'not_started'
+      : currentStepIndex === lastIndex
+        ? 'ready_to_turn_in'
+        : 'in_progress';
+    this.quest.set({
+      ...INITIAL_QUEST,
+      currentStepIndex,
+      status,
+      steps: INITIAL_QUEST.steps.map((step, index) => ({
+        ...step,
+        isCompleted: index < currentStepIndex,
+      })),
+    });
+    this.syncFromQuest(true);
   }
 }

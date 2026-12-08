@@ -11,6 +11,7 @@ import { CharacterCustomizationScene } from "../../game/scenes/character-customi
 import { PlayerService } from "../../services/player.service";
 import { QuestService } from "../../services/quest.service";
 import { GameService } from "../../services/game.service";
+import { GameApiService } from "../../services/game-api.service";
 import { DialogueOverlayComponent } from "../../layout/dialogue-overlay/dialogue-overlay.component";
 import { FeedbackModalComponent } from "../../layout/feedback-modal/feedback-modal.component";
 import { ActivityIntroModalComponent } from "../../activities/activity-intro/activity-intro.component";
@@ -46,6 +47,7 @@ export class PhaserGameComponent implements AfterViewInit, OnDestroy {
   private readonly playerService = inject(PlayerService);
   private readonly questService = inject(QuestService);
   private readonly gameService = inject(GameService);
+  protected readonly gameApi = inject(GameApiService);
 
   @ViewChild("gameHost", { static: true })
   private gameHost!: ElementRef<HTMLDivElement>;
@@ -109,12 +111,32 @@ export class PhaserGameComponent implements AfterViewInit, OnDestroy {
   }
 
   ngAfterViewInit(): void {
+    this.loadGameData();
+  }
+
+  retryBackend(): void {
+    if (!this.game) {
+      this.loadGameData();
+    }
+  }
+
+  private loadGameData(): void {
+    this.gameApi.loadGameData().subscribe({
+      next: () => this.createPhaserGame(),
+      error: () => undefined,
+    });
+  }
+
+  private createPhaserGame(): void {
+    if (this.game) {
+      return;
+    }
     this.airportScene = new AirportScene(
       this.playerService,
       this.questService,
       this.gameService,
+      this.gameApi,
     );
-
     this.game = new Phaser.Game({
       type: Phaser.AUTO,
       width: 960,
@@ -134,8 +156,8 @@ export class PhaserGameComponent implements AfterViewInit, OnDestroy {
       },
       scene: [
         new MainMenuScene(this.gameService, this.playerService),
-        new CharacterCustomizationScene(this.playerService, this.gameService),
-        new LevelSelectScene(this.questService, this.gameService),
+        new CharacterCustomizationScene(this.playerService, this.gameService, this.gameApi),
+        new LevelSelectScene(this.questService, this.gameService, this.gameApi),
         LoadingScene,
         this.airportScene,
       ],

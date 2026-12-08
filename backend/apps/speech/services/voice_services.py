@@ -1,14 +1,16 @@
 import io
 import json
+import logging
+import time
 import wave
+from abc import ABC, abstractmethod
 from functools import lru_cache
 from pathlib import Path
+
 from django.conf import settings
-from vosk import KaldiRecognizer, SetLogLevel
 
-model_path = settings.VOSK_MODEL_PATH
 
-SetLogLevel(-1)
+logger = logging.getLogger(__name__)
 
 
 class SpeechModelUnavailable(Exception):
@@ -23,7 +25,7 @@ class InvalidAudio(Exception):
 @lru_cache(maxsize=1)
 def _load_vosk_model(model_path: str):
     try:
-        from vosk import Model
+        from vosk import Model, SetLogLevel
     except ImportError as exc:
         raise SpeechModelUnavailable(
             "La dependencia Vosk no está instalada."
@@ -36,12 +38,24 @@ def _load_vosk_model(model_path: str):
             "No se encontró un modelo Vosk válido."
         )
 
+    SetLogLevel(-1)
     return Model(str(path))
 
 
-class VoiceService:
-
+class SpeechRecognitionBackend(ABC):
+    @abstractmethod
     def transcribe_wav(self, uploaded_file):
+        raise NotImplementedError
+
+
+class VoskSpeechRecognitionBackend(SpeechRecognitionBackend):
+    def transcribe_wav(self, uploaded_file):
+        try:
+            from vosk import KaldiRecognizer
+        except ImportError as exc:
+            raise SpeechModelUnavailable(
+                "La dependencia Vosk no está instalada."
+            ) from exc
 
         model_path = settings.VOSK_MODEL_PATH
 
@@ -50,10 +64,17 @@ class VoiceService:
                 "No se ha configurado VOSK_MODEL_PATH."
             )
 
+        model_load_started = time.perf_counter()
+        logger.info("Loading configured Vosk speech model.")
         model = _load_vosk_model(str(model_path))
+        logger.info(
+            "Vosk speech model ready in %.2f seconds.",
+            time.perf_counter() - model_load_started,
+        )
 
         uploaded_file.seek(0)
 
+        transcription_started = time.perf_counter()
         try:
             with wave.open(
                 io.BytesIO(uploaded_file.read()), "rb"
@@ -119,7 +140,33 @@ class VoiceService:
             if confidences else None
         )
 
+        recognized_text = " ".join(transcriptions).strip()
+        logger.info(
+            "Vosk audio transcription completed in %.2f seconds.",
+            time.perf_counter() - transcription_started,
+        )
+        logger.info("Vosk transcription: %s", recognized_text or "<empty>")
         return {
-            "text": " ".join(transcriptions).strip(),
+            "text": recognized_text,
             "confidence": average_confidence
         }
+
+
+class VoiceService:
+    backends = {
+        "vosk": VoskSpeechRecognitionBackend,
+    }
+
+    def __init__(self, backend_name=None):
+        backend_name = (
+            backend_name or settings.SPEECH_RECOGNITION_BACKEND
+        ).strip().lower()
+        backend_class = self.backends.get(backend_name)
+        if backend_class is None:
+            raise SpeechModelUnavailable(
+                f"El motor de reconocimiento '{backend_name}' no está disponible."
+            )
+        self.backend = backend_class()
+
+    def transcribe_wav(self, uploaded_file):
+        return self.backend.transcribe_wav(uploaded_file)

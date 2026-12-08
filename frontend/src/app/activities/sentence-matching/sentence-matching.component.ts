@@ -5,6 +5,7 @@ import { GameService } from '../../services/game.service';
 import { PlayerService } from '../../services/player.service';
 import { SpeechService } from '../../services/speech.service';
 import { AudioSynthesisService } from '../../services/audio.service';
+import { GameApiService, AttemptSubmission } from '../../services/game-api.service';
 import { levelOneDialogues } from '../../features/game/dialogues/level-one-dialogues';
 import { EXTERIOR_ASSETS } from '../../utils/assets.constants';
 import confetti from 'canvas-confetti';
@@ -103,6 +104,7 @@ export class SentenceMatchingModalComponent implements OnInit, OnDestroy {
   private playerService = inject(PlayerService);
   private speech = inject(SpeechService);
   private audio = inject(AudioSynthesisService);
+  private gameApi = inject(GameApiService);
 
   public activeModal = this.questService.activeActivityModal;
   public targetTriplets = TARGET_TRIPLETS;
@@ -124,6 +126,9 @@ export class SentenceMatchingModalComponent implements OnInit, OnDestroy {
   public currentPointerPos: { x: number; y: number } | null = null;
   private isPointerDown: boolean = false;
   private wrongAttempts: number = 0;
+  public isSubmittingAttempt = false;
+  private firstCompletionWhenSubmitting = false;
+  private levelAlreadyCompletedWhenSubmitting = false;
 
   constructor() {
     effect(() => {
@@ -142,6 +147,7 @@ export class SentenceMatchingModalComponent implements OnInit, OnDestroy {
     this.isPointerDown = false;
     this.currentPointerPos = null;
     this.wrongAttempts = 0;
+    this.isSubmittingAttempt = false;
     this.errorBannerText = '';
     this.showIntroBanner = true;
     this.introStepIndex = 0;
@@ -245,7 +251,7 @@ export class SentenceMatchingModalComponent implements OnInit, OnDestroy {
   }
 
   public onPointerDown(event: PointerEvent): void {
-    if (this.showIntroBanner) return;
+    if (this.showIntroBanner || this.isSubmittingAttempt) return;
     const opt = this.getOptionFromPoint(event.clientX, event.clientY);
     if (!opt) return;
 
@@ -418,53 +424,143 @@ export class SentenceMatchingModalComponent implements OnInit, OnDestroy {
       const touristIntroLine = errDlg[errIdx].touristLine;
       this.errorBannerText = `${touristIntroLine} — "${mistakenChar.explanationEn}"`;
       this.speech.speak(`${touristIntroLine}. ${mistakenChar.explanationEn}`);
+      const failedResponse = this.buildUnionResponse(c1.id, c2.id, c3.id);
+      if (failedResponse) {
+        this.submitUnionResponses([failedResponse], false);
+      }
 
       setTimeout(() => this.clearActivePath(), 700);
     }
   }
 
   private onAllCompleted(): void {
-    try {
-      confetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
-    } catch {}
+    this.firstCompletionWhenSubmitting = !this.questService.quest().steps[3]?.isCompleted;
+    this.levelAlreadyCompletedWhenSubmitting = this.questService.quest().status === 'completed';
+    const responses = TARGET_TRIPLETS
+      .map((target) => this.buildUnionResponse(target.familyId, target.professionId, target.placeId))
+      .filter((response): response is NonNullable<AttemptSubmission['respuestas_union']>[number] => response !== null);
+    if (responses.length !== TARGET_TRIPLETS.length) {
+      this.errorBannerText = 'El backend no tiene configuradas todas las relaciones de esta actividad.';
+      this.completedTripletIds = [];
+      return;
+    }
+    this.submitUnionResponses(responses, true);
+  }
 
-    const attempts = 1 + this.wrongAttempts;
-    const wasLevelCompleted = this.questService.quest().status === 'completed';
-    const firstCompletion = !this.questService.quest().steps[3]?.isCompleted;
-    if (firstCompletion) {
-      this.playerService.addXp(160);
+  private buildUnionResponse(
+    familyId: string,
+    professionId: string,
+    placeId: string,
+  ): NonNullable<AttemptSubmission['respuestas_union']>[number] | null {
+    const exercise = this.gameApi.exerciseByType('UNIR_CON_LINEAS');
+    const config = exercise?.unir_lineas;
+    if (!exercise || !config) {
+      return null;
     }
 
-    const grade = this.gameService.recordActivityGrade({
-      levelId: 1,
-      activityType: 'multiple_choice',
-      title: 'Actividad 2: Familia y Ocupaciones',
-      attempts,
-      notes: `Familia conectada con ${this.wrongAttempts} ${this.wrongAttempts === 1 ? 'error' : 'errores'}.`,
-    });
-
-    if (!wasLevelCompleted) {
-      this.questService.advanceQuestTo(3);
+    const family = COL_FAMILY.find((item) => item.id === familyId);
+    const profession = COL_PROFESSIONS.find((item) => item.id === professionId);
+    const place = COL_PLACES.find((item) => item.id === placeId);
+    if (!family || !profession || !place) {
+      return null;
     }
 
-    this.gameService.showFeedback({
-      title: `¡EXCELENTE TRABAJO! • Nota: ${grade.score}/${grade.maxScore} (${grade.label})`,
-      message: `¡Reconociste a toda la familia del turista en ${attempts} ${attempts === 1 ? 'intento' : 'intentos'}!`,
-      englishPhrase: 'Bianca (receptionist), Jason (chef), Shawn (police officer)',
-      isSuccess: true,
-      tip: wasLevelCompleted
-        ? 'Actividad rejugada. Tu nota fue actualizada en la Bitácora.'
-        : 'Ahora continúa con el turista hacia la zona de taxis.',
-      onContinue: () => {
-        this.completedTripletIds = [];
-        this.wrongAttempts = 0;
-        this.errorBannerText = '';
-        this.clearActivePath();
-        this.questService.activeActivityModal.set('none');
-        if (!wasLevelCompleted) {
-          this.questService.openDialogue('john', 'act2_done_1');
+    const element = (category: 'PERSONAJE' | 'OCUPACION' | 'LUGAR', label: string) =>
+      config.elementos.find((item) =>
+        item.categoria === category && this.normalizeMatchText(item.contenido) === this.normalizeMatchText(label),
+      );
+    const person = element('PERSONAJE', family.text);
+    const occupation = element('OCUPACION', profession.text);
+    const location = element('LUGAR', place.text);
+    const familyName = family.id;
+    const sentence = config.enunciados.find((item) =>
+      this.normalizeMatchText(item.texto).includes(familyName),
+    );
+    if (!person || !occupation || !location || !sentence) {
+      return null;
+    }
+
+    return {
+      enunciado_union_id: sentence.enunciado_union_id,
+      personaje: person.elemento_id,
+      ocupacion: occupation.elemento_id,
+      lugar: location.elemento_id,
+    };
+  }
+
+  private normalizeMatchText(value: string): string {
+    return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  }
+
+  private submitUnionResponses(
+    responses: NonNullable<AttemptSubmission['respuestas_union']>,
+    isFinal: boolean,
+  ): void {
+    const exercise = this.gameApi.exerciseByType('UNIR_CON_LINEAS');
+    if (!exercise) {
+      this.errorBannerText = 'El backend no tiene configurada la actividad de unir.';
+      if (isFinal) this.completedTripletIds = [];
+      return;
+    }
+
+    this.isSubmittingAttempt = true;
+    this.gameApi.submitAttempt({
+      ejercicio: exercise.ejercicio_id,
+      respuestas_union: responses,
+    }).subscribe({
+      next: (attempt) => {
+        this.isSubmittingAttempt = false;
+        if (!isFinal) {
+          if (!attempt.completado) {
+            return;
+          }
+          return;
         }
-      }
+        if (!attempt.completado) {
+          this.completedTripletIds = [];
+          this.errorBannerText = attempt.retroalimentaciones[0]?.mensaje_es ??
+            'El backend no pudo validar las relaciones. Inténtalo otra vez.';
+          return;
+        }
+
+        try {
+          confetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
+        } catch {}
+
+        const attempts = 1 + this.wrongAttempts;
+        const wasLevelCompleted = this.levelAlreadyCompletedWhenSubmitting;
+        if (this.firstCompletionWhenSubmitting) {
+          this.playerService.addXp(160);
+        }
+        const grade = this.gameService.calculateGradeFromAttempts(attempts);
+        this.gameService.showFeedback({
+          title: `¡EXCELENTE TRABAJO! • Nota: ${grade.score}/${grade.maxScore} (${grade.label})`,
+          message: `¡Reconociste a toda la familia del turista en ${attempts} ${attempts === 1 ? 'intento' : 'intentos'}!`,
+          englishPhrase: 'Bianca (receptionist), Jason (chef), Shawn (police officer)',
+          isSuccess: true,
+          tip: wasLevelCompleted
+            ? 'Actividad rejugada. Tu nota fue actualizada en la Bitácora.'
+            : 'Escucha al turista y ayúdalo a elegir una recomendación para el clima de Lima.',
+          onContinue: () => {
+            this.completedTripletIds = [];
+            this.wrongAttempts = 0;
+            this.errorBannerText = '';
+            this.clearActivePath();
+            this.questService.activeActivityModal.set('none');
+            if (!wasLevelCompleted) {
+              this.questService.openDialogue('john', 'act4_lima_1');
+            }
+          }
+        });
+      },
+      error: (error: unknown) => {
+        this.isSubmittingAttempt = false;
+        const message = this.gameApi.getErrorMessage(error);
+        if (isFinal) {
+          this.completedTripletIds = [];
+        }
+        this.errorBannerText = message;
+      },
     });
   }
 

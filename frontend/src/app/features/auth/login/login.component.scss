@@ -194,6 +194,59 @@
   font-size: 13px;
 }
 
+.register-popup-backdrop {
+  position: fixed;
+  z-index: 5;
+  display: grid;
+  padding: 20px;
+  background: rgb(25 37 40 / 58%);
+  inset: 0;
+  place-items: center;
+}
+
+.register-popup {
+  width: min(100%, 390px);
+  padding: 26px;
+  border: 1px solid #d0d5d7;
+  border-radius: 12px;
+  background: #f8f9f9;
+  box-shadow: 0 16px 48px rgb(22 35 38 / 28%);
+  text-align: center;
+}
+
+.register-popup h2 {
+  margin: 0 0 10px;
+  color: #30383b;
+  font-size: 21px;
+}
+
+.register-popup p {
+  margin: 0;
+  color: #657174;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.register-popup-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.register-popup-actions .submit-button {
+  margin-top: 0;
+}
+
+.register-popup-close {
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: #435f63;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 650;
+}
+
 .spinner {
   width: 17px;
   height: 17px;

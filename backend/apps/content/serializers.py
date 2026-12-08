@@ -38,6 +38,7 @@ class EjercicioSerializer(serializers.ModelSerializer):
             "tipo",
             "orden",
             "enunciado",
+            "frases_objetivo",
             "recompensa_soles",
             "instruccion",
             "obligatorio",
@@ -72,6 +73,10 @@ class AudioMaterialCreateSerializer(serializers.ModelSerializer):
 class EjercicioCreateSerializer(serializers.ModelSerializer):
     opciones = OpcionCreateSerializer(many=True, required=False)
     audios = AudioMaterialCreateSerializer(many=True, required=False)
+    frases_objetivo = serializers.ListField(
+        child=serializers.CharField(allow_blank=False),
+        required=False,
+    )
 
     class Meta:
         model = Ejercicio
@@ -81,6 +86,7 @@ class EjercicioCreateSerializer(serializers.ModelSerializer):
             "tipo",
             "orden",
             "enunciado",
+            "frases_objetivo",
             "recompensa_soles",
             "instruccion",
             "obligatorio",
@@ -158,6 +164,10 @@ class AudioMaterialUpdateSerializer(serializers.Serializer):
 class EjercicioUpdateSerializer(serializers.ModelSerializer):
     opciones = OpcionUpdateSerializer(many=True, required=False)
     audios = AudioMaterialUpdateSerializer(many=True, required=False)
+    frases_objetivo = serializers.ListField(
+        child=serializers.CharField(allow_blank=False),
+        required=False,
+    )
 
     class Meta:
         model = Ejercicio
@@ -167,6 +177,7 @@ class EjercicioUpdateSerializer(serializers.ModelSerializer):
             "tipo",
             "orden",
             "enunciado",
+            "frases_objetivo",
             "instruccion",
             "obligatorio",
             "contenido",

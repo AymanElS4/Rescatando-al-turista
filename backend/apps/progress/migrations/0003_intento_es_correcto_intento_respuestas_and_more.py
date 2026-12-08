@@ -72,7 +72,7 @@ class Migration(migrations.Migration):
                 ('objeto', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='registros_encontrado', to='content.objetobuscable')),
             ],
             options={
-                'constraints': [models.UniqueConstraint(fields=('intento', 'objeto'), name='uq_objeto_encontrado_intento')],
+                'constraints': [models.UniqueConstraint(fields=('intento', 'objeto'), name='uq_progress_objeto_encontrado_intento')],
             },
         ),
     ]

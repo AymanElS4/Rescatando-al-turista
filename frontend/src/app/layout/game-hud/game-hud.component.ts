@@ -3,6 +3,8 @@ import { CommonModule } from '@angular/common';
 import { GameService } from '../../services/game.service';
 import { PlayerService } from '../../services/player.service';
 import { QuestService } from '../../services/quest.service';
+import { ExerciseType, GameApiService } from '../../services/game-api.service';
+import { switchMap } from 'rxjs';
 
 @Component({
   selector: 'app-game-hud',
@@ -234,10 +236,10 @@ import { QuestService } from '../../services/quest.service';
               >
                 <span>🔗</span>
                 <div style="flex: 1;">
-                  <div>Actividad 2: Familia</div>
-                  <div style="font-size: 9px; color: #64748b;">Unir con líneas (Exterior)</div>
+                  <div>Actividad 2: Sopa de Letras</div>
+                  <div style="font-size: 9px; color: #64748b;">Clima de Lima (Taxis)</div>
                 </div>
-                <span *ngIf="quest().currentStepIndex > 3">✔</span>
+                <span *ngIf="quest().currentStepIndex > 2">✔</span>
               </button>
 
               <button
@@ -259,10 +261,10 @@ import { QuestService } from '../../services/quest.service';
               >
                 <span>☀️</span>
                 <div style="flex: 1;">
-                  <div>Actividad 3: Sopa de Letras</div>
-                  <div style="font-size: 9px; color: #64748b;">Clima de Lima (Taxis)</div>
+                  <div>Actividad 3: Familia</div>
+                  <div style="font-size: 9px; color: #64748b;">Unir con líneas (Exterior)</div>
                 </div>
-                <span *ngIf="quest().currentStepIndex > 5">✔</span>
+                <span *ngIf="quest().currentStepIndex > 3">✔</span>
               </button>
 
               <button
@@ -285,9 +287,9 @@ import { QuestService } from '../../services/quest.service';
                 <span>🎙️</span>
                 <div style="flex: 1;">
                   <div>Actividad 4: Speaking</div>
-                  <div style="font-size: 9px; color: #64748b;">Expresión Oral & Micrófono</div>
+                  <div style="font-size: 9px; color: #64748b;">Una recomendación para Lima</div>
                 </div>
-                <span *ngIf="quest().status === 'completed'">✔</span>
+                <span *ngIf="quest().currentStepIndex > 4 || quest().status === 'completed'">✔</span>
               </button>
             </div>
           </div>
@@ -405,6 +407,7 @@ export class GameHudComponent {
   private gameService = inject(GameService);
   private playerService = inject(PlayerService);
   private questService = inject(QuestService);
+  private gameApi = inject(GameApiService);
 
   public screen = this.gameService.screen;
   public player = this.playerService.player;
@@ -439,13 +442,40 @@ export class GameHudComponent {
   }
 
   public handleRestartLevel(): void {
-    if (confirm('¿Deseas reiniciar el Nivel 1 para jugarlo desde el inicio?')) {
-      this.questService.restartLevelOne();
-    }
+    if (!confirm('¿Deseas reiniciar el Nivel 1 para jugarlo desde el inicio?')) return;
+
+    this.gameApi.resetLevel().pipe(
+      switchMap(() => this.gameApi.startLevel()),
+    ).subscribe({
+      error: (error: unknown) => this.gameService.showFeedback({
+        title: 'No se pudo reiniciar el nivel',
+        message: this.gameApi.getErrorMessage(error),
+        isSuccess: false,
+      }),
+    });
   }
 
   public handleSelectActivity(actIndex: number): void {
     this.isActivitiesMenuOpen = false;
+    const exerciseTypes: Partial<Record<number, ExerciseType>> = {
+      1: 'BUSCAR_OBJETOS',
+      2: 'SOPA_DE_LETRAS',
+      3: 'UNIR_CON_LINEAS',
+      4: 'ORAL',
+    };
+    const exerciseType = exerciseTypes[actIndex];
+    const prerequisite = exerciseType
+      ? this.gameApi.getIncompletePrerequisite(exerciseType)
+      : null;
+    if (prerequisite) {
+      this.gameService.showFeedback({
+        title: 'Completa el ejercicio anterior',
+        message: prerequisite.enunciado,
+        isSuccess: false,
+        primaryActionLabel: 'ENTENDIDO',
+      });
+      return;
+    }
 
     switch (actIndex) {
       case 1:
@@ -454,15 +484,15 @@ export class GameHudComponent {
         this.questService.activeActivityModal.set('activity_1_intro');
         break;
       case 2:
-        this.questService.airportZone.set('exterior_doors');
+        this.questService.airportZone.set('exterior_taxi');
         this.questService.activeActivityModal.set('activity_2_intro');
         break;
       case 3:
-        this.questService.airportZone.set('exterior_taxi');
+        this.questService.airportZone.set('exterior_doors');
         this.questService.activeActivityModal.set('activity_3_intro');
         break;
       case 4:
-        this.questService.airportZone.set('exterior_taxi');
+        this.questService.airportZone.set('exterior_doors');
         this.questService.activeActivityModal.set('listening_speaking');
         break;
     }

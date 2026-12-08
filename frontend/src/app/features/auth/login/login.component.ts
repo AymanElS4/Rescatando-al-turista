@@ -25,6 +25,7 @@ export class LoginComponent implements OnInit {
 
   mode: 'login' | 'register' = 'login';
   showPassword = false;
+  showRegisterPopup = false;
   isSubmitting = false;
   isCheckingSession = false;
   errorMessage = '';
@@ -51,6 +52,7 @@ export class LoginComponent implements OnInit {
 
   setMode(mode: 'login' | 'register'): void {
     this.mode = mode;
+    this.showRegisterPopup = false;
     this.errorMessage = '';
     this.showPassword = false;
     this.form.reset();
@@ -97,9 +99,21 @@ export class LoginComponent implements OnInit {
       },
       error: (error: unknown) => {
         this.isSubmitting = false;
+        if (this.mode === 'login' && error instanceof HttpErrorResponse && error.status === 401) {
+          this.showRegisterPopup = true;
+          return;
+        }
         this.errorMessage = this.getErrorMessage(error);
       },
     });
+  }
+
+  closeRegisterPopup(): void {
+    this.showRegisterPopup = false;
+  }
+
+  registerFromPopup(): void {
+    this.setMode('register');
   }
 
   private getErrorMessage(error: unknown): string {

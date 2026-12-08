@@ -23,7 +23,7 @@ from apps.content.models import (
     UnirConLineas,
 )
 
-from apps.avatars.models import Avatar
+from apps.avatars.models import Avatar, AvatarElemento, Elemento, Tienda
 
 from .models import (
     Intento,
@@ -175,15 +175,22 @@ class ProgressWorkflowAPITests(TestCase):
             },
             format="json",
         )
-        self.assertEqual(repeated_exercise.status_code, 400)
+        self.assertEqual(repeated_exercise.status_code, 201)
+        self.assertTrue(repeated_exercise.data["completado"])
+        self.assertEqual(repeated_exercise.data["soles_ganados"], 0)
         self.assertEqual(Avatar.objects.get(jugador=self.user).soles,
                          exercise.recompensa_soles)
+        self.assertEqual(Intento.objects.filter(jugador=self.user).count(), 3)
 
         finalize_response = self.client.post(
             reverse("finalize-level", kwargs={"nivel_id": first_level.nivel_id}),
             format="json",
         )
         self.assertEqual(finalize_response.status_code, 400)
+        self.assertIn(
+            "Selecciona la respuesta correcta 2.",
+            finalize_response.data["detail"],
+        )
         self.assertEqual(RegistroNivel.objects.filter(jugador=self.user).count(), 0)
 
         for exercise, option in zip(exercises[1:], correct_options[1:]):
@@ -197,6 +204,14 @@ class ProgressWorkflowAPITests(TestCase):
             )
             self.assertEqual(response.status_code, 201, response.data)
 
+        shop = Tienda.objects.create(nombre="Personalización")
+        cosmetic = Elemento.objects.create(
+            tienda=shop,
+            nombre="Chullo Dorado",
+            categoria="head",
+            recurso_visual="head_chullo_dorado",
+            precio_soles=100,
+        )
         finalize_response = self.client.post(
             reverse("finalize-level", kwargs={"nivel_id": first_level.nivel_id}),
             format="json",
@@ -206,6 +221,13 @@ class ProgressWorkflowAPITests(TestCase):
                          Decimal("400.00"))
         self.assertEqual(finalize_response.data["cantidad_aciertos"], 4)
         self.assertEqual(finalize_response.data["cantidad_errores"], 1)
+        self.assertEqual(finalize_response.data["soles_ganados"], 100)
+        self.assertTrue(
+            AvatarElemento.objects.get(
+                avatar__jugador=self.user,
+                elemento_id=cosmetic,
+            ).equipado
+        )
         self.assertEqual(RegistroNivel.objects.filter(jugador=self.user).count(), 1)
         self.assertEqual(
             ProgresoNivel.objects.get(jugador=self.user, nivel=first_level).estado,
@@ -225,7 +247,14 @@ class ProgressWorkflowAPITests(TestCase):
             format="json",
         )
         self.assertEqual(another_attempt.status_code, 400)
-        self.assertEqual(Avatar.objects.get(jugador=self.user).soles, 40)
+        self.assertEqual(Avatar.objects.get(jugador=self.user).soles, 140)
+        repeated_finalize = self.client.post(
+            reverse("finalize-level", kwargs={"nivel_id": first_level.nivel_id}),
+            format="json",
+        )
+        self.assertEqual(repeated_finalize.status_code, 200)
+        self.assertEqual(repeated_finalize.data["soles_ganados"], 0)
+        self.assertEqual(Avatar.objects.get(jugador=self.user).soles, 140)
         self.assertEqual(
             RecompensaEjercicio.objects.filter(jugador=self.user,
                                                ejercicio=exercise).count(),
@@ -241,9 +270,55 @@ class ProgressWorkflowAPITests(TestCase):
         attempts_response = self.client.get(reverse("my-attempts"))
         records_response = self.client.get(reverse("level-records"))
         self.assertEqual(attempts_response.status_code, 200)
-        self.assertEqual(len(attempts_response.data["results"]), 5)
+        self.assertEqual(len(attempts_response.data["results"]), 6)
         self.assertEqual(records_response.status_code, 200)
         self.assertEqual(len(records_response.data["results"]), 1)
+
+    def test_optional_exercises_do_not_block_progress_or_level_completion(self):
+        level = Nivel.objects.create(numero=1, titulo="Ejercicios requeridos")
+        exercises = []
+        options = []
+        for order, required in ((1, True), (2, False), (3, True)):
+            exercise = Ejercicio.objects.create(
+                nivel=level,
+                tipo=Ejercicio.Tipo.SELECCION,
+                orden=order,
+                enunciado=f"Pregunta {order}.",
+                obligatorio=required,
+            )
+            exercises.append(exercise)
+            options.append(Opcion.objects.create(
+                ejercicio=exercise,
+                texto="Correcta",
+                es_correcta=True,
+            ))
+
+        start_response = self.client.post(
+            reverse("start-level", kwargs={"nivel_id": level.nivel_id}),
+            format="json",
+        )
+        self.assertEqual(start_response.status_code, 200)
+        self.assertEqual(start_response.data["ejercicios_totales"], 2)
+
+        for exercise, option in ((exercises[0], options[0]), (exercises[2], options[2])):
+            response = self.client.post(
+                reverse("submit-attempt"),
+                {
+                    "ejercicio": str(exercise.ejercicio_id),
+                    "opcion_seleccionada": str(option.opcion_id),
+                },
+                format="json",
+            )
+            self.assertEqual(response.status_code, 201, response.data)
+            self.assertTrue(response.data["completado"])
+
+        finalize_response = self.client.post(
+            reverse("finalize-level", kwargs={"nivel_id": level.nivel_id}),
+            format="json",
+        )
+        self.assertEqual(finalize_response.status_code, 201, finalize_response.data)
+        self.assertEqual(finalize_response.data["cantidad_aciertos"], 2)
+        self.assertEqual(RegistroNivel.objects.filter(jugador=self.user, nivel=level).count(), 1)
 
     def test_all_activity_types_use_the_same_attempt_and_reward_flow(self):
         level = Nivel.objects.create(numero=1, titulo="Actividades")
@@ -373,6 +448,10 @@ class ProgressWorkflowAPITests(TestCase):
             format="json",
         )
         self.assertEqual(out_of_order_response.status_code, 400)
+        self.assertIn(
+            "Encuentra la palabra.",
+            out_of_order_response.data["detail"],
+        )
 
         soup_response = self.client.post(
             reverse("submit-attempt"),
@@ -462,7 +541,7 @@ class ProgressWorkflowAPITests(TestCase):
             ),
             patch(
                 "apps.speech.views.SpeechEvaluator.evaluate",
-                return_value={"score": Decimal("60.00")},
+                return_value={"score": Decimal("49.99")},
             ),
         ):
             failed_oral_response = self.client.post(
@@ -485,7 +564,7 @@ class ProgressWorkflowAPITests(TestCase):
             ),
             patch(
                 "apps.speech.views.SpeechEvaluator.evaluate",
-                return_value={"score": Decimal("85.00")},
+                return_value={"score": Decimal("50.00")},
             ),
         ):
             oral_response = self.client.post(
@@ -504,9 +583,14 @@ class ProgressWorkflowAPITests(TestCase):
         self.assertEqual(failed_oral_response.status_code, 201,
                          failed_oral_response.data)
         self.assertFalse(failed_oral_response.data["completado"])
+        self.assertEqual(failed_oral_response.data["puntuacion_coincidencia"],
+                         Decimal("49.99"))
         self.assertEqual(failed_oral_response.data["soles_ganados"], 0)
         self.assertTrue(failed_oral_response.data["retroalimentaciones"])
         self.assertEqual(oral_response.status_code, 201, oral_response.data)
+        self.assertTrue(oral_response.data["completado"])
+        self.assertEqual(oral_response.data["puntuacion_coincidencia"],
+                         Decimal("50.00"))
         self.assertEqual(oral_response.data["soles_ganados"], 10)
         self.assertEqual(Avatar.objects.get(jugador=self.user).soles, 40)
 
@@ -517,9 +601,11 @@ class ProgressWorkflowAPITests(TestCase):
         self.assertEqual(finalize_response.status_code, 201,
                          finalize_response.data)
         self.assertEqual(Decimal(finalize_response.data["puntaje_total"]),
-                         Decimal("385.00"))
+                         Decimal("350.00"))
         self.assertEqual(finalize_response.data["cantidad_aciertos"], 4)
         self.assertEqual(finalize_response.data["cantidad_errores"], 4)
+        self.assertEqual(finalize_response.data["soles_ganados"], 100)
+        self.assertEqual(Avatar.objects.get(jugador=self.user).soles, 140)
 
     def test_reset_current_level_preserves_attempt_history_and_wallet(self):
         level = Nivel.objects.create(numero=1, titulo="Nivel reiniciable")
@@ -593,10 +679,18 @@ class ProgressWorkflowAPITests(TestCase):
             self.client.get(reverse("progress-reset-history")).data["results"][0]["nivel_numero"],
             1,
         )
+        finalize_response = self.client.post(
+            reverse("finalize-level", kwargs={"nivel_id": level.nivel_id}),
+            format="json",
+        )
+        self.assertEqual(finalize_response.status_code, 201)
+        self.assertEqual(finalize_response.data["soles_ganados"], 100)
+        completed_reset = self.client.post(
+            reverse("reset-level", kwargs={"nivel_id": level.nivel_id}),
+            format="json",
+        )
+        self.assertEqual(completed_reset.status_code, 201, completed_reset.data)
         self.assertEqual(
-            self.client.post(
-                reverse("finalize-level", kwargs={"nivel_id": level.nivel_id}),
-                format="json",
-            ).status_code,
-            201,
+            completed_reset.data["reinicio"]["estado_anterior"],
+            ProgresoNivel.Estado.COMPLETADO,
         )

@@ -6,7 +6,7 @@ from django.db.models import Max, Sum
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, ValidationError
 
-from apps.avatars.models import Avatar
+from apps.avatars.models import Avatar, AvatarElemento, Elemento
 from apps.content.models import Ejercicio, Nivel
 
 from .models import (
@@ -22,6 +22,8 @@ from .models import (
     ReinicioProgreso,
     ResultadoVerificacionOral,
 )
+
+ORAL_PASSING_SCORE = Decimal("50")
 
 
 class ProgressService:
@@ -291,6 +293,7 @@ class ProgressService:
             Ejercicio.objects.filter(
                 nivel=exercise.nivel,
                 orden__lt=exercise.orden,
+                obligatorio=True,
             ).values_list("pk", flat=True)
         )
         completed_previous_ids = set(
@@ -299,13 +302,17 @@ class ProgressService:
                 completado=True,
             ).values_list("ejercicio_id", flat=True)
         )
-        if previous_exercise_ids - completed_previous_ids:
-            raise ValidationError(
-                "Debes completar correctamente el ejercicio anterior antes de continuar."
-            )
-        if player_attempts.filter(ejercicio=exercise, completado=True).exists():
-            raise ValidationError("Este ejercicio ya fue completado.")
-
+        pending_previous_ids = previous_exercise_ids - completed_previous_ids
+        if pending_previous_ids:
+            pending_labels = Ejercicio.objects.filter(
+                pk__in=pending_previous_ids
+            ).order_by("orden").values_list("enunciado", flat=True)
+            raise ValidationError({
+                "detail": (
+                    "Completa primero el ejercicio obligatorio anterior: "
+                    f"{', '.join(pending_labels)}."
+                ),
+            })
         attempt = Intento.objects.create(
             intento_id=attempt_id or uuid.uuid4(),
             jugador=user,
@@ -416,8 +423,8 @@ class ProgressService:
             exercise=exercise,
             attempt_id=attempt_id,
             score=evaluation["score"],
-            is_correct=evaluation["score"] >= Decimal("80"),
-            completed=evaluation["score"] >= Decimal("80"),
+            is_correct=evaluation["score"] >= ORAL_PASSING_SCORE,
+            completed=evaluation["score"] >= ORAL_PASSING_SCORE,
             sync_status=Intento.EstadoSincronizacion.SINCRONIZADO,
             oral_result={
                 "ubicacion_audio": f"pending-storage/{audio_name}",
@@ -426,7 +433,7 @@ class ProgressService:
             },
             feedback=(
                 None
-                if evaluation["score"] >= Decimal("80")
+                if evaluation["score"] >= ORAL_PASSING_SCORE
                 else "La evaluación no alcanzó el puntaje necesario. Escucha la frase e inténtalo nuevamente."
             ),
         )
@@ -440,18 +447,19 @@ class ProgressService:
         ).first()
         if not progress:
             raise NotFound("No hay progreso registrado para este nivel.")
-        if progress.estado in (ProgresoNivel.Estado.BLOQUEADO, ProgresoNivel.Estado.COMPLETADO):
-            raise ValidationError("Solo se puede reiniciar el nivel actual disponible o en progreso.")
+        if progress.estado == ProgresoNivel.Estado.BLOQUEADO:
+            raise ValidationError("No se puede reiniciar un nivel bloqueado.")
 
         attempts = Intento.objects.filter(
             jugador=user,
             ejercicio__nivel=level,
+            ejercicio__obligatorio=True,
             completado=True,
         )
         if progress.fecha_reinicio:
             attempts = attempts.filter(fecha_hora__gt=progress.fecha_reinicio)
         completed_count = attempts.values("ejercicio_id").distinct().count()
-        total_exercises = Ejercicio.objects.filter(nivel=level).count()
+        total_exercises = Ejercicio.objects.filter(nivel=level, obligatorio=True).count()
         best_scores = attempts.values("ejercicio_id").annotate(best_score=Max("puntuacion"))
         total_score = sum((row["best_score"] for row in best_scores), Decimal("0"))
 
@@ -489,12 +497,15 @@ class ProgressService:
                 nivel=level,
             ).order_by("-fecha_finalizacion").first()
             if record:
+                record.soles_ganados = 0
                 return record
             raise ValidationError("El nivel figura como completado, pero no tiene un registro de finalización.")
         if progress.estado == ProgresoNivel.Estado.BLOQUEADO:
             raise ValidationError("Este nivel todavía está bloqueado.")
 
-        exercise_ids = list(Ejercicio.objects.filter(nivel=level).values_list("pk", flat=True))
+        exercise_ids = list(
+            Ejercicio.objects.filter(nivel=level, obligatorio=True).values_list("pk", flat=True)
+        )
         if not exercise_ids:
             raise ValidationError("No se puede completar un nivel sin ejercicios.")
 
@@ -508,9 +519,19 @@ class ProgressService:
         completed_ids = set(attempts.values_list("ejercicio_id", flat=True).distinct())
         pending_ids = [str(exercise_id) for exercise_id in exercise_ids if exercise_id not in completed_ids]
         if pending_ids:
+            pending_exercises = Ejercicio.objects.filter(
+                pk__in=pending_ids
+            ).order_by("orden").values_list("orden", "tipo", "enunciado")
+            pending_labels = [
+                f"{prompt or exercise_type} (orden {order})"
+                for order, exercise_type, prompt in pending_exercises
+            ]
             raise ValidationError({
                 "ejercicios_pendientes": pending_ids,
-                "detail": "Debes completar todos los ejercicios antes de finalizar el nivel.",
+                "detail": (
+                    "Debes completar todos los ejercicios antes de finalizar el nivel. "
+                    f"Pendientes: {', '.join(pending_labels)}."
+                ),
             })
 
         best_scores = attempts.values("ejercicio_id").annotate(best_score=Max("puntuacion"))
@@ -523,13 +544,43 @@ class ProgressService:
         )
         if progress.fecha_reinicio:
             failed_attempts = failed_attempts.filter(fecha_hora__gt=progress.fecha_reinicio)
+        level_reward = 0 if RegistroNivel.objects.filter(
+            jugador=user,
+            nivel=level,
+        ).exists() else 100
         record = RegistroNivel.objects.create(
             jugador=user,
             nivel=level,
             puntaje_total=total_score,
             cantidad_aciertos=correct_count,
             cantidad_errores=failed_attempts.count(),
+            soles_ganados=level_reward,
         )
+        if level_reward:
+            avatar, _ = Avatar.objects.get_or_create(jugador=user)
+            avatar = Avatar.objects.select_for_update().get(pk=avatar.pk)
+            avatar.soles += level_reward
+            avatar.save(update_fields=("soles", "actualizado_en"))
+
+        cosmetic = Elemento.objects.filter(recurso_visual="head_chullo_dorado").first()
+        if cosmetic:
+            avatar, _ = Avatar.objects.get_or_create(jugador=user)
+            owned_cosmetic, _ = AvatarElemento.objects.get_or_create(
+                avatar=avatar,
+                elemento_id=cosmetic,
+                defaults={
+                    "nombre": cosmetic.nombre,
+                    "categoria": cosmetic.categoria,
+                },
+            )
+            AvatarElemento.objects.filter(
+                avatar=avatar,
+                categoria=cosmetic.categoria,
+                equipado=True,
+            ).exclude(pk=owned_cosmetic.pk).update(equipado=False)
+            if not owned_cosmetic.equipado:
+                owned_cosmetic.equipado = True
+                owned_cosmetic.save(update_fields=("equipado",))
 
         progress.estado = ProgresoNivel.Estado.COMPLETADO
         progress.fecha_finalizacion = timezone.now()

@@ -59,6 +59,16 @@ class AvatarCreationAPITests(TestCase):
             nombre="Sombrero",
             categoria="accesorio",
         )
+        previous_element = AvatarElemento.objects.create(
+            avatar=avatar,
+            elemento_id=Elemento.objects.create(
+                elemento_id="22345678-1234-5678-1234-567812345678",
+                recurso_visual="old-hat.png",
+            ),
+            nombre="Sombrero anterior",
+            categoria="accesorio",
+            equipado=True,
+        )
         client = self.authenticated_client(owner, "secure-password-123")
         self.assertFalse(element.equipado)
 
@@ -73,8 +83,10 @@ class AvatarCreationAPITests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         element.refresh_from_db()
+        previous_element.refresh_from_db()
         self.assertEqual(element.nombre, "Sombrero azul")
         self.assertTrue(element.equipado)
+        self.assertFalse(previous_element.equipado)
         self.assertEqual(element.elemento_id.recurso_visual, "hat.png")
 
         client = self.authenticated_client(other_user, "secure-password-123")

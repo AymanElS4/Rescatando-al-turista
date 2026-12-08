@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { QuestService } from './quest.service';
+import { NPCS_DATA } from '../data/npcs.data';
 import {
   WORD_COORDINATES,
   WORD_SEARCH_GRID,
@@ -17,7 +18,7 @@ describe('QuestService (Updated Level 1 Flow)', () => {
     localStorage.removeItem('rpg_quest');
   });
 
-  it('progresses through Interior -> Exterior Doors -> Exterior Taxi -> Speaking without regression', () => {
+  it('progresses through objects, word search, family matching, and Speaking', () => {
     const service = TestBed.inject(QuestService);
 
     expect(service.airportZone()).toBe('interior');
@@ -30,30 +31,25 @@ describe('QuestService (Updated Level 1 Flow)', () => {
     service.openDialogue('john');
     expect(service.activeDialogueNodeId()).toBe('waiting_for_bag');
 
-    // Step 2: Backpack found -> Exterior doors (Activity 2)
+    // Step 2: Backpack found -> Taxi zone word search
     service.advanceQuestTo(2);
     expect(service.hasFoundBackpack()).toBe(true);
     expect(service.suitcasesVisible()).toBe(false);
     service.openDialogue('john');
-    expect(service.activeDialogueNodeId()).toBe('act2_start');
+    expect(service.activeDialogueNodeId()).toBe('act3_start');
 
     // Step 3: Family matching minigame
     service.advanceQuestTo(3);
     service.openDialogue('john');
-    expect(service.activeDialogueNodeId()).toBe('act2_intro_2');
+    expect(service.activeDialogueNodeId()).toBe('act2_start');
 
-    // Step 4: Taxi zone weather question (Activity 3)
+    // Step 4: Activity prompt opens the Lima and Cusco Speaking stages.
     service.advanceQuestTo(4);
-    service.openDialogue('john');
-    expect(service.activeDialogueNodeId()).toBe('act3_start');
-
-    // Step 6: Speaking (Activity 4 - Lima & Cusco clothes)
-    service.advanceQuestTo(6);
     service.openDialogue('john');
     expect(service.activeDialogueNodeId()).toBe('act4_lima_1');
 
-    // Step 7: Taxi parked & trip start
-    service.advanceQuestTo(7);
+    // Step 5: The activityCompleted dialogue follows Speaking.
+    service.advanceQuestTo(5);
     service.openDialogue('john');
     expect(service.activeDialogueNodeId()).toBe('act4_end_1');
     service.taxiParked.set(true);
@@ -66,19 +62,29 @@ describe('QuestService (Updated Level 1 Flow)', () => {
     expect(service.activeDialogueNodeId()).toBe('quest_completed');
   });
 
+  it('introduces Cusco before its required speaking response and completion dialogue', () => {
+    const dialogues = NPCS_DATA['john'].dialogueTree;
+
+    expect(dialogues['act4_lima_2'].options[0].action).toBe('open_speaking_lima');
+    expect(dialogues['act4_cusco_1'].options[0].nextDialogId).toBe('act4_cusco_2');
+    expect(dialogues['act4_cusco_2'].options[0].action).toBe('open_speaking_cusco');
+    expect(dialogues['act4_end_1']).toBeDefined();
+    expect(dialogues['act4_end_2']).toBeDefined();
+  });
+
   it('syncs zone and backpack state when reloading saved mid-level progress', () => {
     const first = TestBed.inject(QuestService);
-    first.advanceQuestTo(4);
+    first.advanceQuestTo(2);
     TestBed.flushEffects();
 
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({});
     const reloaded = TestBed.inject(QuestService);
 
-    expect(reloaded.quest().currentStepIndex).toBe(4);
+    expect(reloaded.quest().currentStepIndex).toBe(2);
     expect(reloaded.hasFoundBackpack()).toBe(true);
     expect(reloaded.suitcasesVisible()).toBe(false);
-    expect(reloaded.airportZone()).toBe('exterior_taxi');
+    expect(reloaded.airportZone()).toBe('exterior_doors');
     reloaded.openDialogue('john');
     expect(reloaded.activeDialogueNodeId()).toBe('act3_start');
   });

@@ -1,8 +1,10 @@
-import { Component, inject } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { GameService } from '../../services/game.service';
 import { PlayerService } from '../../services/player.service';
+import { GameApiService } from '../../services/game-api.service';
+import { map, of, switchMap } from 'rxjs';
 
 @Component({
   selector: 'app-avatar-customizer',
@@ -97,6 +99,21 @@ import { PlayerService } from '../../services/player.service';
           <span style="font-size: 16px;">✔</span>
         </button>
       </div>
+
+      <p *ngIf="apiMessage" role="alert" style="
+        position: absolute;
+        z-index: 25;
+        left: 12px;
+        right: 12px;
+        bottom: 8px;
+        margin: 0;
+        padding: 8px 12px;
+        border-radius: 10px;
+        background: rgba(127, 29, 29, 0.92);
+        color: #fff;
+        font-size: 12px;
+        text-align: center;
+      ">{{ apiMessage }}</p>
 
       <!-- Main Interactive Stage: Character with Circular Category Orbs -->
       <div style="
@@ -559,12 +576,14 @@ import { PlayerService } from '../../services/player.service';
     </div>
   `
 })
-export class AvatarCustomizerComponent {
+export class AvatarCustomizerComponent implements OnInit {
   private gameService = inject(GameService);
   private playerService = inject(PlayerService);
+  private gameApi = inject(GameApiService);
 
   public player = this.playerService.player;
   public name = this.player().customization.name;
+  public apiMessage = '';
 
   public activeCategory: 'hat' | 'skin' | 'shirt' | 'pants' | 'glasses' = 'hat';
 
@@ -592,7 +611,10 @@ export class AvatarCustomizerComponent {
   ];
 
   get hats() {
-    const hasChulloDorado = this.playerService.hasItem('chullo_dorado') || this.player().customization.hat === 'chullo_dorado';
+    const goldenHat = this.gameApi.shopElementByKey('head_chullo_dorado');
+    const hasChulloDorado = this.playerService.hasItem('chullo_dorado') ||
+      this.player().customization.hat === 'chullo_dorado' ||
+      (!!goldenHat && !!this.gameApi.ownedAvatarElement(goldenHat.elemento_id));
     return [
       {
         id: 'montera' as const,
@@ -643,15 +665,53 @@ export class AvatarCustomizerComponent {
     return Array.from({ length: Math.max(0, count) });
   }
 
+  ngOnInit(): void {
+    this.gameApi.loadAvatarAndShop().subscribe({
+      error: (error: unknown) => this.apiMessage = this.gameApi.getErrorMessage(error),
+    });
+  }
+
   public selectCategory(cat: 'hat' | 'skin' | 'shirt' | 'pants' | 'glasses'): void {
     this.activeCategory = cat;
   }
 
   public selectHat(item: any): void {
-    if (!item.locked) {
-      this.playerService.updateCustomization({ hat: item.id });
+    if (item.locked) return;
+    const shopKey = this.hatShopKeys[item.id as keyof typeof this.hatShopKeys];
+    const shopItem = this.gameApi.shopElementByKey(shopKey);
+    if (!shopItem) {
+      this.apiMessage = `No se encontró "${item.name}" en la tienda del backend.`;
+      return;
     }
+
+    const owned = this.gameApi.ownedAvatarElement(shopItem.elemento_id);
+    const acquire = owned
+      ? of(owned)
+      : this.gameApi.purchaseElement(shopItem.elemento_id).pipe(map((result) => result.elemento));
+    acquire.pipe(
+      switchMap((element) => this.gameApi.equipElement(element.avatar_elemento_id, true)),
+    ).subscribe({
+      next: () => {
+        this.apiMessage = '';
+        this.playerService.applyBackendAttribute({
+          id: shopKey,
+          category: 'head',
+          price: 0,
+          hatValue: item.id,
+        });
+      },
+      error: (error: unknown) => this.apiMessage = this.gameApi.getErrorMessage(error),
+    });
   }
+
+  private readonly hatShopKeys = {
+    montera: 'head_montera',
+    chullo: 'head_chullo',
+    sombrero: 'head_montera_azul',
+    gorra: 'head_gorra',
+    chullo_dorado: 'head_chullo_dorado',
+    none: 'head_none',
+  };
 
   public selectSkin(val: string): void {
     this.playerService.updateCustomization({ skinTone: val });

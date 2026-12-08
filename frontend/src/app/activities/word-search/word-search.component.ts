@@ -5,6 +5,8 @@ import { GameService } from '../../services/game.service';
 import { PlayerService } from '../../services/player.service';
 import { SpeechService } from '../../services/speech.service';
 import { AudioSynthesisService } from '../../services/audio.service';
+import { GameApiService, AttemptSubmission } from '../../services/game-api.service';
+import { WordSearchTarget } from '../../models/activities.models';
 import {
   WORD_SEARCH_TARGETS,
   generateWordSearchPuzzle,
@@ -26,7 +28,7 @@ type Coordinate = [number, number];
         <!-- Warm Orange Cartoon Banner Header -->
         <div class="lvl1-banner">
           <div class="banner-title-group">
-            <span class="lvl1-banner-pill">ACTIVIDAD 3 • CLIMA DE LIMA</span>
+            <span class="lvl1-banner-pill">ACTIVIDAD 2 • CLIMA DE LIMA</span>
             <h3>Sopa de Letras</h3>
           </div>
           <button type="button" class="lvl1-close-btn" (click)="close()" title="Cerrar">✕</button>
@@ -104,8 +106,17 @@ type Coordinate = [number, number];
               </div>
 
               <div class="tip-pill">
-                💡 Las palabras cambian de posición en cada partida (horizontal, vertical o diagonal).
+                💡 Desliza sobre las palabras ocultas de la cuadrícula.
               </div>
+              <p *ngIf="submissionError" class="tip-pill" role="alert">{{ submissionError }}</p>
+              <button
+                *ngIf="foundWords.length === targets.length && submissionError"
+                type="button"
+                class="clear-pill-btn"
+                [disabled]="isSubmitting"
+                (click)="submitCompletedPuzzle()">
+                {{ isSubmitting ? 'Guardando…' : 'Reintentar guardado' }}
+              </button>
             </div>
           </div>
         </div>
@@ -465,9 +476,9 @@ export class WordSearchModalComponent {
   private playerService = inject(PlayerService);
   private speech = inject(SpeechService);
   private audio = inject(AudioSynthesisService);
+  private gameApi = inject(GameApiService);
 
   public activeModal = this.questService.activeActivityModal;
-  public targets = WORD_SEARCH_TARGETS;
   public bgUrl = EXTERIOR_ASSETS.taxiBg;
 
   public grid: string[][] = [];
@@ -479,6 +490,29 @@ export class WordSearchModalComponent {
   private pointerDown: boolean = false;
   private startCoord: Coordinate | null = null;
   private wrongAttempts: number = 0;
+  public foundCoordinates: Record<string, NonNullable<AttemptSubmission['palabras_encontradas']>[number]> = {};
+  public submissionError = '';
+  public isSubmitting = false;
+  private completedWhenSubmissionStarted = false;
+  private firstCompletionWhenSubmissionStarted = false;
+
+  get targets(): WordSearchTarget[] {
+    const words = this.gameApi.exerciseByType('SOPA_DE_LETRAS')?.sopa_letras?.palabras;
+    if (!words?.length) {
+      return WORD_SEARCH_TARGETS;
+    }
+    return words.map((word) => {
+      const local = WORD_SEARCH_TARGETS.find((target) => target.word === word.palabra.toUpperCase());
+      return {
+        id: word.palabra_id,
+        word: word.palabra.toUpperCase(),
+        translation: word.traduccion || local?.translation || word.palabra,
+        icon: local?.icon ?? '🔎',
+        description: word.pista || local?.description || '',
+        found: false,
+      };
+    });
+  }
 
   constructor() {
     this.resetPuzzle();
@@ -491,11 +525,21 @@ export class WordSearchModalComponent {
   }
 
   private resetPuzzle(): void {
-    const generated = generateWordSearchPuzzle(this.targets, 9);
-    this.grid = generated.grid;
-    this.wordCoordinates = generated.coordinates;
+    const exercise = this.gameApi.exerciseByType('SOPA_DE_LETRAS');
+    const configuredGrid = exercise?.sopa_letras?.matriz;
+    if (configuredGrid?.length) {
+      this.grid = configuredGrid.map((row) => [...row]);
+      this.wordCoordinates = {};
+    } else {
+      const generated = generateWordSearchPuzzle(this.targets, 9);
+      this.grid = generated.grid;
+      this.wordCoordinates = generated.coordinates;
+    }
     this.foundWords = [];
+    this.foundCoordinates = {};
     this.wrongAttempts = 0;
+    this.submissionError = '';
+    this.isSubmitting = false;
     this.clearSelection();
   }
 
@@ -508,9 +552,15 @@ export class WordSearchModalComponent {
   }
 
   public isCoordFound(r: number, c: number): boolean {
-    return this.foundWords.some(word => {
-      const coords = this.wordCoordinates[word];
-      return coords && coords.some(([row, col]) => row === r && col === c);
+    return this.foundWords.some((word) => {
+      const answer = this.foundCoordinates[word];
+      if (answer) {
+        return this.calculateLine(
+          [answer.fila_inicio, answer.columna_inicio],
+          [answer.fila_fin, answer.columna_fin],
+        )?.some(([row, column]) => row === r && column === c) ?? false;
+      }
+      return this.wordCoordinates[word]?.some(([row, column]) => row === r && column === c) ?? false;
     });
   }
 
@@ -519,6 +569,7 @@ export class WordSearchModalComponent {
   }
 
   public onPointerDown(event: PointerEvent): void {
+    if (this.isSubmitting) return;
     const target = (event.target as HTMLElement).closest('[data-row]');
     if (!target) return;
     const r = Number(target.getAttribute('data-row'));
@@ -578,6 +629,15 @@ export class WordSearchModalComponent {
 
     if (matched) {
       this.foundWords.push(matched.word);
+      const [startRow, startColumn] = this.selectedCoords[0];
+      const [endRow, endColumn] = this.selectedCoords[this.selectedCoords.length - 1];
+      this.foundCoordinates[matched.word] = {
+        palabra_id: matched.id,
+        fila_inicio: startRow,
+        columna_inicio: startColumn,
+        fila_fin: endRow,
+        columna_fin: endColumn,
+      };
       this.audio.playSuccess();
       this.speech.speak(matched.word.toLowerCase());
       this.selectedCoords = [];
@@ -596,50 +656,88 @@ export class WordSearchModalComponent {
   }
 
   private onAllWordsFound(): void {
-    try {
-      confetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
-    } catch {}
+    this.completedWhenSubmissionStarted = this.questService.quest().status === 'completed';
+    this.firstCompletionWhenSubmissionStarted = !this.questService.quest().steps[5]?.isCompleted;
+    this.submitCompletedPuzzle();
+  }
 
-    const attempts = 1 + this.wrongAttempts;
-    const wasLevelCompleted = this.questService.quest().status === 'completed';
-    const firstCompletion = !this.questService.quest().steps[5]?.isCompleted;
-    if (firstCompletion) {
-      this.playerService.addXp(120);
-      this.playerService.unlockBadge({
-        id: 'word_sleuth',
-        title: 'Pronosticador del Clima',
-        description: 'Identificaste el clima soleado de Lima en la sopa de letras.',
-        icon: '☀️'
-      });
+  public submitCompletedPuzzle(): void {
+    const prerequisite = this.gameApi.getIncompletePrerequisite('SOPA_DE_LETRAS');
+    if (prerequisite) {
+      this.submissionError = `Completa primero el ejercicio: ${prerequisite.enunciado}`;
+      return;
     }
 
-    const grade = this.gameService.recordActivityGrade({
-      levelId: 1,
-      activityType: 'word_search',
-      title: 'Actividad 3: Clima de Lima (Sopa de Letras)',
-      attempts,
-      notes: `Palabras del clima halladas con ${this.wrongAttempts} ${this.wrongAttempts === 1 ? 'error' : 'errores'}.`,
-    });
-
-    if (!wasLevelCompleted) {
-      this.questService.advanceQuestTo(5);
+    const exercise = this.gameApi.exerciseByType('SOPA_DE_LETRAS');
+    if (!exercise?.sopa_letras) {
+      this.submissionError = 'El backend no tiene configurada la sopa de letras para este nivel.';
+      return;
+    }
+    const answers = this.targets.map((target) => this.foundCoordinates[target.word]).filter(Boolean);
+    if (answers.length !== this.targets.length) {
+      this.submissionError = 'Faltan coordenadas de palabras encontradas. Resuelve la sopa otra vez.';
+      return;
     }
 
-    this.gameService.showFeedback({
-      title: `¡BIEN HECHO! • Nota: ${grade.score}/${grade.maxScore} (${grade.label})`,
-      message: `¡Excelente! Completaste la sopa de letras del clima en ${attempts} ${attempts === 1 ? 'intento' : 'intentos'}.`,
-      englishPhrase: 'Sunny! It seems I’ll be needing sunscreen for today!',
-      isSuccess: true,
-      tip: wasLevelCompleted
-        ? 'Actividad rejugada. Tu nota fue actualizada en la Bitácora.'
-        : 'Ahora continúa conversando con el turista sobre qué ropa usar.',
-      onContinue: () => {
-        this.resetPuzzle();
-        this.questService.activeActivityModal.set('none');
-        if (!wasLevelCompleted) {
-          this.questService.openDialogue('john', 'act3_done');
+    this.isSubmitting = true;
+    this.submissionError = '';
+    this.gameApi.submitAttempt({
+      ejercicio: exercise.ejercicio_id,
+      palabras_encontradas: answers,
+    }).subscribe({
+      next: (attempt) => {
+        this.isSubmitting = false;
+        if (!attempt.completado) {
+          this.submissionError = attempt.retroalimentaciones[0]?.mensaje_es ??
+            'El backend no pudo validar las palabras. Revisa la sopa e inténtalo otra vez.';
+          return;
         }
-      }
+
+        try {
+          confetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
+        } catch {}
+
+        const attempts = 1 + this.wrongAttempts;
+        if (this.firstCompletionWhenSubmissionStarted) {
+          this.playerService.addXp(120);
+          this.playerService.unlockBadge({
+            id: 'word_sleuth',
+            title: 'Pronosticador del Clima',
+            description: 'Identificaste el clima soleado de Lima en la sopa de letras.',
+            icon: '☀️'
+          });
+        }
+        const grade = this.gameService.calculateGradeFromAttempts(attempts);
+        const wasLevelCompleted = this.completedWhenSubmissionStarted;
+        this.gameService.showFeedback({
+          title: `¡BIEN HECHO! • Nota: ${grade.score}/${grade.maxScore} (${grade.label})`,
+          message: wasLevelCompleted
+            ? `¡Excelente! Completaste la sopa de letras del clima en ${attempts} ${attempts === 1 ? 'intento' : 'intentos'}.`
+            : '¡Terminaste la sopa de letras! ¿Quieres continuar con la actividad de unir con líneas?',
+          englishPhrase: 'Sunny! It seems I’ll be needing sunscreen for today!',
+          isSuccess: true,
+          tip: wasLevelCompleted
+            ? 'Actividad rejugada. Tu nota fue actualizada en la Bitácora.'
+            : 'Conoce a la familia del turista y relaciona a cada familiar con su ocupación y lugar de trabajo.',
+          primaryActionLabel: wasLevelCompleted ? 'CONTINUAR ➔' : 'IR AL EJERCICIO 3 ➔',
+          secondaryActionLabel: 'SALIR DE LA ACTIVIDAD',
+          onContinue: () => {
+            this.resetPuzzle();
+            this.questService.activeActivityModal.set('none');
+            if (!wasLevelCompleted) {
+              this.questService.openDialogue('john', 'act3_done');
+            }
+          },
+          onSecondaryAction: () => {
+            this.resetPuzzle();
+            this.questService.activeActivityModal.set('none');
+          },
+        });
+      },
+      error: (error: unknown) => {
+        this.isSubmitting = false;
+        this.submissionError = this.gameApi.getErrorMessage(error);
+      },
     });
   }
 

@@ -43,9 +43,9 @@ de desarrollo (`npm start`) no registra el service worker.
 
 El service worker precarga la aplicación y sus iconos, y guarda los recursos
 estáticos cuando se usan. No almacena respuestas privadas de la API ni tokens.
-La pantalla actual puede abrirse como PWA sin conexión, pero el juego todavía no
-tiene actividades para jugar ni progreso offline; el backend ya ofrece paquetes
-de nivel y sincronización de intentos para conectar cuando se definan.
+La interfaz puede abrirse sin conexión, pero el juego requiere acceso al backend
+para cargar contenido, guardar intentos y evaluar voz. Las actividades no tienen
+modo offline.
 
 ### Añadir contenido después
 
@@ -60,10 +60,23 @@ estáticos nuevos se incorporan al build de la PWA automáticamente.
 
 ```powershell
 cd backend
-python -m pip install django djangorestframework djangorestframework-simplejwt django-cors-headers
+python -m pip install `
+  django djangorestframework djangorestframework-simplejwt django-cors-headers vosk
 python manage.py migrate
+python manage.py seed_level_one
+python manage.py seed_default_shop
 python manage.py runserver
 ```
+
+Los comandos de semilla son idempotentes: cargan el contenido del nivel 1 y el
+catálogo de personalización que usa el frontend, sin duplicar registros. Se
+deben ejecutar después de las migraciones.
+
+El Nivel 1 sigue este orden: búsqueda de objetos, sopa de letras, unir con
+líneas y Speaking. Speaking requiere una recomendación para Lima y otra para
+Cusco; ambas deben alcanzar al menos 50% de similitud textual. El Nivel 1
+incluye diálogos de introducción para cada ciudad y solo se completa Speaking
+cuando las dos recomendaciones quedan registradas.
 
 Variables opcionales:
 
@@ -71,12 +84,17 @@ Variables opcionales:
 - `DB_ENGINE=postgresql` y `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`
 - `CORS_ALLOWED_ORIGINS`
 - `SUPABASE_URL`, `SUPABASE_BUCKET`, `SUPABASE_SERVICE_ROLE_KEY`
+- `SPEECH_RECOGNITION_BACKEND` (`vosk` por defecto)
 - `VOSK_MODEL_PATH`
+
+En PostgreSQL se cierran las conexiones al terminar cada petición (`CONN_MAX_AGE=0`) para no agotar los límites de los poolers como Supabase.
 
 El origen `http://localhost:4200` ya está permitido por defecto para el frontend.
 Si defines `CORS_ALLOWED_ORIGINS`, incluye allí el origen desde el que sirves Angular.
 
 No se requiere Supabase ni PostgreSQL para el modo SQLite local. Vosk requiere un modelo local configurado; si no existe, la API devuelve `503` sin simular una evaluación fonética.
+
+Los ejercicios orales pueden definir `frases_objetivo` como una lista de oraciones. La API compara su texto concatenado con la transcripción; si la lista está vacía, usa `enunciado` para mantener compatibilidad con ejercicios existentes. Actualmente `SPEECH_RECOGNITION_BACKEND` solo admite `vosk`; para agregar otro motor, implementa `SpeechRecognitionBackend`, regístralo en `VoiceService.backends` y selecciona su nombre mediante esa variable.
 
 ## Pruebas
 
@@ -99,6 +117,8 @@ Desde `backend`, ejecuta `python manage.py test`. La prueba de voz procesa el ar
 - `DELETE /api/v1/content/exercises/<ejercicio_id>/` (solo staff; responde `409` si hay intentos)
 - `GET /api/v1/sync/levels/<nivel_id>/validation/` (paquete explícito de claves para validación offline; no se incluye en el paquete normal)
 - `GET /api/v1/progress/levels/`
+- `GET /api/v1/progress/attempts/`
+- `GET /api/v1/progress/records/`
 - `POST /api/v1/progress/levels/<nivel_id>/start/`
 - `POST /api/v1/progress/attempts/submit/`
 - `POST /api/v1/progress/levels/<nivel_id>/finalize/`
@@ -124,4 +144,12 @@ Las respuestas normales para jugadores y el paquete offline omiten las respuesta
 
 El envío de `POST /api/v1/progress/attempts/submit/` varía por tipo: selección usa `opcion_seleccionada`; texto usa `respuesta_texto`; sopa usa `palabras_encontradas` con el UUID y coordenadas inicial/final; unir usa `respuestas_union` con el UUID del enunciado y las tres asociaciones; búsqueda usa `objetos_encontrados` con el UUID del objeto y la posición normalizada `x`/`y`. Los ejercicios orales se evalúan en `/api/v1/speech/evaluate/`. Se deben realizar en orden: un intento incorrecto devuelve `completado: false` y `retroalimentaciones`, permite repetir ese mismo ejercicio y no permite enviar el siguiente hasta resolverlo correctamente. El nivel solo se finaliza cuando todos sus ejercicios tienen un intento correcto; el backend no fija el número en cuatro, sino que valida todos los ejercicios configurados.
 
-El reinicio se realiza en el backend para mantener consistentes los intentos y el desbloqueo de niveles. Solo reinicia el nivel indicado si está disponible o en progreso: conserva intentos y registros anteriores, guarda cuántos ejercicios estaban completados y reinicia el contador del ciclo actual. No modifica la cuenta, los soles, las insignias ni los elementos del jugador.
+También se pueden volver a enviar ejercicios ya completados mientras el nivel siga en progreso; esos intentos quedan en el historial, pero no duplican la recompensa en soles. Finalizar de nuevo un nivel ya completado devuelve su registro existente sin cobrar otra recompensa.
+
+El frontend envía las respuestas de las cuatro actividades actuales, convierte
+la grabación de voz a WAV mono para Vosk y solicita la finalización del nivel al
+backend. El progreso, las notas, los soles y los elementos comprados/equipados se
+sincronizan con el servidor. La posición del jugador, XP, género, colores libres
+y preferencias siguen siendo locales porque no tienen endpoints equivalentes.
+
+El reinicio se realiza en el backend para mantener consistentes los intentos y el desbloqueo de niveles. Reinicia el nivel indicado si está disponible, en progreso o completado: conserva intentos y registros anteriores, guarda cuántos ejercicios estaban completados y reinicia el contador del ciclo actual. No modifica la cuenta, los soles, las insignias ni los elementos del jugador.

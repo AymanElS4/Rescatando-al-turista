@@ -1,7 +1,9 @@
 import * as Phaser from 'phaser';
+import { switchMap } from 'rxjs';
 import { PlayerService } from '../../services/player.service';
 import { AirportZone, CameraShot, QuestService } from '../../services/quest.service';
 import { GameService } from '../../services/game.service';
+import { ExerciseType, GameApiService } from '../../services/game-api.service';
 import { NPCS_DATA } from '../../data/npcs.data';
 import { SUITCASES_DATA, SuitcaseItem } from '../../data/suitcases.data';
 import { EXTERIOR_ASSETS } from '../../utils/assets.constants';
@@ -44,10 +46,12 @@ export class AirportScene extends Phaser.Scene {
   private renderedZone: AirportZone | null = null;
   private renderedShot: CameraShot = 'general';
   private isCutsceneRunning = false;
+  private isSubmittingBag = false;
 
   private playerService: PlayerService;
   private questService: QuestService;
   private gameService: GameService;
+  private gameApi?: GameApiService;
 
   public virtualInput = { up: false, down: false, left: false, right: false, interact: false, bagInteract: false };
 
@@ -59,11 +63,17 @@ export class AirportScene extends Phaser.Scene {
     }
   }
 
-  constructor(playerService: PlayerService, questService: QuestService, gameService: GameService) {
+  constructor(
+    playerService: PlayerService,
+    questService: QuestService,
+    gameService: GameService,
+    gameApi?: GameApiService,
+  ) {
     super({ key: 'AirportScene' });
     this.playerService = playerService;
     this.questService = questService;
     this.gameService = gameService;
+    this.gameApi = gameApi;
   }
 
   preload(): void {
@@ -213,11 +223,16 @@ export class AirportScene extends Phaser.Scene {
     this.menuBtn = this.add.image(width - 116, 46, 'btn_menu_nivel1').setDisplaySize(54, 54).setDepth(40).setInteractive({ useHandCursor: true });
 
     const activityPanel = this.add.container(width - 205, 92).setDepth(45).setVisible(false);
-    const activities: Array<{ key: string; modal: 'activity_1_intro' | 'activity_2_intro' | 'activity_3_intro' | 'listening_speaking'; zone: AirportZone }> = [
-      { key: 'act_1', modal: 'activity_1_intro', zone: 'interior' },
-      { key: 'act_2', modal: 'activity_2_intro', zone: 'exterior_doors' },
-      { key: 'act_3', modal: 'activity_3_intro', zone: 'exterior_taxi' },
-      { key: 'act_4', modal: 'listening_speaking', zone: 'exterior_taxi' },
+    const activities: Array<{
+      key: string;
+      modal: 'activity_1_intro' | 'activity_2_intro' | 'activity_3_intro' | 'listening_speaking';
+      zone: AirportZone;
+      exerciseType: ExerciseType;
+    }> = [
+      { key: 'act_1', modal: 'activity_1_intro', zone: 'interior', exerciseType: 'BUSCAR_OBJETOS' },
+      { key: 'act_2', modal: 'activity_2_intro', zone: 'exterior_taxi', exerciseType: 'SOPA_DE_LETRAS' },
+      { key: 'act_3', modal: 'activity_3_intro', zone: 'exterior_doors', exerciseType: 'UNIR_CON_LINEAS' },
+      { key: 'act_4', modal: 'listening_speaking', zone: 'exterior_doors', exerciseType: 'ORAL' },
     ];
     const actButtons: Phaser.GameObjects.Image[] = [];
     activities.forEach((act, idx) => {
@@ -225,6 +240,16 @@ export class AirportScene extends Phaser.Scene {
         .setDisplaySize(180, 32)
         .setInteractive({ useHandCursor: true });
       btn.on('pointerdown', () => {
+        const prerequisite = this.gameApi?.getIncompletePrerequisite(act.exerciseType);
+        if (prerequisite) {
+          this.gameService.showFeedback({
+            title: 'Completa el ejercicio anterior',
+            message: prerequisite.enunciado,
+            isSuccess: false,
+            primaryActionLabel: 'ENTENDIDO',
+          });
+          return;
+        }
         activityPanel.setVisible(false);
         this.questService.closeDialogue();
         this.questService.cameraShot.set('general');
@@ -251,8 +276,21 @@ export class AirportScene extends Phaser.Scene {
     }).setOrigin(0.5);
     replayBtnBg.on('pointerdown', () => {
       activityPanel.setVisible(false);
-      this.questService.restartLevelOne();
-      this.scene.restart();
+      if (!this.gameApi) {
+        this.questService.restartLevelOne();
+        this.scene.restart();
+        return;
+      }
+      this.gameApi.resetLevel().pipe(
+        switchMap(() => this.gameApi!.startLevel()),
+      ).subscribe({
+        next: () => this.scene.restart(),
+        error: (error: unknown) => this.gameService.showFeedback({
+          title: 'No se pudo reiniciar el nivel',
+          message: this.gameApi?.getErrorMessage(error) ?? 'Inténtalo de nuevo más tarde.',
+          isSuccess: false,
+        }),
+      });
     });
     activityPanel.add([replayBtnBg, replayBtnTxt]);
 
@@ -263,11 +301,13 @@ export class AirportScene extends Phaser.Scene {
         const currentModal = this.questService.activeActivityModal();
         const zone = this.questService.airportZone();
         const activeIdx =
-          currentModal === 'activity_2_intro' || currentModal === 'sentence_matching' || zone === 'exterior_doors' ? 1 :
-          currentModal === 'activity_3_intro' || currentModal === 'word_search' ? 2 :
-          currentModal === 'listening_speaking' || currentModal === 'listening_speaking_cusco' ? 3 : 0;
+          currentModal === 'activity_2_intro' || currentModal === 'word_search' ? 1 :
+          currentModal === 'activity_3_intro' || currentModal === 'sentence_matching' ? 2 :
+          currentModal === 'listening_speaking' ? 3 :
+          zone === 'exterior_taxi' ? 1 : zone === 'exterior_doors' ? 2 : 0;
         actButtons.forEach((b, i) => {
-          b.setAlpha(1);
+          const prerequisite = this.gameApi?.getIncompletePrerequisite(activities[i].exerciseType);
+          b.setAlpha(prerequisite ? 0.45 : 1);
           b.setDisplaySize(i === activeIdx ? 192 : 176, i === activeIdx ? 35 : 30);
         });
       }
@@ -477,7 +517,7 @@ export class AirportScene extends Phaser.Scene {
     }
   }
 
-  private playWalkToTaxiCutscene(): void {
+  private playWalkToTaxiCutscene(onComplete?: () => void): void {
     const width = this.cameras.main.width;
     const john = this.npcSprites.get('john');
     this.isCutsceneRunning = true;
@@ -487,6 +527,7 @@ export class AirportScene extends Phaser.Scene {
     if (!john) {
       this.questService.airportZone.set('exterior_taxi');
       this.isCutsceneRunning = false;
+      onComplete?.();
       return;
     }
 
@@ -498,6 +539,7 @@ export class AirportScene extends Phaser.Scene {
       onComplete: () => {
         this.questService.airportZone.set('exterior_taxi');
         this.isCutsceneRunning = false;
+        onComplete?.();
       }
     });
   }
@@ -636,35 +678,70 @@ export class AirportScene extends Phaser.Scene {
   public handleBagClick(bag: SuitcaseItem): void {
     if (this.questService.airportZone() !== 'interior') return;
     if (!this.questService.suitcasesVisible() || this.questService.hasFoundBackpack()) return;
+    if (this.isSubmittingBag) return;
 
     this.bagAttempts++;
-
-    if (bag.isCorrect) {
-      const attempts = this.bagAttempts;
-      this.bagAttempts = 0;
-      const wasAlreadyCompleted = this.questService.quest().status === 'completed';
-
-      this.gameService.recordActivityGrade({
-        levelId: 1,
-        activityType: 'suitcase_search',
-        title: 'Actividad 1: Búsqueda del Equipaje',
-        attempts,
-        notes: `Mochila azul rectangular encontrada en ${attempts} ${attempts === 1 ? 'intento' : 'intentos'}.`,
+    const attempts = this.bagAttempts;
+    const firstCompletion = !this.questService.quest().steps[1]?.isCompleted;
+    const exercise = this.gameApi?.exerciseByType('BUSCAR_OBJETOS');
+    const target = exercise?.busqueda_objetos?.objetos[0];
+    if (!this.gameApi || !exercise || !target) {
+      this.gameService.showFeedback({
+        title: 'Actividad no disponible',
+        message: 'El backend no tiene configurada la búsqueda de equipaje para este nivel.',
+        isSuccess: false,
       });
+      return;
+    }
 
-      this.questService.hasFoundBackpack.set(true);
-      this.questService.suitcasesVisible.set(false);
-      if (!wasAlreadyCompleted) {
-        this.playerService.addXp(100);
-        this.questService.advanceQuestTo(2);
-      }
-
-      this.questService.openDialogue('john', 'bag_found');
-    } else {
+    if (!bag.isCorrect) {
       const wrongNodes = ['wrong_bag_1', 'wrong_bag_2', 'wrong_bag_3'];
       const nodeId = wrongNodes[(this.bagAttempts - 1) % wrongNodes.length];
       this.questService.openDialogue('john', nodeId);
     }
+
+    this.isSubmittingBag = true;
+    this.gameApi.submitAttempt({
+      ejercicio: exercise.ejercicio_id,
+      objetos_encontrados: [{
+        objeto_id: target.objeto_id,
+        x: Number((bag.x / this.scale.width).toFixed(5)),
+        y: Number((bag.y / this.scale.height).toFixed(5)),
+      }],
+    }).subscribe({
+      next: (attempt) => {
+        this.isSubmittingBag = false;
+        if (attempt.completado) {
+          this.completeBagSearch(attempts, firstCompletion);
+        } else if (bag.isCorrect) {
+          this.gameService.showFeedback({
+            title: 'No se pudo validar la mochila',
+            message: attempt.retroalimentaciones[0]?.mensaje_es ?? 'Revisa la búsqueda e inténtalo otra vez.',
+            isSuccess: false,
+          });
+        }
+      },
+      error: (error: unknown) => {
+        this.isSubmittingBag = false;
+        this.gameService.showFeedback({
+          title: 'No se pudo guardar la actividad',
+          message: this.gameApi?.getErrorMessage(error) ?? 'Inténtalo de nuevo más tarde.',
+          isSuccess: false,
+        });
+      },
+    });
+  }
+
+  private completeBagSearch(attempts: number, firstCompletion: boolean): void {
+    this.bagAttempts = 0;
+
+    this.questService.hasFoundBackpack.set(true);
+    this.questService.suitcasesVisible.set(false);
+    if (firstCompletion) {
+      this.playerService.addXp(100);
+    }
+
+    this.questService.openDialogue('john', 'bag_found');
   }
 
   override update(): void {
@@ -672,7 +749,7 @@ export class AirportScene extends Phaser.Scene {
       this.questService.clearLevelSelectReturn();
       this.questService.inAirportGameplay.set(false);
       this.questService.nearbyInteractTarget.set('none');
-      this.scene.start('LevelSelectScene');
+      this.playWalkToTaxiCutscene(() => this.gameService.setScreen('world_map'));
       return;
     }
 

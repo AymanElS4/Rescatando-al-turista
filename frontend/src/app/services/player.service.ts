@@ -18,6 +18,32 @@ const DEFAULT_EQUIPPED_ATTRIBUTES: EquippedAttributes = {
   skinId: 'skin_default',
 };
 
+const SERVER_ATTRIBUTE_CATALOG: Record<string, {
+  category: 'head' | 'shirt' | 'pants' | 'skin';
+  hatValue?: PlayerCustomization['hat'];
+  colorHex?: string;
+}> = {
+  head_none: { category: 'head', hatValue: 'none' },
+  head_chullo: { category: 'head', hatValue: 'chullo' },
+  head_montera: { category: 'head', hatValue: 'montera' },
+  head_chullo_dorado: { category: 'head', hatValue: 'chullo_dorado' },
+  head_montera_azul: { category: 'head', hatValue: 'sombrero' },
+  head_gorra: { category: 'head', hatValue: 'gorra' },
+  shirt_white: { category: 'shirt', colorHex: '#f8fafc' },
+  shirt_red: { category: 'shirt', colorHex: '#dc2626' },
+  shirt_blue: { category: 'shirt', colorHex: '#2563eb' },
+  shirt_green: { category: 'shirt', colorHex: '#16a34a' },
+  shirt_gold: { category: 'shirt', colorHex: '#f59e0b' },
+  pants_blue: { category: 'pants', colorHex: '#1e3a5f' },
+  pants_khaki: { category: 'pants', colorHex: '#b45309' },
+  pants_slate: { category: 'pants', colorHex: '#1e293b' },
+  pants_green: { category: 'pants', colorHex: '#166534' },
+  skin_default: { category: 'skin', colorHex: '#f5c29b' },
+  skin_warm: { category: 'skin', colorHex: '#e0a97d' },
+  skin_light: { category: 'skin', colorHex: '#ffe0c8' },
+  skin_deep: { category: 'skin', colorHex: '#b97a52' },
+};
+
 const DEFAULT_PLAYER: PlayerState = {
   customization: {
     name: 'Guía Inti',
@@ -134,6 +160,56 @@ export class PlayerService {
     }));
   }
 
+  public setServerSoles(amount: number): void {
+    this.player.update((player) => ({ ...player, coins: amount }));
+  }
+
+  public syncBackendAttributes(
+    elements: Array<{ categoria: string; recurso_visual: string; equipado: boolean }>,
+  ): void {
+    const ownedIds = elements
+      .map((element) => element.recurso_visual)
+      .filter((key) => SERVER_ATTRIBUTE_CATALOG[key] !== undefined);
+    const equipped = elements.filter((element) => element.equipado);
+
+    this.player.update((player) => {
+      const equippedAttributes = {
+        ...DEFAULT_EQUIPPED_ATTRIBUTES,
+        ...(player.equippedAttributes ?? {}),
+      };
+      const customization = { ...player.customization };
+      for (const element of equipped) {
+        const attribute = SERVER_ATTRIBUTE_CATALOG[element.recurso_visual];
+        if (!attribute || attribute.category !== element.categoria) continue;
+
+        if (attribute.category === 'head') {
+          equippedAttributes.headId = element.recurso_visual;
+          if (attribute.hatValue) customization.hat = attribute.hatValue;
+        } else if (attribute.category === 'shirt') {
+          equippedAttributes.shirtId = element.recurso_visual;
+          if (attribute.colorHex) customization.outfitColor = attribute.colorHex;
+        } else if (attribute.category === 'pants') {
+          equippedAttributes.pantsId = element.recurso_visual;
+          if (attribute.colorHex) customization.pantsColor = attribute.colorHex;
+        } else {
+          equippedAttributes.skinId = element.recurso_visual;
+          if (attribute.colorHex) customization.skinTone = attribute.colorHex;
+        }
+      }
+
+      return {
+        ...player,
+        unlockedCustomizationIds: Array.from(new Set([
+          ...DEFAULT_UNLOCKED_CUSTOMIZATIONS,
+          ...(player.unlockedCustomizationIds ?? []),
+          ...ownedIds,
+        ])),
+        equippedAttributes,
+        customization,
+      };
+    });
+  }
+
   public addItem(item: InventoryItem): void {
     this.audio.playSuccess();
     this.player.update(p => {
@@ -225,43 +301,69 @@ export class PlayerService {
       this.audio.playClick();
     }
 
-    this.player.update(p => {
-      const nextUnlocked = unlocked
-        ? (p.unlockedCustomizationIds ?? DEFAULT_UNLOCKED_CUSTOMIZATIONS)
-        : Array.from(new Set([...(p.unlockedCustomizationIds ?? DEFAULT_UNLOCKED_CUSTOMIZATIONS), item.id]));
+    this.applyAttributeState(item, unlocked ? 0 : item.price);
 
-      const prevAttr = { ...DEFAULT_EQUIPPED_ATTRIBUTES, ...(p.equippedAttributes ?? {}) };
-      const nextAttr: EquippedAttributes = {
-        ...prevAttr,
+    return { ok: true, purchased: !unlocked };
+  }
+
+  public applyBackendAttribute(item: {
+    id: string;
+    category: 'head' | 'shirt' | 'pants' | 'skin';
+    price: number;
+    hatValue?: PlayerCustomization['hat'];
+    colorHex?: string;
+  }): void {
+    this.audio.playClick();
+    this.applyAttributeState(item, 0);
+  }
+
+  private applyAttributeState(
+    item: {
+      id: string;
+      category: 'head' | 'shirt' | 'pants' | 'skin';
+      price: number;
+      hatValue?: PlayerCustomization['hat'];
+      colorHex?: string;
+    },
+    debit: number,
+  ): void {
+    this.player.update((player) => {
+      const nextUnlocked = Array.from(new Set([
+        ...(player.unlockedCustomizationIds ?? DEFAULT_UNLOCKED_CUSTOMIZATIONS),
+        item.id,
+      ]));
+      const previousAttributes = {
+        ...DEFAULT_EQUIPPED_ATTRIBUTES,
+        ...(player.equippedAttributes ?? {}),
+      };
+      const equippedAttributes: EquippedAttributes = {
+        ...previousAttributes,
         ...(item.category === 'head' ? { headId: item.id } : {}),
         ...(item.category === 'shirt' ? { shirtId: item.id } : {}),
         ...(item.category === 'pants' ? { pantsId: item.id } : {}),
         ...(item.category === 'skin' ? { skinId: item.id } : {}),
       };
-
-      const nextCustom = { ...p.customization };
+      const customization = { ...player.customization };
       if (item.category === 'head' && item.hatValue) {
-        nextCustom.hat = item.hatValue;
+        customization.hat = item.hatValue;
       }
       if (item.category === 'shirt' && item.colorHex) {
-        nextCustom.outfitColor = item.colorHex;
+        customization.outfitColor = item.colorHex;
       }
       if (item.category === 'pants' && item.colorHex) {
-        nextCustom.pantsColor = item.colorHex;
+        customization.pantsColor = item.colorHex;
       }
       if (item.category === 'skin' && item.colorHex) {
-        nextCustom.skinTone = item.colorHex;
+        customization.skinTone = item.colorHex;
       }
 
       return {
-        ...p,
-        coins: unlocked ? p.coins : p.coins - item.price,
+        ...player,
+        coins: player.coins - debit,
         unlockedCustomizationIds: nextUnlocked,
-        equippedAttributes: nextAttr,
-        customization: nextCustom,
+        equippedAttributes,
+        customization,
       };
     });
-
-    return { ok: true, purchased: !unlocked };
   }
 }

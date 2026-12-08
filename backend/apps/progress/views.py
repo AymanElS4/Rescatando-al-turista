@@ -111,6 +111,13 @@ class FinalizeLevelView(APIView):
         except Nivel.DoesNotExist:
             return Response({"detail": "Nivel no encontrado."},
                             status=status.HTTP_404_NOT_FOUND)
+        progress = ProgresoNivel.objects.filter(
+            jugador=request.user,
+            nivel=level,
+        ).only("estado").first()
+        already_completed = bool(
+            progress and progress.estado == ProgresoNivel.Estado.COMPLETADO
+        )
         record = ProgressService.finalize_level(request.user, level)
         return Response(RegistroNivelSerializer(record).data,
-                        status=status.HTTP_201_CREATED)
+                        status=status.HTTP_200_OK if already_completed else status.HTTP_201_CREATED)

@@ -24,6 +24,15 @@
 
     <div class="game-stage">
       <div #gameHost class="game-host" aria-label="Área de juego"></div>
+      @if (gameApi.loading()) {
+        <div class="game-connection-message" role="status">Conectando con el backend…</div>
+      }
+      @if (gameApi.loadError(); as error) {
+        <div class="game-connection-message game-connection-error" role="alert">
+          <span>{{ error }}</span>
+          <button type="button" (click)="retryBackend()">Reintentar</button>
+        </div>
+      }
 
       @if (showMobileControls()) {
         <div class="mobile-controls-deck" aria-label="Controles táctiles para celular">

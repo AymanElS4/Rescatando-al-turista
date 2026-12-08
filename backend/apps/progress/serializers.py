@@ -25,7 +25,7 @@ from .models import (
 class ProgresoNivelSerializer(serializers.ModelSerializer):
     nivel_titulo = serializers.CharField(source="nivel.titulo", read_only=True)
     ejercicios_completados = serializers.SerializerMethodField()
-    ejercicios_totales = serializers.IntegerField(source="nivel.ejercicios.count", read_only=True)
+    ejercicios_totales = serializers.SerializerMethodField()
 
     class Meta:
         model = ProgresoNivel
@@ -36,6 +36,7 @@ class ProgresoNivelSerializer(serializers.ModelSerializer):
             "estado",
             "fecha_inicio",
             "fecha_finalizacion",
+            "fecha_reinicio",
             "ejercicios_completados",
             "ejercicios_totales",
         )
@@ -45,11 +46,15 @@ class ProgresoNivelSerializer(serializers.ModelSerializer):
         attempts = Intento.objects.filter(
             jugador=progress.jugador,
             ejercicio__nivel=progress.nivel,
+            ejercicio__obligatorio=True,
             completado=True,
         )
         if progress.fecha_reinicio:
             attempts = attempts.filter(fecha_hora__gt=progress.fecha_reinicio)
         return attempts.values("ejercicio_id").distinct().count()
+
+    def get_ejercicios_totales(self, progress):
+        return progress.nivel.ejercicios.filter(obligatorio=True).count()
 
 
 class RegistroNivelSerializer(serializers.ModelSerializer):
@@ -57,7 +62,7 @@ class RegistroNivelSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = RegistroNivel
-        fields = ("registro_id", "nivel", "nivel_titulo", "fecha_finalizacion", "puntaje_total", "cantidad_aciertos", "cantidad_errores")
+        fields = ("registro_id", "nivel", "nivel_titulo", "fecha_finalizacion", "puntaje_total", "cantidad_aciertos", "cantidad_errores", "soles_ganados")
         read_only_fields = fields
 
 
@@ -70,6 +75,7 @@ class ReinicioProgresoSerializer(serializers.ModelSerializer):
             "nivel_numero",
             "nivel_titulo",
             "estado_anterior",
+            "fecha_reinicio",
             "ejercicios_completados",
             "ejercicios_totales",
             "puntaje_acumulado",

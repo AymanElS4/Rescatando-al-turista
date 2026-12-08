@@ -1,8 +1,13 @@
+import importlib
 import uuid
 from decimal import Decimal
+from io import StringIO
+from types import SimpleNamespace
 
+from django.apps import apps as django_apps
 from django.contrib.auth import get_user_model
-from django.db import IntegrityError
+from django.core.management import call_command
+from django.db import IntegrityError, connection
 from django.test import TestCase
 from django.urls import reverse
 from rest_framework.test import APIClient
@@ -43,6 +48,248 @@ class NivelModelTests(TestCase):
         Opcion.objects.create(ejercicio=ejercicio, texto="Sí", es_correcta=True)
         self.assertEqual(ejercicio.nivel, nivel)
         self.assertTrue(ejercicio.opciones.filter(es_correcta=True).exists())
+
+
+class SeedLevelOneCommandTests(TestCase):
+    def test_seed_normalizes_required_activities_and_existing_word_search(self):
+        level = Nivel.objects.create(
+            numero=1,
+            titulo="Aeropuerto Jorge Chávez",
+            descripcion="Ayuda al turista durante su llegada al Perú.",
+        )
+        stale_exercise = Ejercicio.objects.create(
+            nivel=level,
+            tipo=Ejercicio.Tipo.SELECCION,
+            orden=30,
+            enunciado="Actividad antigua",
+            obligatorio=True,
+        )
+        word_search = Ejercicio.objects.create(
+            nivel=level,
+            tipo=Ejercicio.Tipo.SOPA_DE_LETRAS,
+            orden=2,
+            enunciado="Sopa anterior",
+        )
+        soup = SopaDeLetras.objects.create(
+            ejercicio=word_search,
+            filas=1,
+            columnas=3,
+            matriz=[list("OLD")],
+        )
+        PalabraSopaDeLetras.objects.create(
+            sopa=soup,
+            palabra="OLD",
+            traduccion="Antiguo",
+            pista="Dato anterior",
+            recurso_visual="",
+            orden=1,
+            fila_inicio=0,
+            columna_inicio=0,
+            fila_fin=0,
+            columna_fin=2,
+        )
+        PalabraSopaDeLetras.objects.create(
+            sopa=soup,
+            palabra="EXTRA",
+            traduccion="Extra",
+            pista="Palabra obsoleta",
+            recurso_visual="",
+            orden=9,
+            fila_inicio=0,
+            columna_inicio=0,
+            fila_fin=0,
+            columna_fin=2,
+        )
+
+        call_command("seed_level_one", stdout=StringIO())
+
+        required_oral_exercises = list(
+            Ejercicio.objects.filter(
+                nivel=level,
+                tipo=Ejercicio.Tipo.ORAL,
+                obligatorio=True,
+            ).order_by("orden")
+        )
+        self.assertEqual(
+            [exercise.enunciado for exercise in required_oral_exercises],
+            [
+                "I recommend you to wear a tanktop.",
+                "You should wear a warm jumper.",
+            ],
+        )
+        self.assertFalse(
+            Ejercicio.objects.get(pk=stale_exercise.pk).obligatorio
+        )
+        self.assertEqual(
+            Ejercicio.objects.filter(nivel=level, obligatorio=True).count(),
+            5,
+        )
+        self.assertEqual(
+            set(
+                Ejercicio.objects.filter(nivel=level, obligatorio=True)
+                .values_list("tipo", flat=True)
+            ),
+            {
+                Ejercicio.Tipo.BUSCAR_OBJETOS,
+                Ejercicio.Tipo.SOPA_DE_LETRAS,
+                Ejercicio.Tipo.UNIR_CON_LINEAS,
+                Ejercicio.Tipo.ORAL,
+            },
+        )
+        soup.refresh_from_db()
+        self.assertEqual((soup.filas, soup.columnas), (9, 9))
+        self.assertEqual(soup.matriz[0], list("SUNSCREEN"))
+        self.assertEqual(
+            list(soup.palabras.values_list("palabra", flat=True)),
+            ["SUNSCREEN", "WEATHER", "LIMA", "SUNNY"],
+        )
+        self.assertEqual(
+            list(soup.palabras.values_list(
+                "fila_inicio", "columna_inicio", "fila_fin", "columna_fin"
+            )),
+            [(0, 0, 0, 8), (2, 0, 2, 6), (5, 1, 5, 4), (7, 1, 7, 5)],
+        )
+
+        call_command("seed_level_one", stdout=StringIO())
+        self.assertEqual(
+            Ejercicio.objects.filter(
+                nivel=level,
+                tipo=Ejercicio.Tipo.ORAL,
+                obligatorio=True,
+            ).count(),
+            2,
+        )
+
+
+class LevelOneNormalizationMigrationTests(TestCase):
+    def test_migration_removes_stale_required_exercises_and_word_search_content(self):
+        level = Nivel.objects.create(numero=1, titulo="Aeropuerto")
+        oral_phrases = {
+            5: "I recommend you to wear a tanktop.",
+            6: "You should wear a warm jumper.",
+        }
+        for order, exercise_type in enumerate(
+            (
+                Ejercicio.Tipo.BUSCAR_OBJETOS,
+                Ejercicio.Tipo.SOPA_DE_LETRAS,
+                Ejercicio.Tipo.UNIR_CON_LINEAS,
+                Ejercicio.Tipo.SELECCION,
+                Ejercicio.Tipo.ORAL,
+                Ejercicio.Tipo.ORAL,
+            ),
+            start=1,
+        ):
+            phrase = oral_phrases.get(order)
+            Ejercicio.objects.create(
+                nivel=level,
+                tipo=exercise_type,
+                orden=order,
+                enunciado=phrase or f"Actividad {order}",
+                frases_objetivo=[phrase] if phrase else [],
+                obligatorio=True,
+            )
+        soup_exercise = Ejercicio.objects.get(
+            nivel=level,
+            tipo=Ejercicio.Tipo.SOPA_DE_LETRAS,
+        )
+        soup = SopaDeLetras.objects.create(
+            ejercicio=soup_exercise,
+            filas=1,
+            columnas=3,
+            matriz=[list("OLD")],
+        )
+        PalabraSopaDeLetras.objects.create(
+            sopa=soup,
+            palabra="OLD",
+            traduccion="Antiguo",
+            pista="Dato anterior",
+            recurso_visual="",
+            orden=1,
+            fila_inicio=0,
+            columna_inicio=0,
+            fila_fin=0,
+            columna_fin=2,
+        )
+        PalabraSopaDeLetras.objects.create(
+            sopa=soup,
+            palabra="EXTRA",
+            traduccion="Extra",
+            pista="Dato obsoleto",
+            recurso_visual="",
+            orden=9,
+            fila_inicio=0,
+            columna_inicio=0,
+            fila_fin=0,
+            columna_fin=2,
+        )
+
+        migration = importlib.import_module(
+            "apps.content.migrations.0008_normalize_level_one_exercises"
+        )
+        migration.forwards(
+            django_apps,
+            SimpleNamespace(connection=connection),
+        )
+
+        self.assertEqual(
+            Ejercicio.objects.filter(nivel=level, obligatorio=True).count(),
+            5,
+        )
+        self.assertFalse(
+            Ejercicio.objects.get(nivel=level, tipo=Ejercicio.Tipo.SELECCION).obligatorio
+        )
+        soup.refresh_from_db()
+        self.assertEqual((soup.filas, soup.columnas), (9, 9))
+        self.assertEqual(
+            list(soup.palabras.values_list("palabra", flat=True)),
+            ["SUNSCREEN", "WEATHER", "LIMA", "SUNNY"],
+        )
+
+    def test_activity_order_migration_places_word_search_before_matching(self):
+        level = Nivel.objects.create(numero=1, titulo="Aeropuerto")
+        activities = [
+            (1, Ejercicio.Tipo.BUSCAR_OBJETOS, "Busca la mochila."),
+            (2, Ejercicio.Tipo.UNIR_CON_LINEAS, "Relaciona a cada familiar."),
+            (3, Ejercicio.Tipo.SOPA_DE_LETRAS, "Busca las palabras."),
+            (4, Ejercicio.Tipo.ORAL, "I recommend you to wear a tanktop."),
+            (5, Ejercicio.Tipo.ORAL, "You should wear a warm jumper."),
+            (6, Ejercicio.Tipo.SELECCION, "Actividad anterior."),
+        ]
+        created = [
+            Ejercicio.objects.create(
+                nivel=level,
+                orden=order,
+                tipo=exercise_type,
+                enunciado=prompt,
+                frases_objetivo=[prompt] if exercise_type == Ejercicio.Tipo.ORAL else [],
+            )
+            for order, exercise_type, prompt in activities
+        ]
+
+        migration = importlib.import_module(
+            "apps.content.migrations.0009_order_level_one_activities"
+        )
+        migration.forwards(
+            django_apps,
+            SimpleNamespace(connection=connection),
+        )
+
+        self.assertEqual(
+            list(
+                Ejercicio.objects.filter(nivel=level)
+                .order_by("orden")
+                .values_list("tipo", flat=True)
+            ),
+            [
+                Ejercicio.Tipo.BUSCAR_OBJETOS,
+                Ejercicio.Tipo.SOPA_DE_LETRAS,
+                Ejercicio.Tipo.UNIR_CON_LINEAS,
+                Ejercicio.Tipo.ORAL,
+                Ejercicio.Tipo.ORAL,
+                Ejercicio.Tipo.SELECCION,
+            ],
+        )
+        self.assertEqual(created[1].enunciado, "Relaciona a cada familiar.")
 
 
 class ContentManagementAPITests(TestCase):
@@ -115,6 +362,27 @@ class ContentManagementAPITests(TestCase):
         self.assertEqual(exercise.opciones.count(), 2)
         self.assertEqual(exercise.audios.count(), 1)
 
+    def test_staff_can_create_oral_exercise_with_target_phrases(self):
+        level = Nivel.objects.create(numero=1, titulo="Nivel oral")
+        target_phrases = ["Good morning.", "How are you?"]
+
+        response = self.client.post(
+            reverse("exercise-list"),
+            {
+                "nivel": str(level.nivel_id),
+                "tipo": Ejercicio.Tipo.ORAL,
+                "orden": 1,
+                "enunciado": "Di estas oraciones en voz alta.",
+                "frases_objetivo": target_phrases,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 201, response.data)
+        exercise = Ejercicio.objects.get(ejercicio_id=response.data["ejercicio_id"])
+        self.assertEqual(exercise.frases_objetivo, target_phrases)
+        self.assertEqual(response.data["frases_objetivo"], target_phrases)
+
     def test_staff_can_update_exercise_and_upsert_nested_items(self):
         level = Nivel.objects.create(numero=1, titulo="Nivel inicial")
         exercise = Ejercicio.objects.create(
@@ -140,6 +408,7 @@ class ContentManagementAPITests(TestCase):
             reverse("exercise-detail", kwargs={"ejercicio_id": exercise.ejercicio_id}),
             {
                 "enunciado": "Pregunta actualizada",
+                "frases_objetivo": ["Updated target phrase."],
                 "opciones": [
                     {"opcion_id": str(option.opcion_id), "texto": "Respuesta actualizada"},
                     {"texto": "Nueva respuesta"},
@@ -162,6 +431,7 @@ class ContentManagementAPITests(TestCase):
         self.assertEqual(response.status_code, 200)
         exercise.refresh_from_db()
         self.assertEqual(exercise.enunciado, "Pregunta actualizada")
+        self.assertEqual(exercise.frases_objetivo, ["Updated target phrase."])
         self.assertEqual(exercise.opciones.count(), 2)
         option.refresh_from_db()
         self.assertEqual(option.texto, "Respuesta actualizada")

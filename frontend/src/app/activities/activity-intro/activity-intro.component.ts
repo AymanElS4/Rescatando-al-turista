@@ -31,31 +31,11 @@ import { QuestService } from '../../services/quest.service';
       </div>
     </div>
 
-    <!-- Activity 2 Intro (Unir con Líneas - Familia Exterior) -->
+    <!-- Activity 2 Intro (Sopa de Letras - Clima de Lima) -->
     <div class="modal-backdrop" *ngIf="activeModal() === 'activity_2_intro'">
       <div class="game-card animate-float">
         <div class="card-banner">
           <span class="banner-pill">NIVEL 1 • ACTIVIDAD 2</span>
-          <h3>Familia del Turista</h3>
-        </div>
-        <div class="card-body">
-          <div class="icon-badge">🔗</div>
-          <p class="description">
-            Conoce a Bianca, Jason y Shawn y <strong>une con líneas</strong> cada familiar con su
-            ocupación y lugar de trabajo.
-          </p>
-          <button type="button" class="cartoon-btn cartoon-btn-orange" (click)="startSentenceMatching()">
-            INICIAR ACTIVIDAD 2 ▶
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Activity 3 Intro (Sopa de Letras - Clima de Lima) -->
-    <div class="modal-backdrop" *ngIf="activeModal() === 'activity_3_intro'">
-      <div class="game-card animate-float">
-        <div class="card-banner">
-          <span class="banner-pill">NIVEL 1 • ACTIVIDAD 3</span>
           <h3>Clima de Lima</h3>
         </div>
         <div class="card-body">
@@ -66,6 +46,26 @@ import { QuestService } from '../../services/quest.service';
           </p>
           <button type="button" class="cartoon-btn cartoon-btn-orange" (click)="startWordSearch()">
             INICIAR SOPA DE LETRAS ▶
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Activity 3 Intro (Unir con Líneas - Familia Exterior) -->
+    <div class="modal-backdrop" *ngIf="activeModal() === 'activity_3_intro'">
+      <div class="game-card animate-float">
+        <div class="card-banner">
+          <span class="banner-pill">NIVEL 1 • ACTIVIDAD 3</span>
+          <h3>Familia del Turista</h3>
+        </div>
+        <div class="card-body">
+          <div class="icon-badge">🔗</div>
+          <p class="description">
+            Conoce a Bianca, Jason y Shawn y <strong>une con líneas</strong> cada familiar con su
+            ocupación y lugar de trabajo.
+          </p>
+          <button type="button" class="cartoon-btn cartoon-btn-orange" (click)="startSentenceMatching()">
+            INICIAR ACTIVIDAD 3 ▶
           </button>
         </div>
       </div>
@@ -238,10 +238,14 @@ export class ActivityIntroModalComponent {
   }
 
   public startSentenceMatching(): void {
+    this.questService.advanceQuestTo(3);
+    this.questService.airportZone.set('exterior_doors');
     this.questService.activeActivityModal.set('sentence_matching');
   }
 
   public startWordSearch(): void {
+    this.questService.advanceQuestTo(2);
+    this.questService.airportZone.set('exterior_taxi');
     this.questService.activeActivityModal.set('word_search');
   }
 }

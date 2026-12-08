@@ -1,11 +1,14 @@
-import { Component, OnDestroy, computed, effect, inject } from '@angular/core';
+import { Component, OnDestroy, computed, effect, inject, signal, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { QuestService } from '../../services/quest.service';
 import { GameService } from '../../services/game.service';
 import { PlayerService } from '../../services/player.service';
 import { SpeechService } from '../../services/speech.service';
 import { AudioSynthesisService } from '../../services/audio.service';
-import { SPEAKING_LIMA_PHRASES, SPEAKING_CUSCO_PHRASES } from '../../data/activities.data';
+import { SPEAKING_CUSCO_PHRASES, SPEAKING_LIMA_PHRASES } from '../../data/activities.data';
+import { SpeakingPhrase } from '../../models/activities.models';
+import { AudioRecorderService } from '../../services/audio-recorder.service';
+import { GameApiService } from '../../services/game-api.service';
 import { EXTERIOR_ASSETS } from '../../utils/assets.constants';
 import confetti from 'canvas-confetti';
 
@@ -25,25 +28,25 @@ import confetti from 'canvas-confetti';
               <img [src]="guiaPortrait" alt="Guía" class="guide-mini-avatar" />
             </div>
             <div class="banner-titles">
-              <span class="lvl1-banner-pill" [class.cusco-pill]="isCuscoStage()">
-                {{ isCuscoStage() ? 'ACTIVIDAD 4 (PARTE 2) • CUSCO FRÍO' : 'ACTIVIDAD 4 (PARTE 1) • LIMA CÁLIDA' }}
+              <span class="lvl1-banner-pill">
+                {{ isCuscoStage() ? 'ACTIVIDAD 4 • CUSCO FRÍO Y LLUVIOSO' : 'ACTIVIDAD 4 • LIMA CÁLIDA' }}
               </span>
               <h3>Speaking • Tú eres el Guía</h3>
             </div>
           </div>
-          <button type="button" class="lvl1-close-btn" (click)="close()" title="Cerrar">✕</button>
+          <button type="button" class="lvl1-close-btn" [disabled]="isSubmitting() || isStartingRecording()" (click)="close()" title="Cerrar">✕</button>
         </div>
 
         <div class="lvl1-body sp-body">
           <!-- Step Progress Pills -->
           <div class="progress-header">
-            <span class="step-counter">Frase {{ currentIndex + 1 }} de {{ phrases().length }}</span>
+            <span class="step-counter">Frase {{ currentIndex() + 1 }} de {{ phrases().length }}</span>
             <div class="steps-row">
               <span
                 *ngFor="let p of phrases(); let i = index"
                 class="step-pill"
-                [class.active]="currentIndex === i"
-                [class.done]="i < currentIndex">
+                [class.active]="currentIndex() === i"
+                [class.done]="i < currentIndex()">
               </span>
             </div>
           </div>
@@ -57,7 +60,11 @@ import confetti from 'canvas-confetti';
               <span class="phrase-es">{{ currentPhrase.es }}</span>
             </div>
 
-            <button type="button" class="listen-pill-btn" (click)="listen()">
+            <button
+              type="button"
+              class="listen-pill-btn"
+              [disabled]="isRecording() || isStartingRecording() || isSubmitting()"
+              (click)="listen()">
               <span>🔊 Escuchar Modelo</span>
             </button>
           </div>
@@ -65,20 +72,54 @@ import confetti from 'canvas-confetti';
           <!-- Mic Practice Trigger -->
           <div class="speaking-area">
             <button
+              *ngIf="!isRecording()"
               type="button"
               class="mic-cartoon-btn"
-              [class.recording]="isRecording"
-              (click)="toggleRecord()">
-              <span class="mic-icon">{{ isRecording ? '🎙️' : '🎤' }}</span>
+              [disabled]="isSubmitting() || isStartingRecording()"
+              (click)="startRecording()">
+              <span class="mic-icon">🎤</span>
               <span class="mic-label">
-                {{ isRecording ? 'Escuchando tu voz...' : 'Tocar para Hablar (Guía)' }}
+                {{
+                  isSubmitting()
+                    ? 'Evaluando tu pronunciación…'
+                    : (isStartingRecording() ? 'Preparando el micrófono…' : 'Tocar para Hablar (Guía)')
+                }}
               </span>
-              <span class="wave-bars" *ngIf="isRecording" aria-hidden="true">
+            </button>
+            <button
+              *ngIf="isRecording()"
+              type="button"
+              class="mic-cartoon-btn recording"
+              (click)="stopRecording()">
+              <span class="mic-icon">⏹️</span>
+              <span class="mic-label">Terminar grabación y evaluar</span>
+              <span class="wave-bars" aria-hidden="true">
                 <i></i><i></i><i></i><i></i>
               </span>
             </button>
-            <span class="recording-hint" *ngIf="isRecording">
-              ¡Pronuncia la recomendación claramente en inglés!
+            <span class="recording-hint" *ngIf="isRecording()">
+              {{ isCuscoStage()
+                ? 'Pronuncia claramente en inglés una recomendación para el clima frío y lluvioso.'
+                : 'Pronuncia claramente en inglés una recomendación para el clima cálido.' }}
+            </span>
+            <div
+              class="evaluation-result"
+              *ngIf="evaluationResult() as result"
+              [class.passed]="result.passed"
+              role="status">
+              <strong>
+                {{ result.passed ? '¡Aprobado!' : 'Aún no alcanza el mínimo' }}
+                • Coincidencia: {{ result.similarity | number:'1.0-2' }}%
+              </strong>
+              <span *ngIf="result.transcription">
+                Se transcribió: “{{ result.transcription }}”
+              </span>
+              <span *ngIf="!result.passed">
+                Necesitas al menos 50% de similitud. Inténtalo otra vez.
+              </span>
+            </div>
+            <span class="recording-hint" *ngIf="submissionError()" role="alert">
+              {{ submissionError() }}
             </span>
           </div>
         </div>
@@ -122,10 +163,6 @@ import confetti from 'canvas-confetti';
       flex-direction: column;
       align-items: flex-start;
       gap: 3px;
-    }
-
-    .cusco-pill {
-      background: rgba(2, 132, 199, 0.78);
     }
 
     .sp-body {
@@ -248,6 +285,7 @@ import confetti from 'canvas-confetti';
       &:hover {
         transform: translateY(-1px);
       }
+
     }
 
     .speaking-area {
@@ -278,6 +316,11 @@ import confetti from 'canvas-confetti';
 
       &:hover:not(.recording) {
         transform: translateY(-2px);
+      }
+
+      &:disabled {
+        cursor: wait;
+        opacity: 0.8;
       }
 
       &.recording {
@@ -327,6 +370,30 @@ import confetti from 'canvas-confetti';
       font-weight: 800;
       text-align: center;
     }
+
+    .evaluation-result {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      width: 100%;
+      padding: 10px 14px;
+      border: 2px solid #fca5a5;
+      border-radius: 14px;
+      background: #fef2f2;
+      color: #991b1b;
+      font-size: 12px;
+      text-align: center;
+
+      &.passed {
+        border-color: #86efac;
+        background: #f0fdf4;
+        color: #166534;
+      }
+
+      strong {
+        font-size: 13px;
+      }
+    }
   `]
 })
 export class SpeakingModalComponent implements OnDestroy {
@@ -335,38 +402,69 @@ export class SpeakingModalComponent implements OnDestroy {
   private playerService = inject(PlayerService);
   private speech = inject(SpeechService);
   private audio = inject(AudioSynthesisService);
+  private recorder = inject(AudioRecorderService);
+  private gameApi = inject(GameApiService);
 
   public activeModal = this.questService.activeActivityModal;
   public guiaPortrait = EXTERIOR_ASSETS.guiaPortrait;
   public bgUrl = EXTERIOR_ASSETS.taxiBg;
 
-  public isCuscoStage = computed(() => this.activeModal() === 'listening_speaking_cusco');
+  public isCuscoStage = computed(() =>
+    this.activeModal() === 'listening_speaking_cusco',
+  );
   public isOpen = computed(() =>
-    this.activeModal() === 'listening_speaking' ||
-    this.activeModal() === 'listening_speaking_cusco'
+    this.activeModal() === 'listening_speaking' || this.isCuscoStage(),
   );
   public phrases = computed(() =>
-    this.isCuscoStage() ? SPEAKING_CUSCO_PHRASES : SPEAKING_LIMA_PHRASES
+    (this.isCuscoStage() ? SPEAKING_CUSCO_PHRASES : SPEAKING_LIMA_PHRASES)
+      .slice(0, 1),
   );
 
-  public currentIndex: number = 0;
-  public isRecording: boolean = false;
-  private recordTimer: ReturnType<typeof setTimeout> | null = null;
-  private sessionAttempts: number = 1;
+  public currentIndex = signal(0);
+  public isRecording = signal(false);
+  public isStartingRecording = signal(false);
+  public isSubmitting = signal(false);
+  public submissionError = signal('');
+  public evaluationResult = signal<{
+    similarity: number;
+    transcription: string;
+    passed: boolean;
+  } | null>(null);
+  private firstCompletionInSession = false;
 
   constructor() {
     effect(() => {
       const modal = this.activeModal();
       if (modal === 'listening_speaking' || modal === 'listening_speaking_cusco') {
-        this.currentIndex = 0;
-        this.isRecording = false;
+        this.currentIndex.set(0);
+        this.isRecording.set(false);
+        this.isStartingRecording.set(false);
+        this.submissionError.set('');
+        this.evaluationResult.set(null);
+        this.firstCompletionInSession = untracked(() => {
+          const resetAtValue = this.gameApi.progress()?.fecha_reinicio;
+          const resetAt = resetAtValue ? Date.parse(resetAtValue) : 0;
+          return !this.oralExercises.length ||
+            !this.oralExercises.every((exercise) =>
+              this.gameApi.attempts().some((attempt) =>
+                attempt.ejercicio === exercise.ejercicio_id &&
+                attempt.completado &&
+                (!resetAt || Date.parse(attempt.fecha_hora) > resetAt),
+              ),
+            );
+        });
       }
     });
   }
 
-  get currentPhrase() {
+  get currentPhrase(): SpeakingPhrase {
     const list = this.phrases();
-    return list[Math.min(this.currentIndex, list.length - 1)];
+    const phrase = list[Math.min(this.currentIndex(), list.length - 1)];
+    const backendText = this.currentExercise()?.frases_objetivo?.[0] ??
+      this.currentExercise()?.enunciado;
+    return backendText
+      ? { ...phrase, en: backendText }
+      : phrase;
   }
 
   public listen(): void {
@@ -374,91 +472,165 @@ export class SpeakingModalComponent implements OnDestroy {
     this.speech.speak(this.currentPhrase.en);
   }
 
-  public toggleRecord(): void {
-    if (this.isRecording) return;
-    this.audio.playPop();
-    this.isRecording = true;
-
-    this.recordTimer = setTimeout(() => {
-      this.recordTimer = null;
-      this.isRecording = false;
-      this.onPhrasePassed();
-    }, 1500);
+  private get oralExercises() {
+    return (this.gameApi.level()?.ejercicios ?? [])
+      .filter((exercise) => exercise.tipo === 'ORAL' && exercise.obligatorio)
+      .sort((left, right) => left.orden - right.orden);
   }
 
-  private onPhrasePassed(): void {
+  private currentExercise() {
+    return this.oralExercises[this.isCuscoStage() ? 1 : 0] ?? null;
+  }
+
+  public async startRecording(): Promise<void> {
+    if (this.isSubmitting() || this.isRecording() || this.isStartingRecording()) return;
+    this.isStartingRecording.set(true);
+    this.evaluationResult.set(null);
+    this.submissionError.set('');
+    try {
+      await this.recorder.start();
+      this.isRecording.set(true);
+    } catch (error) {
+      this.submissionError.set(error instanceof Error
+        ? error.message
+        : 'No se pudo acceder al micrófono.');
+    } finally {
+      this.isStartingRecording.set(false);
+    }
+  }
+
+  public async stopRecording(): Promise<void> {
+    if (this.isSubmitting() || !this.isRecording()) return;
+    const exercise = this.currentExercise();
+    if (!exercise) {
+      this.recorder.cancel();
+      this.isRecording.set(false);
+      this.submissionError.set('El backend no tiene configurada esta frase de pronunciación.');
+      return;
+    }
+
+    this.isSubmitting.set(true);
+    this.isRecording.set(false);
+    try {
+      const audio = await this.recorder.stop();
+      this.gameApi.evaluateSpeech(exercise.ejercicio_id, audio).subscribe({
+        next: (result) => {
+          this.isSubmitting.set(false);
+          const similarity = Number(result.puntuacion_coincidencia);
+          if (!Number.isFinite(similarity)) {
+            this.audio.playError();
+            this.submissionError.set('El backend devolvió una puntuación de similitud no válida.');
+            return;
+          }
+          this.evaluationResult.set({
+            similarity,
+            transcription: result.transcripcion,
+            passed: result.completado,
+          });
+          if (result.completado) {
+            this.onPhrasePassed(similarity, result.transcripcion);
+            return;
+          }
+          this.audio.playError();
+          this.showRetryFeedback(similarity, result.transcripcion);
+        },
+        error: (error: unknown) => {
+          this.isSubmitting.set(false);
+          this.submissionError.set(this.gameApi.getErrorMessage(error));
+        },
+      });
+    } catch (error) {
+      this.isSubmitting.set(false);
+      this.submissionError.set(error instanceof Error
+        ? error.message
+        : 'No se pudo procesar la grabación.');
+    }
+  }
+
+  private showRetryFeedback(similarity: number, transcription: string): void {
+    const similarityLabel = new Intl.NumberFormat('es-ES', {
+      maximumFractionDigits: 2,
+    }).format(similarity);
+    this.gameService.showFeedback({
+      title: 'REINTENTO NECESARIO',
+      message: `La coincidencia fue ${similarityLabel}%. Necesitas al menos 50% para aprobar. ${
+        transcription
+          ? `El modelo transcribió: “${transcription}”.`
+          : 'No se reconoció una frase; habla con claridad e inténtalo de nuevo.'
+      }`,
+      englishPhrase: this.currentPhrase.en,
+      isSuccess: false,
+      tip: 'Escucha de nuevo la frase modelo y vuelve a grabar tu respuesta.',
+      onRetry: () => {
+        this.evaluationResult.set(null);
+        this.submissionError.set('');
+      },
+    });
+  }
+
+  private onPhrasePassed(similarity: number, transcription: string): void {
     this.audio.playSuccess();
     try {
       confetti({ particleCount: 45, spread: 50 });
     } catch {}
 
     const list = this.phrases();
-    if (this.currentIndex < list.length - 1) {
-      this.currentIndex++;
+    if (this.currentIndex() < list.length - 1) {
+      this.currentIndex.update((index) => index + 1);
       this.listen();
       return;
     }
 
-    if (!this.isCuscoStage()) {
-      this.currentIndex = 0;
-      this.questService.activeActivityModal.set('none');
-      this.questService.openDialogue('john', 'act4_cusco_1');
-      return;
-    }
-
-    const attempts = this.sessionAttempts;
-    const wasLevelCompleted = this.questService.quest().status === 'completed';
-    const firstCompletion = !this.questService.quest().steps[6]?.isCompleted;
-    if (firstCompletion) {
+    const isCuscoStage = this.isCuscoStage();
+    if (isCuscoStage && this.firstCompletionInSession) {
       this.playerService.addXp(200);
     }
-
-    const grade = this.gameService.recordActivityGrade({
-      levelId: 1,
-      activityType: 'listening_speaking',
-      title: 'Actividad 4: Ropa y Clima (Speaking)',
-      attempts,
-      notes: `Recomendaciones para Lima y Cusco completadas en ${attempts} ${attempts === 1 ? 'intento' : 'intentos'}.`,
-    });
-
-    if (!wasLevelCompleted) {
-      this.questService.advanceQuestTo(7);
-    }
+    const similarityLabel = new Intl.NumberFormat('es-ES', {
+      maximumFractionDigits: 2,
+    }).format(similarity);
 
     this.gameService.showFeedback({
-      title: `¡PRONUNCIACIÓN PERFECTA! • Nota: ${grade.score}/${grade.maxScore} (${grade.label})`,
-      message: `¡Recomendaste la ropa ideal para Lima y Cusco en ${attempts} ${attempts === 1 ? 'intento' : 'intentos'}!`,
+      title: isCuscoStage
+        ? '¡ACTIVIDAD DE SPEAKING COMPLETADA!'
+        : '¡RECOMENDACIÓN DE LIMA APROBADA!',
+      message: `Coincidencia: ${similarityLabel}%. ${
+        transcription ? `El modelo transcribió: “${transcription}”.` : ''
+      }`,
       isSuccess: true,
-      tip: wasLevelCompleted
-        ? 'Actividad rejugada. Tu nota fue actualizada en la Bitácora.'
-        : 'Ahora regresa al plano general y espera el taxi junto al turista.',
+      primaryActionLabel: isCuscoStage ? 'CONTINUAR' : 'CONTINUAR A CUSCO',
+      ...(!isCuscoStage && {
+        secondaryActionLabel: 'SALIR DE LA ACTIVIDAD',
+        onSecondaryAction: () => this.closeActivity(),
+      }),
+      tip: isCuscoStage
+        ? 'Las dos recomendaciones quedaron guardadas. Continúa para escuchar la respuesta del turista.'
+        : 'Tu recomendación de Lima quedó guardada. Continúa para conocer el clima de Cusco.',
       onContinue: () => {
-        this.currentIndex = 0;
-        this.sessionAttempts = 1;
-        this.isRecording = false;
-        this.questService.activeActivityModal.set('none');
-        this.questService.cameraShot.set('general');
-        if (!wasLevelCompleted) {
-          this.questService.openDialogue('john', 'act4_end_1');
-        }
+        this.closeActivity();
+        this.questService.openDialogue(
+          'john',
+          isCuscoStage ? 'act4_end_1' : 'act4_cusco_1',
+        );
       }
     });
   }
 
+  private closeActivity(): void {
+    this.currentIndex.set(0);
+    this.isRecording.set(false);
+    this.recorder.cancel();
+    this.questService.activeActivityModal.set('none');
+    this.questService.cameraShot.set('general');
+  }
+
   public close(): void {
-    if (this.recordTimer) {
-      clearTimeout(this.recordTimer);
-      this.recordTimer = null;
-    }
-    this.isRecording = false;
-    this.sessionAttempts++;
+    if (this.isSubmitting()) return;
+    this.recorder.cancel();
+    this.isRecording.set(false);
     this.questService.activeActivityModal.set('none');
   }
 
   ngOnDestroy(): void {
-    if (this.recordTimer) {
-      clearTimeout(this.recordTimer);
-      this.recordTimer = null;
-    }
+    this.recorder.cancel();
   }
 }

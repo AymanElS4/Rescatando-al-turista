@@ -1,3 +1,5 @@
+import logging
+import time
 from pathlib import Path
 
 from rest_framework import status
@@ -15,6 +17,9 @@ from apps.progress.models import (
 )
 from apps.progress.serializers import RetroalimentacionSerializer
 from apps.progress.services import ProgressService
+
+
+logger = logging.getLogger(__name__)
 
 
 class ReconocerAudioView(APIView):
@@ -70,19 +75,40 @@ class EvaluateSpeechView(APIView):
         serializer.is_valid(raise_exception=True)
         exercise = serializer.validated_data["ejercicio_obj"]
         audio = serializer.validated_data["audio"]
+        request_started = time.perf_counter()
+        logger.info(
+            "Speech evaluation started for exercise %s (%s bytes).",
+            exercise.pk,
+            audio.size,
+        )
         # Verifica que el jugador tenga permiso de iniciar este nivel.
+        phase_started = time.perf_counter()
         ProgressService.start_level(request.user, exercise.nivel)
+        logger.info(
+            "Speech level access checked in %.2f seconds.",
+            time.perf_counter() - phase_started,
+        )
         try:
+            phase_started = time.perf_counter()
             transcription = VoiceService().transcribe_wav(audio)
+            logger.info(
+                "Speech transcription phase completed in %.2f seconds.",
+                time.perf_counter() - phase_started,
+            )
         except SpeechModelUnavailable as exc:
+            logger.exception("Speech recognition model is unavailable.")
             return Response({"detail": str(exc)},
                             status=status.HTTP_503_SERVICE_UNAVAILABLE)
         except InvalidAudio as exc:
+            logger.exception("Speech evaluation received invalid audio.")
             return Response({"audio": str(exc)},
                             status=status.HTTP_400_BAD_REQUEST)
 
-        evaluation = SpeechEvaluator().evaluate(exercise.enunciado,
+        target_text = exercise.texto_objetivo_oral
+        target_phrases = exercise.frases_objetivo or [exercise.enunciado]
+        evaluation = SpeechEvaluator().evaluate(target_text,
                                                 transcription["text"])
+        phase_started = time.perf_counter()
         intento_id = serializer.validated_data.get("intento_id")
         if intento_id:
             existing = Intento.objects.filter(intento_id=intento_id).first()
@@ -96,7 +122,8 @@ class EvaluateSpeechView(APIView):
                 return Response({
                     "intento_id": existing.intento_id,
                     "resultado_id": resultado.resultado_id if resultado else None,
-                    "frase_objetivo": exercise.enunciado,
+                    "frase_objetivo": target_text,
+                    "frases_objetivo": target_phrases,
                     "transcripcion": oral.transcripcion if oral else "",
                     "puntuacion_coincidencia": resultado.puntuacion if resultado else existing.puntuacion,
                     "evaluacion_fonetica": False,
@@ -117,11 +144,17 @@ class EvaluateSpeechView(APIView):
             audio.name,
             attempt_id=intento_id,
         )
+        logger.info(
+            "Speech evaluation attempt recorded in %.2f seconds; request completed in %.2f seconds.",
+            time.perf_counter() - phase_started,
+            time.perf_counter() - request_started,
+        )
         resultado = attempt.oral.resultado_verificacion
         return Response({
             "intento_id": attempt.intento_id,
             "resultado_id": resultado.resultado_id,
-            "frase_objetivo": exercise.enunciado,
+            "frase_objetivo": target_text,
+            "frases_objetivo": target_phrases,
             "transcripcion": transcription["text"],
             "puntuacion_coincidencia": evaluation["score"],
             "confianza_media": transcription["confidence"],
