@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import { EXTERIOR_ASSETS, GAME_HUD_ASSETS, LEVEL_TWO_ASSETS } from '../../utils/assets.constants';
 
 export interface LoadingSceneData {
   targetScene?: string;
@@ -45,9 +46,7 @@ export class LoadingScene extends Phaser.Scene {
     const queued = this.queueTargetAssets();
     if (queued === 0) {
       bar.setTexture('ld_bar_100');
-      this.time.delayedCall(200, () => {
-        this.scene.start(this.targetScene);
-      });
+      this.scene.start(this.targetScene);
       return;
     }
 
@@ -65,7 +64,7 @@ export class LoadingScene extends Phaser.Scene {
     this.load.once('complete', () => {
       this.load.off('progress', onProgress);
       bar.setTexture('ld_bar_100');
-      this.time.delayedCall(150, () => {
+      this.time.delayedCall(75, () => {
         this.scene.start(this.targetScene);
       });
     });
@@ -74,19 +73,16 @@ export class LoadingScene extends Phaser.Scene {
   }
 
   private queueTargetAssets(): number {
-    if (this.targetScene !== 'AirportScene') {
-      return 0;
-    }
-
     const basePath = '/assets/nivel 1 fondo 1 pngs';
-    const assets: Array<[string, string]> = [
+    const characterPath = '/assets/characters';
+    const levelOneAssets: Array<[string, string]> = [
       ['fondo_aeropuerto', `${basePath}/fondoaeropuerto.png`],
-      ['btn_retroceder', `${basePath}/botonretroceder.png`],
-      ['btn_menu_nivel1', `${basePath}/botonmenunivel1.png`],
-      ['btn_pausa', `${basePath}/botonpausa.png`],
-      ['act_1', `${basePath}/encabezadoactividad1.png`],
-      ['act_2', `${basePath}/encabezadoactividad2.png`],
-      ['act_3', `${basePath}/encabezadoactividad3.png`],
+      ['btn_retroceder', GAME_HUD_ASSETS.backButton],
+      ['btn_menu_nivel1', GAME_HUD_ASSETS.activityMenuButton],
+      ['btn_pausa', GAME_HUD_ASSETS.pauseButton],
+      ['act_1', GAME_HUD_ASSETS.activity1],
+      ['act_2', GAME_HUD_ASSETS.activity2],
+      ['act_3', GAME_HUD_ASSETS.activity3],
       ['act_4', `${basePath}/encabezadoactividad4.png`],
       ['letrero_superior', `${basePath}/letrero superior aeropuerto.png`],
       ['letrero_vuelos', `${basePath}/letrerodevuelos.png`],
@@ -98,18 +94,34 @@ export class LoadingScene extends Phaser.Scene {
       ['sillas_2', `${basePath}/sillaareopuerto2.png`],
       ['ventana_1', `${basePath}/ventaja de aereopuerto.png`],
       ['ventana_2', `${basePath}/ventanaareopuerto2.png`],
-      ['hero_guia', `${basePath}/guia.png`],
+      ['hero_guia', `${characterPath}/guia.png`],
       ['npc_turista', `${basePath}/turista.png`],
       ['npc_recepcionista', `${basePath}/recepcionistadelareopuerto+.png`],
       ['bag_blue_cross', `${basePath}/maletaazulconuntriangulorojocirucloamarillo+.png`],
       ['bag_red_square', `${basePath}/maletaroja.png`],
       ['bag_green_triangle', `${basePath}/maletaverde.png`],
       ['bag_yellow_star', `${basePath}/maletaamarilla.png`],
-      ['exterior_doors_bg', '/assets/fueraareopuerto/clean/exterior_doors_bg.png'],
-      ['exterior_taxi_bg', '/assets/fueraareopuerto/clean/exterior_taxi_bg.png'],
-      ['taxi_car', '/assets/fueraareopuerto/clean/taxi_car.png'],
-      ['btn_continue', '/assets/fueraareopuerto/clean/btn_continue.png'],
+      ['exterior_doors_bg', EXTERIOR_ASSETS.doorsBg],
+      ['exterior_taxi_bg', EXTERIOR_ASSETS.taxiBg],
+      ['taxi_car', EXTERIOR_ASSETS.taxiCar],
+      ['btn_continue', EXTERIOR_ASSETS.continueBtn],
     ];
+    const levelTwoAssets: Array<[string, string]> = [
+      ['l2_reception_bg', LEVEL_TWO_ASSETS.backgrounds.reception],
+      ['l2_guide', `${characterPath}/guia.png`],
+      ['l2_tourist', EXTERIOR_ASSETS.turistaPortrait],
+      ['btn_retroceder', GAME_HUD_ASSETS.backButton],
+      ['btn_menu_nivel1', GAME_HUD_ASSETS.activityMenuButton],
+      ['btn_pausa', GAME_HUD_ASSETS.pauseButton],
+      ['act_1', GAME_HUD_ASSETS.activity1],
+      ['act_2', GAME_HUD_ASSETS.activity2],
+      ['act_3', GAME_HUD_ASSETS.activity3],
+    ];
+    const assets = this.targetScene === 'AirportScene'
+      ? levelOneAssets
+      : this.targetScene === 'LevelTwoScene'
+        ? levelTwoAssets
+        : [];
 
     let count = 0;
     for (const [key, url] of assets) {

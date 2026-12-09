@@ -102,8 +102,9 @@ class PalabraEncontradaInputSerializer(serializers.Serializer):
 class RespuestaUnionInputSerializer(serializers.Serializer):
     enunciado_union_id = serializers.UUIDField()
     personaje = serializers.UUIDField()
-    ocupacion = serializers.UUIDField()
-    lugar = serializers.UUIDField()
+    ocupacion = serializers.UUIDField(required=False, allow_null=True)
+    lugar = serializers.UUIDField(required=False, allow_null=True)
+    pais = serializers.UUIDField(required=False, allow_null=True)
 
 
 class ObjetoEncontradoInputSerializer(serializers.Serializer):
@@ -194,10 +195,16 @@ class IntentoCreateSerializer(serializers.Serializer):
                 submitted_elements = {
                     response[field]
                     for response in responses
-                    for field in ("personaje", "ocupacion", "lugar")
+                    for field in ("personaje", "ocupacion", "lugar", "pais")
+                    if response.get(field)
                 }
                 if not submitted_elements.issubset(valid_element_ids):
                     raise serializers.ValidationError({response_field: "Los elementos deben pertenecer a este ejercicio."})
+                for response in responses:
+                    if not response.get("pais") and not (response.get("ocupacion") and response.get("lugar")):
+                        raise serializers.ValidationError({
+                            response_field: "Cada respuesta de unión debe indicar país o bien ocupación y lugar."
+                        })
         return attrs
 
 

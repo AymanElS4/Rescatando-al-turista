@@ -817,3 +817,62 @@ class ContentManagementAPITests(TestCase):
         self.assertFalse(Ejercicio.objects.exists())
         self.assertFalse(PalabraSopaDeLetras.objects.exists())
 
+
+class LevelTwoSeedAndModelTests(TestCase):
+    def test_seed_configures_passport_color_in_prompt_and_object_region(self):
+        call_command("seed_level_two", passport_color="yellow")
+        exercise = Nivel.objects.get(numero=2).ejercicios.get(orden=1)
+        passport = exercise.busqueda_objetos.objetos.get()
+
+        self.assertIn("yellow passport", exercise.enunciado)
+        self.assertEqual(
+            (passport.x, passport.y, passport.ancho, passport.alto),
+            (Decimal("0.42000"), Decimal("0.34000"), Decimal("0.16000"), Decimal("0.32000")),
+        )
+
+    def test_seed_level_two_is_idempotent_and_validates_word_search_grid(self):
+        from django.core.management import call_command
+
+        call_command("seed_level_two")
+        level = Nivel.objects.get(numero=2)
+        passport_exercise = level.ejercicios.get(orden=1)
+        self.assertEqual(passport_exercise.tipo, Ejercicio.Tipo.BUSCAR_OBJETOS)
+        self.assertIn("blue passport", passport_exercise.enunciado)
+        self.assertNotIn("color_correcto_provisional", passport_exercise.contenido)
+        passport = passport_exercise.busqueda_objetos.objetos.get()
+        self.assertEqual(
+            (passport.x, passport.y, passport.ancho, passport.alto),
+            (Decimal("0.22000"), Decimal("0.34000"), Decimal("0.16000"), Decimal("0.32000")),
+        )
+        first_ids = list(
+            level.ejercicios.order_by("orden").values_list("ejercicio_id", flat=True)
+        )
+        self.assertEqual(len(first_ids), 8)
+
+        # Second run preserves existing level and exercise IDs without duplicates
+        call_command("seed_level_two")
+        second_ids = list(
+            level.ejercicios.order_by("orden").values_list("ejercicio_id", flat=True)
+        )
+        self.assertEqual(first_ids, second_ids)
+
+        # Word search grid matches every word's coordinates
+        ws = level.ejercicios.get(orden=3).sopa_letras
+        for word in ws.palabras.all():
+            dr = word.fila_fin - word.fila_inicio
+            dc = word.columna_fin - word.columna_inicio
+            steps = max(abs(dr), abs(dc))
+            step_r = 0 if dr == 0 else dr // abs(dr)
+            step_c = 0 if dc == 0 else dc // abs(dc)
+            letters = "".join(
+                ws.matriz[word.fila_inicio + i * step_r][word.columna_inicio + i * step_c]
+                for i in range(steps + 1)
+            )
+            self.assertEqual(letters, word.palabra)
+
+        # Matching exercise uses PERSONAJE + PAIS and passes model clean()
+        matching_ex = level.ejercicios.get(orden=2)
+        self.assertEqual(matching_ex.unir_lineas.enunciados.count(), 5)
+        for sentence in matching_ex.unir_lineas.enunciados.all():
+            sentence.solucion.full_clean()
+

@@ -27,6 +27,15 @@ export const AIRPORT_ASSETS = {
   exteriorSvg: '/assets/airport_exterior.svg'
 };
 
+export const GAME_HUD_ASSETS = {
+  backButton: '/assets/nivel 1 fondo 1 pngs/botonretroceder.png',
+  activityMenuButton: '/assets/nivel 1 fondo 1 pngs/botonmenunivel1.png',
+  pauseButton: '/assets/nivel 1 fondo 1 pngs/botonpausa.png',
+  activity1: '/assets/nivel 1 fondo 1 pngs/encabezadoactividad1.png',
+  activity2: '/assets/nivel 1 fondo 1 pngs/encabezadoactividad2.png',
+  activity3: '/assets/nivel 1 fondo 1 pngs/encabezadoactividad3.png',
+};
+
 export const EXTERIOR_ASSETS = {
   doorsBg: '/assets/fueraareopuerto/clean/exterior_doors_bg.png',
   taxiBg: '/assets/fueraareopuerto/clean/exterior_taxi_bg.png',
@@ -34,4 +43,22 @@ export const EXTERIOR_ASSETS = {
   continueBtn: '/assets/fueraareopuerto/clean/btn_continue.png',
   turistaPortrait: '/assets/fueraareopuerto/clean/turista_portrait.png',
   guiaPortrait: '/assets/fueraareopuerto/clean/guia_portrait.png',
+};
+
+export const LEVEL_TWO_ASSETS = {
+  backgrounds: {
+    reception: '/assets/nivel 2 fondos/recepcion_hotel_1366x768.png',
+  },
+  passports: {
+    blue: '/assets/nivel 2 fondos/passport_blue_400x517.png',
+    yellow: '/assets/nivel 2 fondos/passport_yellow_400x517.png',
+    red: '/assets/nivel 2 fondos/passport_red_400x517.png',
+  },
+  tourists: {
+    leo: '/assets/characters/tourist_leo.png',
+    emma: '/assets/characters/tourist_ema.png',
+    daniel: '/assets/characters/tourist_daniel.png',
+    sophie: '/assets/characters/tourist_sophie.png',
+    mateo: '/assets/characters/tourist_mateo.png',
+  },
 };

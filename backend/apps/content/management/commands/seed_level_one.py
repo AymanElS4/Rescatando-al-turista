@@ -111,15 +111,15 @@ class Command(BaseCommand):
             ejercicio=bag_exercise,
             defaults={"escena_recurso": "airport-interior"},
         )
-        ObjetoBuscable.objects.get_or_create(
+        ObjetoBuscable.objects.update_or_create(
             busqueda=search,
             orden=1,
             defaults={
                 "nombre": "Mochila azul rectangular",
                 "pista": "Busca la mochila azul con una cruz.",
                 "recurso_visual": "",
-                "x": "0.26000",
-                "y": "0.50000",
+                "x": "0.45000",
+                "y": "0.52000",
                 "ancho": "0.10000",
                 "alto": "0.18000",
             },

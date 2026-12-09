@@ -694,3 +694,146 @@ class ProgressWorkflowAPITests(TestCase):
             completed_reset.data["reinicio"]["estado_anterior"],
             ProgresoNivel.Estado.COMPLETADO,
         )
+
+    def test_level_two_activities_validation_and_level_one_bag_coordinates(self):
+        from django.core.management import call_command
+
+        call_command("seed_level_one")
+        call_command("seed_level_two")
+
+        level1 = Nivel.objects.get(numero=1)
+        level2 = Nivel.objects.get(numero=2)
+        level1_progress = ProgresoNivel.objects.create(
+            jugador=self.user,
+            nivel=level1,
+            estado=ProgresoNivel.Estado.DISPONIBLE,
+        )
+
+        # Level 1 bag search accepts rendered blue suitcase point (0.50000, 0.61209)
+        bag_ex = level1.ejercicios.get(tipo=Ejercicio.Tipo.BUSCAR_OBJETOS)
+        bag_obj = bag_ex.busqueda_objetos.objetos.first()
+        wrong_bag = self.client.post(
+            reverse("submit-attempt"),
+            {
+                "ejercicio": str(bag_ex.ejercicio_id),
+                "objetos_encontrados": [{"objeto_id": str(bag_obj.objeto_id), "x": "0.50000", "y": "0.39732"}],
+            },
+            format="json",
+        )
+        self.assertEqual(wrong_bag.status_code, 201)
+        self.assertFalse(wrong_bag.data["completado"])
+
+        right_bag = self.client.post(
+            reverse("submit-attempt"),
+            {
+                "ejercicio": str(bag_ex.ejercicio_id),
+                "objetos_encontrados": [{"objeto_id": str(bag_obj.objeto_id), "x": "0.50000", "y": "0.61209"}],
+            },
+            format="json",
+        )
+        self.assertEqual(right_bag.status_code, 201)
+        self.assertTrue(right_bag.data["completado"])
+
+        level1_progress.estado = ProgresoNivel.Estado.COMPLETADO
+        level1_progress.save(update_fields=("estado",))
+        ProgresoNivel.objects.create(
+            jugador=self.user,
+            nivel=level2,
+            estado=ProgresoNivel.Estado.DISPONIBLE,
+        )
+
+        # Level 2 Activity 1: Passport object search (incorrect then correct)
+        passport_ex = level2.ejercicios.get(orden=1)
+        self.assertEqual(passport_ex.tipo, Ejercicio.Tipo.BUSCAR_OBJETOS)
+        passport_obj = passport_ex.busqueda_objetos.objetos.first()
+        res = self.client.post(
+            reverse("submit-attempt"),
+            {
+                "ejercicio": str(passport_ex.ejercicio_id),
+                "objetos_encontrados": [{"objeto_id": str(passport_obj.objeto_id), "x": "0.70000", "y": "0.50000"}],
+            },
+            format="json",
+        )
+        self.assertFalse(res.data["completado"])
+        res = self.client.post(
+            reverse("submit-attempt"),
+            {
+                "ejercicio": str(passport_ex.ejercicio_id),
+                "objetos_encontrados": [{"objeto_id": str(passport_obj.objeto_id), "x": "0.30000", "y": "0.50000"}],
+            },
+            format="json",
+        )
+        self.assertTrue(res.data["completado"])
+
+        # Level 2 Activity 2: Travelers & Countries matching (incorrect then correct)
+        matching_ex = level2.ejercicios.get(orden=2)
+        sentences = list(matching_ex.unir_lineas.enunciados.order_by("orden"))
+        wrong_pairs = [
+            {
+                "enunciado_union_id": str(s.enunciado_union_id),
+                "personaje": str(s.solucion.personaje_id),
+                "pais": str(sentences[(idx + 1) % len(sentences)].solucion.pais_id),
+            }
+            for idx, s in enumerate(sentences)
+        ]
+        res = self.client.post(
+            reverse("submit-attempt"),
+            {"ejercicio": str(matching_ex.ejercicio_id), "respuestas_union": wrong_pairs},
+            format="json",
+        )
+        self.assertFalse(res.data["completado"])
+
+        right_pairs = [
+            {
+                "enunciado_union_id": str(s.enunciado_union_id),
+                "personaje": str(s.solucion.personaje_id),
+                "pais": str(s.solucion.pais_id),
+            }
+            for s in sentences
+        ]
+        res = self.client.post(
+            reverse("submit-attempt"),
+            {"ejercicio": str(matching_ex.ejercicio_id), "respuestas_union": right_pairs},
+            format="json",
+        )
+        self.assertTrue(res.data["completado"])
+
+        # Level 2 Activity 3: Word search (incorrect then correct)
+        ws_ex = level2.ejercicios.get(orden=3)
+        words = list(ws_ex.sopa_letras.palabras.all())
+        res = self.client.post(
+            reverse("submit-attempt"),
+            {
+                "ejercicio": str(ws_ex.ejercicio_id),
+                "palabras_encontradas": [
+                    {
+                        "palabra_id": str(words[0].palabra_id),
+                        "fila_inicio": 1,
+                        "columna_inicio": 0,
+                        "fila_fin": 1,
+                        "columna_fin": 4,
+                    }
+                ],
+            },
+            format="json",
+        )
+        self.assertFalse(res.data["completado"])
+
+        res = self.client.post(
+            reverse("submit-attempt"),
+            {
+                "ejercicio": str(ws_ex.ejercicio_id),
+                "palabras_encontradas": [
+                    {
+                        "palabra_id": str(w.palabra_id),
+                        "fila_inicio": w.fila_inicio,
+                        "columna_inicio": w.columna_inicio,
+                        "fila_fin": w.fila_fin,
+                        "columna_fin": w.columna_fin,
+                    }
+                    for w in words
+                ],
+            },
+            format="json",
+        )
+        self.assertTrue(res.data["completado"])

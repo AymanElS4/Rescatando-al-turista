@@ -177,11 +177,17 @@ class ProgressService:
             incorrect_sentences = []
             for sentence in sentences:
                 answer = answers.get(sentence.pk)
-                if answer and (
-                    answer["personaje"] == sentence.solucion.personaje_id
-                    and answer["ocupacion"] == sentence.solucion.ocupacion_id
-                    and answer["lugar"] == sentence.solucion.lugar_id
-                ):
+                if not answer or answer["personaje"] != sentence.solucion.personaje_id:
+                    incorrect_sentences.append(sentence)
+                    continue
+                if sentence.solucion.pais_id is not None:
+                    matched = answer.get("pais") == sentence.solucion.pais_id
+                else:
+                    matched = (
+                        answer.get("ocupacion") == sentence.solucion.ocupacion_id
+                        and answer.get("lugar") == sentence.solucion.lugar_id
+                    )
+                if matched:
                     correct_count += 1
                 else:
                     incorrect_sentences.append(sentence)

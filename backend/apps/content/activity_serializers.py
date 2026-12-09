@@ -44,7 +44,17 @@ class SopaDeLetrasJugadorSerializer(serializers.ModelSerializer):
 class SolucionEnunciadoUnionSerializer(serializers.ModelSerializer):
     class Meta:
         model = SolucionEnunciadoUnion
-        fields = ("personaje", "ocupacion", "lugar", "explicacion_es")
+        fields = ("personaje", "ocupacion", "lugar", "pais", "explicacion_es")
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if data.get("pais") is None:
+            data.pop("pais", None)
+        if data.get("ocupacion") is None:
+            data.pop("ocupacion", None)
+        if data.get("lugar") is None:
+            data.pop("lugar", None)
+        return data
 
 
 class ElementoUnionSerializer(serializers.ModelSerializer):
@@ -195,8 +205,9 @@ class ElementoUnionInputSerializer(serializers.ModelSerializer):
 
 class SolucionInputSerializer(serializers.Serializer):
     personaje = serializers.UUIDField()
-    ocupacion = serializers.UUIDField()
-    lugar = serializers.UUIDField()
+    ocupacion = serializers.UUIDField(required=False, allow_null=True)
+    lugar = serializers.UUIDField(required=False, allow_null=True)
+    pais = serializers.UUIDField(required=False, allow_null=True)
     explicacion_es = serializers.CharField(required=False, allow_blank=True)
 
 
@@ -537,10 +548,18 @@ class EjercicioActivityAdminSerializer(serializers.ModelSerializer):
             item["elemento_id"]: item for item in elements if "elemento_id" in item
         }
         categories = {item["categoria"] for item in elements}
-        expected = set(ElementoUnion.Categoria.values)
-        if categories != expected:
+        triplet_categories = {
+            ElementoUnion.Categoria.PERSONAJE,
+            ElementoUnion.Categoria.OCUPACION,
+            ElementoUnion.Categoria.LUGAR,
+        }
+        country_pair_categories = {
+            ElementoUnion.Categoria.PERSONAJE,
+            ElementoUnion.Categoria.PAIS,
+        }
+        if categories not in (triplet_categories, country_pair_categories):
             raise serializers.ValidationError(
-                {"unir_lineas.elementos": "Debe haber elementos PERSONAJE, OCUPACION y LUGAR."}
+                {"unir_lineas.elementos": "Debe haber elementos PERSONAJE, OCUPACION y LUGAR, o bien PERSONAJE y PAIS."}
             )
 
         incoming_sentences = data.get("enunciados")
@@ -587,6 +606,7 @@ class EjercicioActivityAdminSerializer(serializers.ModelSerializer):
                                 "personaje": existing_solution.personaje_id,
                                 "ocupacion": existing_solution.ocupacion_id,
                                 "lugar": existing_solution.lugar_id,
+                                "pais": existing_solution.pais_id,
                                 "explicacion_es": existing_solution.explicacion_es,
                             }
                     merged.update(sentence_data)
@@ -611,6 +631,7 @@ class EjercicioActivityAdminSerializer(serializers.ModelSerializer):
                         "personaje": solution.personaje_id,
                         "ocupacion": solution.ocupacion_id,
                         "lugar": solution.lugar_id,
+                        "pais": solution.pais_id,
                         "explicacion_es": solution.explicacion_es,
                     }
                 sentences.append({
@@ -629,7 +650,7 @@ class EjercicioActivityAdminSerializer(serializers.ModelSerializer):
         allowed_audio_ids = {item["audio_id"] for item in submitted_audios if "audio_id" in item}
         if instance:
             allowed_audio_ids.update(instance.audios.values_list("audio_id", flat=True))
-        used_elements = {field: set() for field in ("personaje", "ocupacion", "lugar")}
+        used_elements = {field: set() for field in ("personaje", "ocupacion", "lugar", "pais")}
         for sentence in sentences:
             if sentence.get("audio") and sentence["audio"] not in allowed_audio_ids:
                 raise serializers.ValidationError(
@@ -640,21 +661,29 @@ class EjercicioActivityAdminSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(
                     {"unir_lineas.enunciados": "Cada enunciado debe tener una solución."}
                 )
+            if not solution.get("pais") and not (solution.get("ocupacion") and solution.get("lugar")):
+                raise serializers.ValidationError(
+                    {"unir_lineas.enunciados": "Cada solución debe indicar un país o bien ocupación y lugar."}
+                )
             for field, category in (
                 ("personaje", ElementoUnion.Categoria.PERSONAJE),
                 ("ocupacion", ElementoUnion.Categoria.OCUPACION),
                 ("lugar", ElementoUnion.Categoria.LUGAR),
+                ("pais", ElementoUnion.Categoria.PAIS),
             ):
-                element = elements_by_id.get(solution[field])
+                ref_id = solution.get(field)
+                if ref_id is None:
+                    continue
+                element = elements_by_id.get(ref_id)
                 if element is None or element["categoria"] != category:
                     raise serializers.ValidationError(
                         {"unir_lineas.enunciados": f"La referencia {field} no existe o tiene una categoría incorrecta."}
                     )
-                if solution[field] in used_elements[field]:
+                if ref_id in used_elements[field]:
                     raise serializers.ValidationError(
                         {"unir_lineas.enunciados": f"El elemento {field} ya está asociado a otro enunciado."}
                     )
-                used_elements[field].add(solution[field])
+                used_elements[field].add(ref_id)
         data["_effective_elements"] = elements
         data["_effective_sentences"] = sentences
 
@@ -750,8 +779,9 @@ class EjercicioActivityAdminSerializer(serializers.ModelSerializer):
             retained.append(sentence.pk)
             solution_values = {
                 "personaje_id": solution["personaje"],
-                "ocupacion_id": solution["ocupacion"],
-                "lugar_id": solution["lugar"],
+                "ocupacion_id": solution.get("ocupacion"),
+                "lugar_id": solution.get("lugar"),
+                "pais_id": solution.get("pais"),
                 "explicacion_es": solution.get("explicacion_es", ""),
             }
             SolucionEnunciadoUnion.objects.update_or_create(

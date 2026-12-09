@@ -10,10 +10,12 @@ export type ActivityModalType =
   | 'sentence_matching'
   | 'listening_speaking'
   | 'listening_speaking_cusco'
+  | 'level_two_activities'
   | 'module_complete';
 
 export type AirportZone = 'interior' | 'exterior_doors' | 'exterior_taxi';
 export type CameraShot = 'general' | 'medium';
+export type LevelTwoActivityStart = 'passport' | 'travelers' | 'word_search';
 
 const INITIAL_QUEST: Quest = {
   id: 'rescue_johns_bag',
@@ -86,6 +88,7 @@ export class QuestService {
   public suitcasesVisible = signal<boolean>(false);
   public hasFoundBackpack = signal<boolean>(false);
   public activeActivityModal = signal<ActivityModalType>('none');
+  public levelTwoStartActivity = signal<LevelTwoActivityStart>('passport');
   public activeDialogueNpcId = signal<string | null>(null);
   public activeDialogueNodeId = signal<string | null>(null);
   public pendingLevelSelectReturn = signal<boolean>(false);

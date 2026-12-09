@@ -114,6 +114,11 @@
       <app-sentence-matching-modal />
       <app-speaking-modal />
       <app-module-complete-modal />
+      <app-level-two-sequence
+        [open]="activeActivityModal() === 'level_two_activities'"
+        [startAt]="levelTwoStartActivity()"
+        (closed)="closeLevelTwoSequence()"
+      />
       <app-history-modal />
     </div>
   </section>

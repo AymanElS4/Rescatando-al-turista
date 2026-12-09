@@ -1,4 +1,16 @@
-import { Component, OnDestroy, computed, effect, inject } from '@angular/core';
+import {
+  Component,
+  EventEmitter,
+  HostListener,
+  Input,
+  OnChanges,
+  OnDestroy,
+  Output,
+  SimpleChanges,
+  computed,
+  effect,
+  inject,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { QuestService } from '../../services/quest.service';
 import { SpeechService } from '../../services/speech.service';
@@ -8,24 +20,29 @@ import { GameApiService } from '../../services/game-api.service';
 import { NPCS_DATA } from '../../data/npcs.data';
 import { DialogueNode, DialogueOption, NPCData } from '../../models/dialogue.models';
 import { EXTERIOR_ASSETS } from '../../utils/assets.constants';
+import type { LevelTwoDialogueLine } from '../../features/game/dialogues/level-two-dialogues';
 
 @Component({
   selector: 'app-dialogue-overlay',
   standalone: true,
   imports: [CommonModule],
   template: `
-    <div class="charla-backdrop" *ngIf="activeNpc() && currentNode()">
+    <div class="charla-backdrop" [class.embedded-dialogue]="embedded" *ngIf="hasDialogue()">
       <div class="charla-stage">
         <!-- Left Portrait Card (matches guiacharla.png & fueradeaueropuertocharla2.png) -->
         <div class="portrait-card">
           <img
+            *ngIf="currentPortraitSrc() as portrait; else portraitInitials"
             class="portrait-img"
-            [class.portrait-tourist]="currentNode()!.speakerType === 'tourist'"
-            [src]="portraitSrc()"
-            [alt]="currentNode()!.speaker"
+            [class.portrait-tourist]="isTouristSpeaker()"
+            [src]="portrait"
+            [alt]="currentSpeaker()"
           />
-          <span class="speaker-tag" [class.is-guide]="currentNode()!.speakerType === 'guide'">
-            {{ currentNode()!.speaker }}
+          <ng-template #portraitInitials>
+            <span class="portrait-initials" aria-hidden="true">{{ currentInitials() }}</span>
+          </ng-template>
+          <span class="speaker-tag" [class.is-guide]="isGuideSpeaker()">
+            {{ currentSpeaker() }}
           </span>
         </div>
 
@@ -35,7 +52,8 @@ import { EXTERIOR_ASSETS } from '../../utils/assets.constants';
             type="button"
             class="close-btn"
             title="Cerrar"
-            (click)="close()"
+            *ngIf="!isManualDialogue() || allowSkip"
+            (click)="isManualDialogue() ? skipManual() : close()"
           >
             ✕
           </button>
@@ -45,7 +63,7 @@ import { EXTERIOR_ASSETS } from '../../utils/assets.constants';
             type="button"
             class="audio-speaker-btn"
             title="Escuchar audio en inglés"
-            (click)="listen(currentNode()!.englishSnippet || currentNode()!.text)"
+            (click)="listen(currentText())"
           >
             <svg viewBox="0 0 24 24" class="speaker-svg" aria-hidden="true">
               <path
@@ -57,16 +75,16 @@ import { EXTERIOR_ASSETS } from '../../utils/assets.constants';
 
           <!-- Dialogue Text -->
           <div class="speech-content">
-            <p class="speech-text">{{ currentNode()!.text }}</p>
+            <p class="speech-text">{{ currentText() }}</p>
           </div>
 
           <!-- Single-option Next Arrow (▶) matching mockup -->
           <button
-            *ngIf="currentNode()!.options.length === 1"
+            *ngIf="isManualDialogue() || currentNode()?.options?.length === 1"
             type="button"
             class="next-arrow-btn"
-            [title]="currentNode()!.options[0].text"
-            (click)="selectOption(currentNode()!.options[0])"
+            [title]="isManualDialogue() ? (isLastManualLine() ? finishLabel : 'Continuar') : currentNode()!.options[0].text"
+            (click)="isManualDialogue() ? advanceManual() : selectOption(currentNode()!.options[0])"
           >
             <svg viewBox="0 0 24 24" class="arrow-svg" aria-hidden="true">
               <path fill="currentColor" d="M8 5v14l11-7z" />
@@ -74,7 +92,7 @@ import { EXTERIOR_ASSETS } from '../../utils/assets.constants';
           </button>
 
           <!-- Multi-option fallback -->
-          <div class="multi-options" *ngIf="currentNode()!.options.length > 1">
+          <div class="multi-options" *ngIf="!isManualDialogue() && currentNode() && currentNode()!.options.length > 1">
             <button
               *ngFor="let opt of currentNode()!.options"
               type="button"
@@ -89,6 +107,10 @@ import { EXTERIOR_ASSETS } from '../../utils/assets.constants';
     </div>
   `,
   styles: [`
+    :host {
+      display: block;
+    }
+
     .charla-backdrop {
       position: absolute;
       inset: 0;
@@ -99,6 +121,19 @@ import { EXTERIOR_ASSETS } from '../../utils/assets.constants';
       padding: 14px 20px 16px;
       pointer-events: auto;
       background: linear-gradient(180deg, rgba(15, 23, 42, 0) 45%, rgba(15, 23, 42, 0.32) 100%);
+    }
+
+    .charla-backdrop.embedded-dialogue {
+      position: relative;
+      inset: auto;
+      z-index: 1;
+      padding: 8px 0 12px;
+      background: none;
+    }
+
+    .embedded-dialogue .portrait-card {
+      width: clamp(90px, 18vw, 140px);
+      margin: 0 -28px 24px 0;
     }
 
     .charla-stage {
@@ -139,6 +174,16 @@ import { EXTERIOR_ASSETS } from '../../utils/assets.constants';
         height: 112%;
         object-position: center 22%;
       }
+    }
+
+    .portrait-initials {
+      display: grid;
+      width: 100%;
+      height: 100%;
+      place-items: center;
+      color: #9a3412;
+      font-size: clamp(42px, 8vw, 72px);
+      font-weight: 900;
     }
 
     .speaker-tag {
@@ -328,7 +373,7 @@ import { EXTERIOR_ASSETS } from '../../utils/assets.constants';
     }
   `]
 })
-export class DialogueOverlayComponent implements OnDestroy {
+export class DialogueOverlayComponent implements OnChanges, OnDestroy {
   private questService = inject(QuestService);
   private speech = inject(SpeechService);
   private audio = inject(AudioSynthesisService);
@@ -336,6 +381,13 @@ export class DialogueOverlayComponent implements OnDestroy {
   private gameApi = inject(GameApiService);
 
   private lastRenderedNodeKey = '';
+  private manualLineIndex = 0;
+
+  @Input() lines: readonly LevelTwoDialogueLine[] | null = null;
+  @Input() embedded = false;
+  @Input() finishLabel = 'Continuar';
+  @Input() allowSkip = true;
+  @Output() completed = new EventEmitter<void>();
 
   public activeNpc = computed<NPCData | null>(() => {
     const id = this.questService.activeDialogueNpcId();
@@ -359,6 +411,57 @@ export class DialogueOverlayComponent implements OnDestroy {
     return EXTERIOR_ASSETS.guiaPortrait;
   });
 
+  public isManualDialogue(): boolean {
+    return this.lines !== null;
+  }
+
+  public manualLine(): LevelTwoDialogueLine | null {
+    return this.lines?.[this.manualLineIndex] ?? null;
+  }
+
+  public hasDialogue(): boolean {
+    return Boolean(this.manualLine() || (this.activeNpc() && this.currentNode()));
+  }
+
+  public currentSpeaker(): string {
+    return this.manualLine()?.speaker ?? this.currentNode()?.speaker ?? '';
+  }
+
+  public currentText(): string {
+    return this.manualLine()?.text ?? this.currentNode()?.text ?? '';
+  }
+
+  public currentPortraitSrc(): string {
+    const line = this.manualLine();
+    if (line) {
+      return line.portraitUrl ?? (line.speaker === 'Turista' ? EXTERIOR_ASSETS.turistaPortrait : '');
+    }
+    return this.portraitSrc();
+  }
+
+  public currentInitials(): string {
+    const line = this.manualLine();
+    return line?.initials ?? this.currentSpeaker().charAt(0);
+  }
+
+  public isTouristSpeaker(): boolean {
+    const line = this.manualLine();
+    return line
+      ? line.speaker === 'Turista' || Boolean(line.portraitUrl)
+      : this.currentNode()?.speakerType === 'tourist';
+  }
+
+  public isGuideSpeaker(): boolean {
+    const line = this.manualLine();
+    return line
+      ? line.speaker !== 'Turista' && !line.portraitUrl
+      : this.currentNode()?.speakerType === 'guide';
+  }
+
+  public isLastManualLine(): boolean {
+    return this.manualLineIndex >= (this.lines?.length ?? 0) - 1;
+  }
+
   constructor() {
     effect(() => {
       const node = this.currentNode();
@@ -378,8 +481,39 @@ export class DialogueOverlayComponent implements OnDestroy {
     });
   }
 
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['lines'] && this.lines?.length) {
+      this.manualLineIndex = 0;
+      this.speakManualLine();
+    }
+  }
+
+  @HostListener('keydown.escape', ['$event'])
+  onEscape(event: Event): void {
+    if (this.isManualDialogue() && this.allowSkip) {
+      event.stopPropagation();
+      this.skipManual();
+    }
+  }
+
   public listen(snippet: string): void {
     this.speech.speak(snippet);
+  }
+
+  public advanceManual(): void {
+    if (!this.manualLine()) return;
+    this.audio.playClick();
+    if (!this.isLastManualLine()) {
+      this.manualLineIndex++;
+      this.speakManualLine();
+      return;
+    }
+    this.completed.emit();
+  }
+
+  public skipManual(): void {
+    this.audio.playClick();
+    this.completed.emit();
   }
 
   public selectOption(opt: DialogueOption): void {
@@ -463,6 +597,15 @@ export class DialogueOverlayComponent implements OnDestroy {
       attempt.completado &&
       (!resetAt || Date.parse(attempt.fecha_hora) > resetAt),
     );
+  }
+
+  private speakManualLine(): void {
+    const line = this.manualLine();
+    if (!line) return;
+    this.audio.playDialogueBlip();
+    if (this.gameService.settings().soundEnabled) {
+      this.speech.speak(line.text);
+    }
   }
 
   ngOnDestroy(): void {}

@@ -206,6 +206,7 @@ class ElementoUnion(models.Model):
         PERSONAJE = "PERSONAJE", "Personaje"
         OCUPACION = "OCUPACION", "Ocupación"
         LUGAR = "LUGAR", "Lugar"
+        PAIS = "PAIS", "País"
 
     elemento_id = models.UUIDField(primary_key=True,
                                    default=uuid.uuid4,
@@ -244,10 +245,19 @@ class SolucionEnunciadoUnion(models.Model):
                                      related_name="solucion_como_personaje")
     ocupacion = models.OneToOneField(ElementoUnion,
                                      on_delete=models.CASCADE,
+                                     null=True,
+                                     blank=True,
                                      related_name="solucion_como_ocupacion")
     lugar = models.OneToOneField(ElementoUnion,
                                  on_delete=models.CASCADE,
+                                 null=True,
+                                 blank=True,
                                  related_name="solucion_como_lugar")
+    pais = models.OneToOneField(ElementoUnion,
+                                on_delete=models.CASCADE,
+                                null=True,
+                                blank=True,
+                                related_name="solucion_como_pais")
     explicacion_es = models.TextField(blank=True)
 
     def clean(self):
@@ -256,13 +266,23 @@ class SolucionEnunciadoUnion(models.Model):
         if not self.enunciado_id:
             return
 
+        has_occupation_and_place = bool(self.ocupacion_id and self.lugar_id)
+        has_country = bool(self.pais_id)
+        if not has_country and not has_occupation_and_place:
+            raise ValidationError(
+                "La solución debe incluir un país o bien ocupación y lugar."
+            )
+
         elementos = [
             (self.personaje, ElementoUnion.Categoria.PERSONAJE),
             (self.ocupacion, ElementoUnion.Categoria.OCUPACION),
             (self.lugar, ElementoUnion.Categoria.LUGAR),
+            (self.pais, ElementoUnion.Categoria.PAIS),
         ]
 
         for elemento, categoria in elementos:
+            if elemento is None:
+                continue
             if elemento.categoria != categoria:
                 raise ValidationError(
                     f"El elemento debe pertenecer a la categoría {categoria}."

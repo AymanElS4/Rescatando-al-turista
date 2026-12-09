@@ -2,9 +2,11 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { QuestService } from '../../services/quest.service';
+import { HttpClient } from '@angular/common/http';
 import {
   BackendAttempt,
   BackendExercise,
+  BackendProgress,
   GameApiService,
   ExerciseType,
 } from '../../services/game-api.service';
@@ -165,5 +167,95 @@ describe('PhaserGameComponent', () => {
       fecha_hora: '2025-12-31T23:59:00Z',
     }]);
     expect(gameApi.getIncompletePrerequisite('SOPA_DE_LETRAS')?.ejercicio_id).toBe('bag');
+  });
+
+  it('gates Level 2 activities by completed exercises in the current run', () => {
+    const gameApi = TestBed.inject(GameApiService);
+    const exercise = (id: string, type: ExerciseType, order: number): BackendExercise => ({
+      ejercicio_id: id,
+      tipo: type,
+      orden: order,
+      enunciado: id,
+      frases_objetivo: [],
+      recompensa_soles: 0,
+      instruccion: '',
+      obligatorio: true,
+      contenido: [],
+      idioma: 'en',
+      introduccion_titulo: '',
+      introduccion_contenido: '',
+      objetivo_aprendizaje: '',
+      introduccion_recurso_visual: '',
+      opciones: [],
+      audios: [],
+    });
+    const passport = exercise('passport', 'BUSCAR_OBJETOS', 1);
+    const travelers = exercise('travelers', 'UNIR_CON_LINEAS', 2);
+    const wordSearch = exercise('word-search', 'SOPA_DE_LETRAS', 3);
+    const progress: BackendProgress = {
+      progreso_id: 'progress-2',
+      nivel: 'level-2',
+      nivel_titulo: 'Nivel 2',
+      estado: 'EN_PROGRESO',
+      fecha_inicio: null,
+      fecha_finalizacion: null,
+      fecha_reinicio: '2026-01-01T00:00:00Z',
+      ejercicios_completados: 0,
+      ejercicios_totales: 3,
+    };
+    gameApi.levelTwo.set({
+      nivel_id: 'level-2',
+      numero: 2,
+      titulo: 'Nivel 2',
+      descripcion: '',
+      ejercicios: [passport, travelers, wordSearch],
+    });
+    gameApi.progresses.set([progress]);
+
+    expect(gameApi.getIncompleteLevelTwoPrerequisite('UNIR_CON_LINEAS')?.ejercicio_id).toBe('passport');
+    expect(gameApi.getIncompleteLevelTwoPrerequisite('SOPA_DE_LETRAS')?.ejercicio_id).toBe('passport');
+
+    gameApi.attempts.set([{
+      intento_id: 'attempt-passport',
+      ejercicio: 'passport',
+      tipo_intento: 'BUSCAR_OBJETOS',
+      fecha_hora: '2026-01-02T00:00:00Z',
+      completado: true,
+      es_correcto: true,
+      puntuacion: 100,
+      estado_sincronizacion: 'SINCRONIZADO',
+      retroalimentaciones: [],
+    }]);
+    expect(gameApi.getIncompleteLevelTwoPrerequisite('UNIR_CON_LINEAS')).toBeNull();
+    expect(gameApi.getIncompleteLevelTwoPrerequisite('SOPA_DE_LETRAS')?.ejercicio_id).toBe('travelers');
+  });
+
+  it('reuses an existing Level 2 progress instead of posting another start request', () => {
+    const gameApi = TestBed.inject(GameApiService);
+    const progress: BackendProgress = {
+      progreso_id: 'progress-2',
+      nivel: 'level-2',
+      nivel_titulo: 'Nivel 2',
+      estado: 'EN_PROGRESO',
+      fecha_inicio: null,
+      fecha_finalizacion: null,
+      ejercicios_completados: 0,
+      ejercicios_totales: 3,
+    };
+    gameApi.levelTwo.set({
+      nivel_id: 'level-2',
+      numero: 2,
+      titulo: 'Nivel 2',
+      descripcion: '',
+      ejercicios: [],
+    });
+    gameApi.progresses.set([progress]);
+    const post = vi.spyOn(TestBed.inject(HttpClient), 'post');
+    let result: BackendProgress | undefined;
+
+    gameApi.startLevelTwo().subscribe((value) => result = value);
+
+    expect(result).toEqual(progress);
+    expect(post).not.toHaveBeenCalled();
   });
 });

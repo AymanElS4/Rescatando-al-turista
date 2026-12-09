@@ -63,8 +63,9 @@ class OfflineValidationPackageSerializer(serializers.ModelSerializer):
                     {
                         "enunciado_union_id": str(sentence.enunciado_union_id),
                         "personaje": str(sentence.solucion.personaje_id),
-                        "ocupacion": str(sentence.solucion.ocupacion_id),
-                        "lugar": str(sentence.solucion.lugar_id),
+                        **({"ocupacion": str(sentence.solucion.ocupacion_id)} if sentence.solucion.ocupacion_id else {}),
+                        **({"lugar": str(sentence.solucion.lugar_id)} if sentence.solucion.lugar_id else {}),
+                        **({"pais": str(sentence.solucion.pais_id)} if sentence.solucion.pais_id else {}),
                     }
                     for sentence in exercise.unir_lineas.enunciados.all()
                 ]

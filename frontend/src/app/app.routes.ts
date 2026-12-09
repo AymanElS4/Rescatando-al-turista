@@ -25,6 +25,14 @@ export const routes: Routes = [
         (component) => component.SettingsComponent,
       ),
   },
+  {
+    path: 'nivel-2-preview',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/level-two-preview/level-two-preview.component').then(
+        (component) => component.LevelTwoPreviewComponent,
+      ),
+  },
   { path: '', pathMatch: 'full', redirectTo: 'login' },
   { path: '**', redirectTo: 'login' },
 ];

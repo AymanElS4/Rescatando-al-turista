@@ -1,6 +1,19 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
-import { Observable, TimeoutError, catchError, forkJoin, map, switchMap, tap, timeout, throwError } from 'rxjs';
+import {
+  Observable,
+  TimeoutError,
+  catchError,
+  finalize,
+  forkJoin,
+  map,
+  of,
+  shareReplay,
+  switchMap,
+  tap,
+  timeout,
+  throwError,
+} from 'rxjs';
 import { environment } from '../../environments/environment';
 import { ActivityHistoryItem, ActivityType, CompletedLevelRecord } from '../models/game.models';
 import { GameService } from './game.service';
@@ -75,7 +88,7 @@ export interface BackendExercise {
     }>;
     elementos: Array<{
       elemento_id: string;
-      categoria: 'PERSONAJE' | 'OCUPACION' | 'LUGAR';
+      categoria: 'PERSONAJE' | 'OCUPACION' | 'LUGAR' | 'PAIS';
       contenido: string;
       traduccion: string;
       recurso_visual: string;
@@ -200,8 +213,9 @@ export interface AttemptSubmission {
   respuestas_union?: Array<{
     enunciado_union_id: string;
     personaje: string;
-    ocupacion: string;
-    lugar: string;
+    ocupacion?: string | null;
+    lugar?: string | null;
+    pais?: string | null;
   }>;
   objetos_encontrados?: Array<{
     objeto_id: string;
@@ -225,6 +239,7 @@ export class GameApiService {
   private readonly questService = inject(QuestService);
 
   readonly level = signal<BackendLevelDetail | null>(null);
+  readonly levelTwo = signal<BackendLevelDetail | null>(null);
   readonly progress = signal<BackendProgress | null>(null);
   readonly progresses = signal<BackendProgress[]>([]);
   readonly levels = signal<BackendLevel[]>([]);
@@ -234,6 +249,8 @@ export class GameApiService {
   readonly shop = signal<BackendShop[]>([]);
   readonly loading = signal(false);
   readonly loadError = signal<string | null>(null);
+
+  private levelTwoDataRequest?: Observable<BackendLevelDetail>;
 
   loadGameData(): Observable<void> {
     this.loading.set(true);
@@ -309,6 +326,44 @@ export class GameApiService {
     return exercises.find((exercise) => exercise.tipo === type && (order === undefined || exercise.orden === order)) ?? null;
   }
 
+  loadLevelTwoData(): Observable<BackendLevelDetail> {
+    const cachedLevel = this.levelTwo();
+    if (cachedLevel) {
+      return of(cachedLevel);
+    }
+    if (this.levelTwoDataRequest) {
+      return this.levelTwoDataRequest;
+    }
+
+    const knownLevels = this.levels();
+    const levelsRequest = knownLevels.length
+      ? of(knownLevels)
+      : this.http.get<ApiCollection<BackendLevel> | BackendLevel[]>(`${this.apiUrl}/content/levels/`).pipe(
+        map((response) => this.asArray(response)),
+      );
+    this.levelTwoDataRequest = levelsRequest.pipe(
+      switchMap((levels) => {
+        const levelTwo = levels.find((item) => item.numero === 2);
+        if (!levelTwo) {
+          return throwError(() => new Error('El backend no tiene contenido para el nivel 2.'));
+        }
+        return this.http.get<BackendLevelDetail>(`${this.apiUrl}/content/levels/${levelTwo.nivel_id}/`).pipe(
+          tap((detail) => this.levelTwo.set(detail)),
+        );
+      }),
+      finalize(() => {
+        this.levelTwoDataRequest = undefined;
+      }),
+      shareReplay({ bufferSize: 1, refCount: false }),
+    );
+    return this.levelTwoDataRequest;
+  }
+
+  levelTwoExerciseByType(type: ExerciseType, order?: number): BackendExercise | null {
+    const exercises = this.levelTwo()?.ejercicios ?? [];
+    return exercises.find((exercise) => exercise.tipo === type && (order === undefined || exercise.orden === order)) ?? null;
+  }
+
   getIncompletePrerequisite(type: ExerciseType): BackendExercise | null {
     const target = this.exerciseByType(type);
     const level = this.level();
@@ -317,6 +372,30 @@ export class GameApiService {
     }
 
     const resetAtValue = this.progress()?.fecha_reinicio;
+    const resetAt = resetAtValue ? Date.parse(resetAtValue) : 0;
+    const completedExerciseIds = new Set(
+      this.attempts()
+        .filter((attempt) =>
+          attempt.completado &&
+          (!resetAt || Date.parse(attempt.fecha_hora) > resetAt),
+        )
+        .map((attempt) => attempt.ejercicio),
+    );
+    return level.ejercicios
+      .filter((exercise) => exercise.obligatorio && exercise.orden < target.orden)
+      .sort((left, right) => left.orden - right.orden)
+      .find((exercise) => !completedExerciseIds.has(exercise.ejercicio_id)) ?? null;
+  }
+
+  getIncompleteLevelTwoPrerequisite(type: ExerciseType): BackendExercise | null {
+    const target = this.levelTwoExerciseByType(type);
+    const level = this.levelTwo();
+    if (!target || !level) {
+      return null;
+    }
+
+    const progress = this.progresses().find((item) => item.nivel === level.nivel_id);
+    const resetAtValue = progress?.fecha_reinicio;
     const resetAt = resetAtValue ? Date.parse(resetAtValue) : 0;
     const completedExerciseIds = new Set(
       this.attempts()
@@ -343,6 +422,43 @@ export class GameApiService {
         ]);
         this.syncFrontendState();
       }),
+    );
+  }
+
+  startLevelTwo(): Observable<BackendProgress> {
+    const levelId = this.levelTwo()?.nivel_id;
+    if (!levelId) {
+      return throwError(() => new Error('El nivel 2 no está cargado desde el backend.'));
+    }
+
+    const existingProgress = this.progresses().find((progress) => progress.nivel === levelId);
+    if (existingProgress?.estado === 'EN_PROGRESO' || existingProgress?.estado === 'COMPLETADO') {
+      return of(existingProgress);
+    }
+
+    return this.http.post<BackendProgress>(`${this.apiUrl}/progress/levels/${levelId}/start/`, {}).pipe(
+      tap((progress) => this.progresses.update((items) => [
+        progress,
+        ...items.filter((item) => item.nivel !== progress.nivel),
+      ])),
+    );
+  }
+
+  resetLevelTwo(): Observable<BackendProgress> {
+    const levelId = this.levelTwo()?.nivel_id;
+    if (!levelId) {
+      return throwError(() => new Error('El nivel 2 no está cargado desde el backend.'));
+    }
+
+    return this.http.post<{
+      reinicio: { fecha_reinicio: string };
+      progreso: BackendProgress;
+    }>(`${this.apiUrl}/progress/levels/${levelId}/reset/`, {}).pipe(
+      map((response) => ({ ...response.progreso, fecha_reinicio: response.reinicio.fecha_reinicio })),
+      tap((progress) => this.progresses.update((items) => [
+        progress,
+        ...items.filter((item) => item.nivel !== progress.nivel),
+      ])),
     );
   }
 

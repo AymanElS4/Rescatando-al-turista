@@ -20,6 +20,8 @@ import { SentenceMatchingModalComponent } from "../../activities/sentence-matchi
 import { SpeakingModalComponent } from "../../activities/speaking/speaking.component";
 import { ModuleCompleteModalComponent } from "../../activities/module-complete/module-complete.component";
 import { HistoryModalComponent } from "../../layout/history-modal/history-modal.component";
+import { LevelTwoSequenceComponent } from "../../activities/level-two/level-two-sequence.component";
+import { LevelTwoScene } from "../../game/scenes/level-two.scene";
 
 type DirectionKey = "up" | "down" | "left" | "right";
 
@@ -36,6 +38,7 @@ type DirectionKey = "up" | "down" | "left" | "right";
     SpeakingModalComponent,
     ModuleCompleteModalComponent,
     HistoryModalComponent,
+    LevelTwoSequenceComponent,
   ],
   templateUrl: "./game.html",
   styleUrl: "./game.scss",
@@ -54,9 +57,12 @@ export class PhaserGameComponent implements AfterViewInit, OnDestroy {
 
   private game?: Phaser.Game;
   private airportScene?: AirportScene;
+  private levelTwoScene?: LevelTwoScene;
 
   protected readonly inAirportGameplay = this.questService.inAirportGameplay;
   protected readonly nearbyInteractTarget = this.questService.nearbyInteractTarget;
+  protected readonly activeActivityModal = this.questService.activeActivityModal;
+  protected readonly levelTwoStartActivity = this.questService.levelTwoStartActivity;
   protected readonly isAnyModalOpen = computed(
     () =>
       this.questService.activeDialogueNpcId() !== null ||
@@ -94,6 +100,9 @@ export class PhaserGameComponent implements AfterViewInit, OnDestroy {
     if (this.airportScene) {
       this.airportScene.virtualInput[dir] = active;
     }
+    if (this.levelTwoScene) {
+      this.levelTwoScene.virtualInput[dir] = active;
+    }
   }
 
   releaseAllDirections(): void {
@@ -102,11 +111,18 @@ export class PhaserGameComponent implements AfterViewInit, OnDestroy {
       if (this.airportScene) {
         this.airportScene.virtualInput[dir] = false;
       }
+      if (this.levelTwoScene) {
+        this.levelTwoScene.virtualInput[dir] = false;
+      }
     });
   }
 
   onMobileInteract(event?: Event): void {
     event?.preventDefault();
+    if (this.game?.scene?.isActive?.('LevelTwoScene')) {
+      this.levelTwoScene?.triggerMobileInteract();
+      return;
+    }
     this.airportScene?.triggerMobileInteract();
   }
 
@@ -137,6 +153,7 @@ export class PhaserGameComponent implements AfterViewInit, OnDestroy {
       this.gameService,
       this.gameApi,
     );
+    this.levelTwoScene = new LevelTwoScene(this.questService, this.gameService, this.gameApi);
     this.game = new Phaser.Game({
       type: Phaser.AUTO,
       width: 960,
@@ -160,6 +177,7 @@ export class PhaserGameComponent implements AfterViewInit, OnDestroy {
         new LevelSelectScene(this.questService, this.gameService, this.gameApi),
         LoadingScene,
         this.airportScene,
+        this.levelTwoScene,
       ],
     });
     this.game.events.once("ready", () => this.applyAudioSettings());
@@ -180,5 +198,9 @@ export class PhaserGameComponent implements AfterViewInit, OnDestroy {
     const preferences = this.gameSettings.preferences();
     sound.mute = !preferences.soundEnabled;
     sound.volume = preferences.sfxVolume;
+  }
+
+  protected closeLevelTwoSequence(): void {
+    this.questService.activeActivityModal.set('none');
   }
 }

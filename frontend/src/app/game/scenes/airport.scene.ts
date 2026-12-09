@@ -6,7 +6,8 @@ import { GameService } from '../../services/game.service';
 import { ExerciseType, GameApiService } from '../../services/game-api.service';
 import { NPCS_DATA } from '../../data/npcs.data';
 import { SUITCASES_DATA, SuitcaseItem } from '../../data/suitcases.data';
-import { EXTERIOR_ASSETS } from '../../utils/assets.constants';
+import { EXTERIOR_ASSETS, GAME_HUD_ASSETS } from '../../utils/assets.constants';
+import { normalizeLogicalPoint } from '../../utils/coordinate.utils';
 
 export class AirportScene extends Phaser.Scene {
   private playerSprite!: Phaser.Physics.Arcade.Sprite;
@@ -78,15 +79,16 @@ export class AirportScene extends Phaser.Scene {
 
   preload(): void {
     const basePath = '/assets/nivel 1 fondo 1 pngs';
+    const characterPath = '/assets/characters';
 
     // Interior Background & Props
     this.load.image('fondo_aeropuerto', `${basePath}/fondoaeropuerto.png`);
-    this.load.image('btn_retroceder', `${basePath}/botonretroceder.png`);
-    this.load.image('btn_menu_nivel1', `${basePath}/botonmenunivel1.png`);
-    this.load.image('btn_pausa', `${basePath}/botonpausa.png`);
-    this.load.image('act_1', `${basePath}/encabezadoactividad1.png`);
-    this.load.image('act_2', `${basePath}/encabezadoactividad2.png`);
-    this.load.image('act_3', `${basePath}/encabezadoactividad3.png`);
+    this.load.image('btn_retroceder', GAME_HUD_ASSETS.backButton);
+    this.load.image('btn_menu_nivel1', GAME_HUD_ASSETS.activityMenuButton);
+    this.load.image('btn_pausa', GAME_HUD_ASSETS.pauseButton);
+    this.load.image('act_1', GAME_HUD_ASSETS.activity1);
+    this.load.image('act_2', GAME_HUD_ASSETS.activity2);
+    this.load.image('act_3', GAME_HUD_ASSETS.activity3);
     this.load.image('act_4', `${basePath}/encabezadoactividad4.png`);
     this.load.image('letrero_superior', `${basePath}/letrero superior aeropuerto.png`);
     this.load.image('letrero_vuelos', `${basePath}/letrerodevuelos.png`);
@@ -106,7 +108,7 @@ export class AirportScene extends Phaser.Scene {
     this.load.image('btn_continue', EXTERIOR_ASSETS.continueBtn);
 
     // Character Sprites
-    this.load.image('hero_guia', `${basePath}/guia.png`);
+    this.load.image('hero_guia', `${characterPath}/guia.png`);
 
     // NPCs
     this.load.image('npc_turista', `${basePath}/turista.png`);
@@ -700,13 +702,24 @@ export class AirportScene extends Phaser.Scene {
       this.questService.openDialogue('john', nodeId);
     }
 
+    const container = this.suitcaseSprites.get(bag.id);
+    const renderedPos = container
+      ? { x: container.x, y: container.y }
+      : { x: bag.x, y: bag.y };
+    const normalizedPoint = normalizeLogicalPoint(
+      renderedPos.x,
+      renderedPos.y,
+      this.scale.width,
+      this.scale.height,
+    );
+
     this.isSubmittingBag = true;
     this.gameApi.submitAttempt({
       ejercicio: exercise.ejercicio_id,
       objetos_encontrados: [{
         objeto_id: target.objeto_id,
-        x: Number((bag.x / this.scale.width).toFixed(5)),
-        y: Number((bag.y / this.scale.height).toFixed(5)),
+        x: normalizedPoint.x,
+        y: normalizedPoint.y,
       }],
     }).subscribe({
       next: (attempt) => {
