@@ -44,7 +44,7 @@ htmlcov/
 Thumbs.db
 
 # Modelos de IA
-models/
+
 *.onnx
 *.pt
 *.pth
