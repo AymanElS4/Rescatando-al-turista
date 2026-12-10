@@ -27,6 +27,7 @@ __pycache__/
 # Archivos de Django
 db.sqlite3
 media/
+staticfiles/
 postgres
 migration-data.json
 
@@ -43,8 +44,8 @@ htmlcov/
 .DS_Store
 Thumbs.db
 
-# Modelos de IA
-models/
+# Modelo de IA descargado para el backend
+/backend/models/
 *.onnx
 *.pt
 *.pth

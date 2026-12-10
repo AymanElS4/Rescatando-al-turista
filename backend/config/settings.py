@@ -12,6 +12,9 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 import os
 from pathlib import Path
 from datetime import timedelta
+from urllib.parse import parse_qs, unquote, urlsplit
+
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -22,13 +25,57 @@ load_dotenv(BASE_DIR / ".env")
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "django-insecure-development-only")
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+def _env_bool(name, default):
+    value = os.getenv(name)
+    if value is None:
+        return default
 
-ALLOWED_HOSTS = []
+    normalized = value.strip().lower()
+    if normalized in {"1", "true", "yes", "on"}:
+        return True
+    if normalized in {"0", "false", "no", "off"}:
+        return False
+    raise ImproperlyConfigured(f"{name} debe ser un valor booleano.")
+
+
+def _env_list(name, default=()):
+    value = os.getenv(name)
+    if value is None:
+        return list(default)
+    return [item.strip() for item in value.split(",") if item.strip()]
+
+
+DEBUG = _env_bool(
+    "DJANGO_DEBUG",
+    default=not bool(os.getenv("RAILWAY_ENVIRONMENT")),
+)
+
+SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "").strip()
+if not SECRET_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured(
+            "DJANGO_SECRET_KEY es obligatorio cuando DJANGO_DEBUG=False."
+        )
+    SECRET_KEY = "django-insecure-development-only"
+
+LOCAL_FRONTEND_ORIGINS = (
+    "http://localhost:4200",
+    "http://127.0.0.1:4200",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+)
+ALLOWED_HOSTS = _env_list(
+    "DJANGO_ALLOWED_HOSTS",
+    ("localhost", "127.0.0.1") if DEBUG else (),
+)
+RAILWAY_PUBLIC_DOMAIN = os.getenv("RAILWAY_PUBLIC_DOMAIN", "").strip()
+if RAILWAY_PUBLIC_DOMAIN and RAILWAY_PUBLIC_DOMAIN not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(RAILWAY_PUBLIC_DOMAIN)
+if not DEBUG and (not ALLOWED_HOSTS or "*" in ALLOWED_HOSTS):
+    raise ImproperlyConfigured(
+        "Configura DJANGO_ALLOWED_HOSTS con los dominios permitidos."
+    )
 
 
 # Application definition
@@ -55,6 +102,7 @@ AUTH_USER_MODEL = 'accounts.User'
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -97,13 +145,27 @@ REST_FRAMEWORK = {
     "PAGE_SIZE": 20,
 }
 
-CORS_ALLOWED_ORIGINS = [
-    x.strip() for x in os.getenv(
-        "CORS_ALLOWED_ORIGINS",
-        "http://localhost:4200,http://127.0.0.1:4200,"
-        "http://localhost:5173,http://127.0.0.1:5173"
-    ).split(",") if x.strip()
-]
+CORS_ALLOWED_ORIGINS = _env_list(
+    "CORS_ALLOWED_ORIGINS",
+    LOCAL_FRONTEND_ORIGINS if DEBUG else (),
+)
+if not DEBUG and not CORS_ALLOWED_ORIGINS:
+    raise ImproperlyConfigured(
+        "Configura CORS_ALLOWED_ORIGINS con el origen del frontend."
+    )
+CSRF_TRUSTED_ORIGINS = _env_list(
+    "CSRF_TRUSTED_ORIGINS",
+    LOCAL_FRONTEND_ORIGINS if DEBUG else (),
+)
+
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+SECURE_SSL_REDIRECT = _env_bool("SECURE_SSL_REDIRECT", default=not DEBUG)
+SECURE_HSTS_SECONDS = int(
+    os.getenv("SECURE_HSTS_SECONDS", "31536000" if not DEBUG else "0")
+)
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+SECURE_CONTENT_TYPE_NOSNIFF = True
 
 WSGI_APPLICATION = 'config.wsgi.application'
 ASGI_APPLICATION = "config.asgi.application"
@@ -111,8 +173,49 @@ ASGI_APPLICATION = "config.asgi.application"
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
+
+def _postgres_database_from_url(database_url):
+    try:
+        parsed_url = urlsplit(database_url)
+        port = parsed_url.port or 5432
+    except ValueError as error:
+        raise ImproperlyConfigured(
+            "DATABASE_URL debe ser una URL PostgreSQL válida."
+        ) from error
+
+    if (
+        parsed_url.scheme not in {"postgres", "postgresql"}
+        or not parsed_url.hostname
+        or not parsed_url.username
+        or not parsed_url.path.strip("/")
+    ):
+        raise ImproperlyConfigured(
+            "DATABASE_URL debe incluir usuario, host y nombre de base de datos."
+        )
+
+    query = parse_qs(parsed_url.query)
+    return {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": unquote(parsed_url.path.lstrip("/")),
+        "USER": unquote(parsed_url.username),
+        "PASSWORD": unquote(parsed_url.password or ""),
+        "HOST": parsed_url.hostname,
+        "PORT": port,
+        "CONN_MAX_AGE": 0,
+        "OPTIONS": {
+            "sslmode": os.getenv(
+                "DB_SSLMODE",
+                query.get("sslmode", ["require"])[-1],
+            ),
+        },
+    }
+
+
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 DB_ENGINE = os.getenv("DB_ENGINE", "sqlite").lower()
-if DB_ENGINE in {"postgres", "postgresql"}:
+if DATABASE_URL:
+    DATABASES = {"default": _postgres_database_from_url(DATABASE_URL)}
+elif DB_ENGINE in {"postgres", "postgresql"}:
     DATABASES = {"default": {
         "ENGINE": "django.db.backends.postgresql",
         "NAME": os.getenv("DB_NAME", "Rescatando-al-Turista"),
@@ -156,8 +259,16 @@ TIME_ZONE = os.getenv("TIME_ZONE", "America/Guayaquil")
 USE_I18N = True
 USE_TZ = True
 
-STATIC_URL = "static/"
+STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+STORAGES = {
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
+    },
+}
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"

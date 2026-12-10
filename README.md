@@ -60,8 +60,7 @@ estáticos nuevos se incorporan al build de la PWA automáticamente.
 
 ```powershell
 cd backend
-python -m pip install `
-  django djangorestframework djangorestframework-simplejwt django-cors-headers vosk
+python -m pip install -r requirements.txt
 python manage.py migrate
 python manage.py seed_level_one
 python manage.py seed_default_shop
@@ -78,16 +77,88 @@ Cusco; ambas deben alcanzar al menos 50% de similitud textual. El Nivel 1
 incluye diálogos de introducción para cada ciudad y solo se completa Speaking
 cuando las dos recomendaciones quedan registradas.
 
-Variables opcionales:
+Variables de entorno:
 
-- `DJANGO_SECRET_KEY`
-- `DB_ENGINE=postgresql` y `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`
+- `DJANGO_DEBUG` (`True` por defecto localmente; `False` en Railway)
+- `DJANGO_SECRET_KEY` (obligatoria con `DJANGO_DEBUG=False`)
+- `DJANGO_ALLOWED_HOSTS` (dominios permitidos, separados por comas; Railway también admite `RAILWAY_PUBLIC_DOMAIN`)
+- `DATABASE_URL` (URL PostgreSQL de Supabase; tiene prioridad sobre `DB_ENGINE`)
+- `DB_ENGINE=postgresql` y `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` (alternativa a `DATABASE_URL`)
+- `DB_SSLMODE` (por defecto `require`)
 - `CORS_ALLOWED_ORIGINS`
+- `CSRF_TRUSTED_ORIGINS`
+- `SECURE_SSL_REDIRECT` (activado por defecto fuera de desarrollo)
 - `SUPABASE_URL`, `SUPABASE_BUCKET`, `SUPABASE_SERVICE_ROLE_KEY`
 - `SPEECH_RECOGNITION_BACKEND` (`vosk` por defecto)
 - `VOSK_MODEL_PATH`
 
-En PostgreSQL se cierran las conexiones al terminar cada petición (`CONN_MAX_AGE=0`) para no agotar los límites de los poolers como Supabase.
+### Desplegar el backend en Railway
+
+No hace falta Docker para este backend. Crea un servicio desde el repositorio y
+configura `backend` como directorio raíz. Railway detecta Python mediante
+`requirements.txt`; configura estos comandos:
+
+**Build:**
+
+```sh
+pip install -r requirements.txt && python scripts/download_vosk_model.py && python manage.py collectstatic --noinput
+```
+
+**Start:**
+
+```sh
+python manage.py migrate && gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 1 --timeout 120
+```
+
+En las variables del servicio configura `DJANGO_DEBUG=False`,
+`DJANGO_SECRET_KEY` (un secreto aleatorio nuevo), `DJANGO_ALLOWED_HOSTS` (el
+dominio público del servicio), `DATABASE_URL` (la URL PostgreSQL de Supabase),
+`CORS_ALLOWED_ORIGINS` (el origen HTTPS del frontend) y
+`CSRF_TRUSTED_ORIGINS`. No copies `backend/.env` al repositorio ni uses la clave
+`service_role` en Angular. El servicio debe disponer de memoria suficiente para
+Vosk: el modelo pequeño necesita alrededor de 300 MB durante la inferencia.
+
+El build descarga el modelo Vosk pequeño oficial y verifica su SHA-256 antes de
+extraerlo. `VOSK_MODEL_PATH` puede dejarse sin definir para usar la ruta por
+defecto. WhiteNoise sirve los archivos estáticos de Django después de
+`collectstatic`; no se necesita un volumen para la base de datos porque la
+aplicación escribe directamente en PostgreSQL de Supabase.
+
+Para exportar una base SQLite local, usa una sesión temporal de PowerShell
+desde `backend`; cambia `DB_NAME` al nombre del archivo SQLite que quieras
+exportar (por ejemplo, `db.sqlite3` o `postgres`):
+
+```powershell
+$env:DB_ENGINE = "sqlite"
+$env:DB_NAME = "db.sqlite3"
+Remove-Item Env:DATABASE_URL -ErrorAction SilentlyContinue
+python manage.py dumpdata `
+  --natural-foreign --natural-primary `
+  --exclude contenttypes --exclude auth.permission --exclude sessions `
+  --exclude admin.logentry `
+  --indent 2 --output migration-data.json
+```
+
+Al cerrar esa sesión, vuelve a la configuración PostgreSQL de Supabase
+(`DATABASE_URL` o las variables `DB_*` de `backend/.env`) y ejecuta:
+
+```powershell
+python manage.py migrate
+python manage.py loaddata migration-data.json
+```
+
+Haz una copia de seguridad antes de importar. `loaddata` no fusiona registros
+por correo ni por claves únicas: si Supabase ya tiene datos, resuelve primero
+las colisiones y conserva las claves primarias que referencian el progreso.
+Comprueba los datos y el inicio de sesión antes de abrir la aplicación.
+Mantén `migration-data.json` y las URL fuera del control de versiones; el
+archivo de exportación contiene datos de usuarios. En producción, configura la
+conexión como secreto del servicio que ejecuta Django. La API sigue siendo
+Django: no expongas la clave de base de datos ni la clave `service_role` al
+frontend.
+
+Con PostgreSQL se cierran las conexiones al terminar cada petición
+(`CONN_MAX_AGE=0`) para no agotar los límites de los poolers como Supabase.
 
 El origen `http://localhost:4200` ya está permitido por defecto para el frontend.
 Si defines `CORS_ALLOWED_ORIGINS`, incluye allí el origen desde el que sirves Angular.
