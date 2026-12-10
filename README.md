@@ -78,19 +78,57 @@ Cusco; ambas deben alcanzar al menos 50% de similitud textual. El Nivel 1
 incluye diálogos de introducción para cada ciudad y solo se completa Speaking
 cuando las dos recomendaciones quedan registradas.
 
-Variables opcionales:
+Variables de entorno:
 
-- `DJANGO_SECRET_KEY`
-- `DB_ENGINE=postgresql` y `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT`
+- `DJANGO_DEBUG` (`True` por defecto localmente; `False` en Railway)
+- `DJANGO_SECRET_KEY` (obligatoria con `DJANGO_DEBUG=False`)
+- `DJANGO_ALLOWED_HOSTS` (dominios permitidos, separados por comas; Railway también admite `RAILWAY_PUBLIC_DOMAIN`)
+- `DATABASE_URL` (URL PostgreSQL de Supabase; tiene prioridad sobre `DB_ENGINE`)
+- `DB_ENGINE=postgresql` y `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` (alternativa a `DATABASE_URL`)
+- `DB_SSLMODE` (por defecto `require`)
 - `CORS_ALLOWED_ORIGINS`
+- `CSRF_TRUSTED_ORIGINS`
+- `SECURE_SSL_REDIRECT` (activado por defecto fuera de desarrollo)
 - `SUPABASE_URL`, `SUPABASE_BUCKET`, `SUPABASE_SERVICE_ROLE_KEY`
 - `SPEECH_RECOGNITION_BACKEND` (`vosk` por defecto)
 - `VOSK_MODEL_PATH`
 
 En PostgreSQL se cierran las conexiones al terminar cada petición (`CONN_MAX_AGE=0`) para no agotar los límites de los poolers como Supabase.
 
-El origen `http://localhost:4200` ya está permitido por defecto para el frontend.
-Si defines `CORS_ALLOWED_ORIGINS`, incluye allí el origen desde el que sirves Angular.
+El origen `http://localhost:4200` ya está permitido por defecto localmente. En producción, configura `CORS_ALLOWED_ORIGINS` con el origen del frontend.
+
+### Desplegar el backend en Railway
+
+Crea un servicio desde el repositorio y configura `backend` como directorio raíz.
+Usa estos comandos:
+
+**Build:**
+
+```sh
+pip install -r requirements.txt && python scripts/download_vosk_model.py && python manage.py collectstatic --noinput
+```
+
+**Start:**
+
+```sh
+python manage.py migrate && gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 1 --timeout 120
+```
+
+En las variables del servicio configura `DJANGO_DEBUG=False`,
+`DJANGO_SECRET_KEY` (un secreto aleatorio), `DJANGO_ALLOWED_HOSTS` (el dominio
+público del servicio), `DATABASE_URL` (PostgreSQL de Supabase),
+`CORS_ALLOWED_ORIGINS=https://rescatando-al-turista-five.vercel.app` y
+`CSRF_TRUSTED_ORIGINS=https://rescatando-al-turista-five.vercel.app`. No copies
+`backend/.env` al repositorio ni uses la clave `service_role` en Angular.
+
+El script descarga y verifica el modelo Vosk si no está ya disponible. El
+modelo pequeño requiere memoria suficiente para inferencia (aproximadamente
+300 MB). WhiteNoise sirve los archivos estáticos de Django y no se necesita un
+volumen para los datos mientras la aplicación use PostgreSQL de Supabase.
+
+Después de desplegar, configura la URL pública de Railway en
+`frontend/src/environments/environment.ts` y vuelve a publicar Angular en
+Vercel; no dejes `localhost:8000` en el build de producción.
 
 No se requiere Supabase ni PostgreSQL para el modo SQLite local. Vosk requiere un modelo local configurado; si no existe, la API devuelve `503` sin simular una evaluación fonética.
 

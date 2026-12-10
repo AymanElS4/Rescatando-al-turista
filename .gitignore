@@ -27,6 +27,7 @@ __pycache__/
 # Archivos de Django
 db.sqlite3
 media/
+backend/staticfiles/
 postgres
 migration-data.json
 
