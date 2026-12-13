@@ -290,7 +290,7 @@ export class GameApiService {
             this.avatar.set(data.avatar);
             this.shop.set(data.shop);
             this.syncAvatarToPlayer(data.avatar);
-            this.syncFrontendState();
+            this.syncFrontendState(true);
           }),
           map(() => undefined),
         );
@@ -420,7 +420,7 @@ export class GameApiService {
           progress,
           ...items.filter((item) => item.nivel !== progress.nivel),
         ]);
-        this.syncFrontendState();
+        this.syncFrontendState(true);
       }),
     );
   }
@@ -476,7 +476,7 @@ export class GameApiService {
           ...items.filter((item) => item.nivel !== progress.nivel),
         ]);
         this.questService.restartLevelOne();
-        this.syncFrontendState();
+        this.syncFrontendState(true);
       }),
     );
   }
@@ -547,7 +547,7 @@ export class GameApiService {
     );
   }
 
-  private syncFrontendState(): void {
+  private syncFrontendState(syncZone: boolean = false): void {
     const level = this.level();
     if (!level) {
       return;
@@ -593,7 +593,7 @@ export class GameApiService {
 
     const completedLevel = progress?.estado === 'COMPLETADO';
     const started = !!progress && progress.estado !== 'DISPONIBLE' && progress.estado !== 'BLOQUEADO';
-    this.questService.syncProgressFromBackend(questStep, completedLevel, started);
+    this.questService.syncProgressFromBackend(questStep, completedLevel, started, syncZone);
 
     const levelNumbers = new Map(this.levels().map((item) => [item.nivel_id, item.numero]));
     const unlockedIds = this.progresses()

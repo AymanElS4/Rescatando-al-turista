@@ -548,6 +548,8 @@ export class SentenceMatchingModalComponent implements OnInit, OnDestroy {
             this.clearActivePath();
             this.questService.activeActivityModal.set('none');
             if (!wasLevelCompleted) {
+              this.questService.airportZone.set('exterior_taxi');
+              this.questService.cameraShot.set('medium');
               this.questService.openDialogue('john', 'act4_lima_1');
             }
           }

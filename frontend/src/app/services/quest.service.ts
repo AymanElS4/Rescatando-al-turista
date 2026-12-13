@@ -122,9 +122,9 @@ export class QuestService {
     this.suitcasesVisible.set(q.currentStepIndex === 1 && !backpackFound && q.status !== 'completed');
 
     if (syncZone) {
-      if (q.status === 'completed' || q.currentStepIndex >= 5) {
+      if (q.status === 'completed' || q.currentStepIndex >= 4 || q.currentStepIndex === 2) {
         this.airportZone.set('exterior_taxi');
-      } else if (q.currentStepIndex >= 2) {
+      } else if (q.currentStepIndex === 3) {
         this.airportZone.set('exterior_doors');
       } else {
         this.airportZone.set('interior');
@@ -248,9 +248,20 @@ export class QuestService {
     this.syncFromQuest();
   }
 
-  public syncProgressFromBackend(stepIndex: number, completed: boolean, started: boolean): void {
+  public syncProgressFromBackend(
+    stepIndex: number,
+    completed: boolean,
+    started: boolean,
+    syncZone: boolean = false,
+  ): void {
     if (completed) {
-      this.completeModuleOne();
+      this.quest.update(prev => ({
+        ...prev,
+        currentStepIndex: prev.steps.length - 1,
+        status: 'completed',
+        steps: prev.steps.map(s => ({ ...s, isCompleted: true })),
+      }));
+      this.syncFromQuest(syncZone);
       return;
     }
 
@@ -270,6 +281,6 @@ export class QuestService {
         isCompleted: index < currentStepIndex,
       })),
     });
-    this.syncFromQuest(true);
+    this.syncFromQuest(syncZone);
   }
 }

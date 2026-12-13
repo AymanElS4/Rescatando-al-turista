@@ -528,8 +528,16 @@ export class DialogueOverlayComponent implements OnChanges, OnDestroy {
 
       case 'go_to_word_search':
         this.questService.advanceQuestTo(2);
-        this.questService.pendingWalkToTaxi.set(true);
+        this.questService.airportZone.set('exterior_taxi');
+        this.questService.cameraShot.set('general');
         this.close();
+        return;
+
+      case 'go_to_exterior_doors':
+        this.questService.advanceQuestTo(3);
+        this.questService.airportZone.set('exterior_doors');
+        this.questService.cameraShot.set('general');
+        this.questService.openDialogue('john', 'act2_start');
         return;
 
       case 'open_family_matching':
@@ -549,6 +557,7 @@ export class DialogueOverlayComponent implements OnChanges, OnDestroy {
 
       case 'open_speaking_lima':
         this.questService.advanceQuestTo(4);
+        this.questService.airportZone.set('exterior_taxi');
         this.close();
         if (this.hasCompletedFirstOralExercise()) {
           this.questService.openDialogue('john', 'act4_cusco_1');
@@ -558,8 +567,17 @@ export class DialogueOverlayComponent implements OnChanges, OnDestroy {
         return;
 
       case 'open_speaking_cusco':
+        this.questService.airportZone.set('exterior_taxi');
         this.close();
         this.questService.activeActivityModal.set('listening_speaking_cusco');
+        return;
+
+      case 'park_taxi':
+        this.questService.advanceQuestTo(5);
+        this.questService.airportZone.set('exterior_taxi');
+        this.questService.cameraShot.set('general');
+        this.questService.pendingTaxiAnimation.set(true);
+        this.close();
         return;
 
       case 'complete_level_1':

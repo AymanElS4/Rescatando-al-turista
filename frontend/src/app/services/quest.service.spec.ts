@@ -68,8 +68,8 @@ describe('QuestService (Updated Level 1 Flow)', () => {
     expect(dialogues['act4_lima_2'].options[0].action).toBe('open_speaking_lima');
     expect(dialogues['act4_cusco_1'].options[0].nextDialogId).toBe('act4_cusco_2');
     expect(dialogues['act4_cusco_2'].options[0].action).toBe('open_speaking_cusco');
-    expect(dialogues['act4_end_1']).toBeDefined();
-    expect(dialogues['act4_end_2']).toBeDefined();
+    expect(dialogues['act4_end_1'].options[0].action).toBe('park_taxi');
+    expect(dialogues['act4_end_2'].options[0].action).toBe('complete_level_1');
   });
 
   it('syncs zone and backpack state when reloading saved mid-level progress', () => {
@@ -84,9 +84,29 @@ describe('QuestService (Updated Level 1 Flow)', () => {
     expect(reloaded.quest().currentStepIndex).toBe(2);
     expect(reloaded.hasFoundBackpack()).toBe(true);
     expect(reloaded.suitcasesVisible()).toBe(false);
-    expect(reloaded.airportZone()).toBe('exterior_doors');
+    expect(reloaded.airportZone()).toBe('exterior_taxi');
     reloaded.openDialogue('john');
     expect(reloaded.activeDialogueNodeId()).toBe('act3_start');
+
+    reloaded.advanceQuestTo(3);
+    reloaded.syncFromQuest(true);
+    expect(reloaded.airportZone()).toBe('exterior_doors');
+
+    reloaded.advanceQuestTo(4);
+    reloaded.syncFromQuest(true);
+    expect(reloaded.airportZone()).toBe('exterior_taxi');
+  });
+
+  it('keeps the current airportZone during backend attempt sync unless syncZone is explicitly enabled', () => {
+    const service = TestBed.inject(QuestService);
+    expect(service.airportZone()).toBe('interior');
+
+    service.syncProgressFromBackend(2, false, true, false);
+    expect(service.quest().currentStepIndex).toBe(2);
+    expect(service.airportZone()).toBe('interior');
+
+    service.syncProgressFromBackend(2, false, true, true);
+    expect(service.airportZone()).toBe('exterior_taxi');
   });
 
   it('has valid word search coordinates matching every Lima weather target word', () => {

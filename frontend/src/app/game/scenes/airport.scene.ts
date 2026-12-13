@@ -234,7 +234,7 @@ export class AirportScene extends Phaser.Scene {
       { key: 'act_1', modal: 'activity_1_intro', zone: 'interior', exerciseType: 'BUSCAR_OBJETOS' },
       { key: 'act_2', modal: 'activity_2_intro', zone: 'exterior_taxi', exerciseType: 'SOPA_DE_LETRAS' },
       { key: 'act_3', modal: 'activity_3_intro', zone: 'exterior_doors', exerciseType: 'UNIR_CON_LINEAS' },
-      { key: 'act_4', modal: 'listening_speaking', zone: 'exterior_doors', exerciseType: 'ORAL' },
+      { key: 'act_4', modal: 'listening_speaking', zone: 'exterior_taxi', exerciseType: 'ORAL' },
     ];
     const actButtons: Phaser.GameObjects.Image[] = [];
     activities.forEach((act, idx) => {
@@ -301,12 +301,12 @@ export class AirportScene extends Phaser.Scene {
       activityPanel.setVisible(nextVisible);
       if (nextVisible) {
         const currentModal = this.questService.activeActivityModal();
-        const zone = this.questService.airportZone();
+        const stepIdx = this.questService.quest().currentStepIndex;
         const activeIdx =
           currentModal === 'activity_2_intro' || currentModal === 'word_search' ? 1 :
           currentModal === 'activity_3_intro' || currentModal === 'sentence_matching' ? 2 :
-          currentModal === 'listening_speaking' ? 3 :
-          zone === 'exterior_taxi' ? 1 : zone === 'exterior_doors' ? 2 : 0;
+          currentModal === 'listening_speaking' || currentModal === 'listening_speaking_cusco' ? 3 :
+          stepIdx >= 4 ? 3 : stepIdx === 3 ? 2 : stepIdx === 2 ? 1 : 0;
         actButtons.forEach((b, i) => {
           const prerequisite = this.gameApi?.getIncompletePrerequisite(activities[i].exerciseType);
           b.setAlpha(prerequisite ? 0.45 : 1);
@@ -483,7 +483,7 @@ export class AirportScene extends Phaser.Scene {
         johnContainer.setScale(0.92);
       }
       this.playerSprite.setDisplaySize(124, 91);
-      this.playerSprite.setPosition(555, 422);
+      this.playerSprite.setPosition(540, 422);
 
       if (this.questService.taxiParked()) {
         this.taxiSprite.setPosition(760, 428);
@@ -762,7 +762,11 @@ export class AirportScene extends Phaser.Scene {
       this.questService.clearLevelSelectReturn();
       this.questService.inAirportGameplay.set(false);
       this.questService.nearbyInteractTarget.set('none');
-      this.playWalkToTaxiCutscene(() => this.gameService.setScreen('world_map'));
+      this.questService.cameraShot.set('general');
+      this.questService.closeDialogue();
+      this.questService.activeActivityModal.set('none');
+      this.gameService.closeFeedback();
+      this.scene.start('LevelSelectScene');
       return;
     }
 

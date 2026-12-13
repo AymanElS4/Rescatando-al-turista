@@ -192,7 +192,7 @@ export const NPCS_DATA: Record<string, NPCData> = {
         englishSnippet: d.airportTaxiActivity.wordSearchCompleted.sunnyWeather,
         audioSimulated: true,
         options: [
-          { text: 'Continuar', nextDialogId: 'act2_start' }
+          { text: 'Continuar', action: 'go_to_exterior_doors' }
         ]
       },
 
@@ -261,7 +261,7 @@ export const NPCS_DATA: Record<string, NPCData> = {
         englishSnippet: d.airportWeatherSpeakingActivity.activityCompleted.clothingPreparation,
         audioSimulated: true,
         options: [
-          { text: 'Continuar', nextDialogId: 'act4_end_2' }
+          { text: 'Esperar taxi', action: 'park_taxi' }
         ]
       },
       act4_end_2: {

@@ -1,10 +1,12 @@
 export type DialogueAction =
   | 'accept_quest'
   | 'go_to_word_search'
+  | 'go_to_exterior_doors'
   | 'open_family_matching'
   | 'open_word_search'
   | 'open_speaking_lima'
   | 'open_speaking_cusco'
+  | 'park_taxi'
   | 'complete_level_1'
   | 'close';
 

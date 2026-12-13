@@ -657,7 +657,7 @@ export class WordSearchModalComponent {
 
   private onAllWordsFound(): void {
     this.completedWhenSubmissionStarted = this.questService.quest().status === 'completed';
-    this.firstCompletionWhenSubmissionStarted = !this.questService.quest().steps[5]?.isCompleted;
+    this.firstCompletionWhenSubmissionStarted = !this.questService.quest().steps[2]?.isCompleted;
     this.submitCompletedPuzzle();
   }
 

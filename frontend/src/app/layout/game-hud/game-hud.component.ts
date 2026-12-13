@@ -492,7 +492,7 @@ export class GameHudComponent {
         this.questService.activeActivityModal.set('activity_3_intro');
         break;
       case 4:
-        this.questService.airportZone.set('exterior_doors');
+        this.questService.airportZone.set('exterior_taxi');
         this.questService.activeActivityModal.set('listening_speaking');
         break;
     }
