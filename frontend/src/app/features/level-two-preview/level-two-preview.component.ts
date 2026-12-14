@@ -4,8 +4,9 @@ import { GameApiService } from '../../services/game-api.service';
 import { LevelTwoPassportModalComponent } from '../../activities/level-two/level-two-passport.component';
 import { LevelTwoTravelersMatchingModalComponent } from '../../activities/level-two/level-two-travelers-matching.component';
 import { LevelTwoWordSearchModalComponent } from '../../activities/level-two/level-two-word-search.component';
+import { LevelTwoSpeakingModalComponent } from '../../activities/level-two/level-two-speaking.component';
 
-type PreviewActivity = 'none' | 'passport' | 'travelers' | 'word_search';
+type PreviewActivity = 'none' | 'passport' | 'travelers' | 'word_search' | 'speaking';
 
 @Component({
   selector: 'app-level-two-preview',
@@ -15,6 +16,7 @@ type PreviewActivity = 'none' | 'passport' | 'travelers' | 'word_search';
     LevelTwoPassportModalComponent,
     LevelTwoTravelersMatchingModalComponent,
     LevelTwoWordSearchModalComponent,
+    LevelTwoSpeakingModalComponent,
   ],
   template: `
     <main class="preview-page">
@@ -44,6 +46,10 @@ type PreviewActivity = 'none' | 'passport' | 'travelers' | 'word_search';
             <strong>Actividad 3 • Pasatiempos</strong>
             <span>Sopa de letras</span>
           </button>
+          <button type="button" class="activity-tile" (click)="openIndependently('speaking')">
+            <strong>Actividad 4 • Speaking</strong>
+            <span>Recomendar el itinerario</span>
+          </button>
         </div>
       </section>
 
@@ -64,6 +70,12 @@ type PreviewActivity = 'none' | 'passport' | 'travelers' | 'word_search';
         (closed)="closeActivity()"
         (completedActivity)="closeActivity()">
       </app-level-two-word-search-modal>
+
+      <app-level-two-speaking-modal
+        [open]="active() === 'speaking'"
+        (closed)="closeActivity()"
+        (completedActivity)="closeActivity()">
+      </app-level-two-speaking-modal>
     </main>
   `,
   styles: [`

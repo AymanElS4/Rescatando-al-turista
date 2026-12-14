@@ -117,6 +117,7 @@
       <app-level-two-sequence
         [open]="activeActivityModal() === 'level_two_activities'"
         [startAt]="levelTwoStartActivity()"
+        [useSceneDialogues]="true"
         (closed)="closeLevelTwoSequence()"
       />
       <app-history-modal />

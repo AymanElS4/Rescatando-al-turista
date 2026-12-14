@@ -364,6 +364,13 @@ export class GameApiService {
     return exercises.find((exercise) => exercise.tipo === type && (order === undefined || exercise.orden === order)) ?? null;
   }
 
+  levelTwoPassportExercise(): BackendExercise | null {
+    return (
+      this.levelTwoExerciseByType('BUSCAR_OBJETOS', 1) ??
+      this.levelTwoExerciseByType('SELECCION', 1)
+    );
+  }
+
   getIncompletePrerequisite(type: ExerciseType): BackendExercise | null {
     const target = this.exerciseByType(type);
     const level = this.level();
@@ -388,7 +395,9 @@ export class GameApiService {
   }
 
   getIncompleteLevelTwoPrerequisite(type: ExerciseType): BackendExercise | null {
-    const target = this.levelTwoExerciseByType(type);
+    const target = type === 'BUSCAR_OBJETOS'
+      ? this.levelTwoPassportExercise()
+      : this.levelTwoExerciseByType(type);
     const level = this.levelTwo();
     if (!target || !level) {
       return null;
@@ -519,6 +528,24 @@ export class GameApiService {
           ));
         }
         return throwError(() => error);
+      }),
+    );
+  }
+
+  finalizeLevelTwo(): Observable<FinalizeLevelResult> {
+    const levelId = this.levelTwo()?.nivel_id;
+    if (!levelId) {
+      return throwError(() => new Error('El nivel 2 no está cargado desde el backend.'));
+    }
+    return this.http.post<FinalizeLevelResult>(`${this.apiUrl}/progress/levels/${levelId}/finalize/`, {}).pipe(
+      tap((record) => {
+        this.levelRecords.update((records) => [
+          record,
+          ...records.filter((item) => item.registro_id !== record.registro_id),
+        ]);
+        this.progresses.update((items) =>
+          items.map((item) => item.nivel === levelId ? { ...item, estado: 'COMPLETADO' } : item),
+        );
       }),
     );
   }

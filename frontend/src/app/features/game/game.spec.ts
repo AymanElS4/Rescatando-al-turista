@@ -22,6 +22,11 @@ vi.mock('phaser', () => {
     Game: class {
       events = { once: vi.fn() };
       sound = { mute: false, volume: 1 };
+      input = { enabled: true };
+      config: Record<string, unknown>;
+      constructor(config: Record<string, unknown>) {
+        this.config = config;
+      }
       destroy(): void {}
     },
   };
@@ -228,6 +233,23 @@ describe('PhaserGameComponent', () => {
     }]);
     expect(gameApi.getIncompleteLevelTwoPrerequisite('UNIR_CON_LINEAS')).toBeNull();
     expect(gameApi.getIncompleteLevelTwoPrerequisite('SOPA_DE_LETRAS')?.ejercicio_id).toBe('travelers');
+  });
+
+  it('disables Phaser input and windowEvents when any activity modal or dialogue is open', () => {
+    const phaserGame = (component as unknown as {
+      game: { input: { enabled: boolean }; config: { input?: { windowEvents?: boolean } } };
+    }).game;
+
+    expect(phaserGame.config.input?.windowEvents).toBe(false);
+    expect(phaserGame.input.enabled).toBe(true);
+
+    questService.activeActivityModal.set('level_two_activities');
+    fixture.detectChanges();
+    expect(phaserGame.input.enabled).toBe(false);
+
+    questService.activeActivityModal.set('none');
+    fixture.detectChanges();
+    expect(phaserGame.input.enabled).toBe(true);
   });
 
   it('reuses an existing Level 2 progress instead of posting another start request', () => {

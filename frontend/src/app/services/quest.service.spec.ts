@@ -149,4 +149,24 @@ describe('QuestService (Updated Level 1 Flow)', () => {
 
     expect(signatures.size).toBeGreaterThan(1);
   });
+
+  it('does not reset suitcase search or step index when backend syncs an unsuccessful attempt', () => {
+    const service = TestBed.inject(QuestService);
+    service.advanceQuestTo(1);
+    expect(service.suitcasesVisible()).toBe(true);
+    expect(service.quest().currentStepIndex).toBe(1);
+
+    // Simulate failed attempt sync from GameApiService.submitAttempt (questStep = 0, syncZone = false)
+    service.syncProgressFromBackend(0, false, true, false);
+    expect(service.quest().currentStepIndex).toBe(1);
+    expect(service.suitcasesVisible()).toBe(true);
+    expect(service.hasFoundBackpack()).toBe(false);
+
+    // Also keep suitcases visible when replaying after level completion
+    service.completeModuleOne();
+    service.replaySuitcaseActivity();
+    service.syncProgressFromBackend(5, true, true, false);
+    expect(service.suitcasesVisible()).toBe(true);
+    expect(service.hasFoundBackpack()).toBe(false);
+  });
 });

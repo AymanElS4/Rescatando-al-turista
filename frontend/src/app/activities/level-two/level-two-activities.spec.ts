@@ -1,17 +1,23 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { SimpleChange, signal } from '@angular/core';
+import { vi } from 'vitest';
+
+vi.mock('canvas-confetti', () => ({ default: vi.fn() }));
 import { LevelTwoPassportModalComponent } from './level-two-passport.component';
 import { LevelTwoTravelersMatchingModalComponent } from './level-two-travelers-matching.component';
 import { LevelTwoWordSearchModalComponent } from './level-two-word-search.component';
 import { LevelTwoSpeakingModalComponent } from './level-two-speaking.component';
 import { LevelTwoSequenceComponent } from './level-two-sequence.component';
 import { LevelTwoDialoguePanelComponent } from './level-two-dialogue-panel.component';
+import { DialogueOverlayComponent } from '../../layout/dialogue-overlay/dialogue-overlay.component';
+import { startLevelTwoActivityDialogue } from '../../features/game/dialogues/level-two-flow';
 import { BackendExercise, BackendLevelDetail, GameApiService } from '../../services/game-api.service';
 import { SpeechService } from '../../services/speech.service';
 import { AudioSynthesisService } from '../../services/audio.service';
 import { AudioRecorderService } from '../../services/audio-recorder.service';
 import { GameService } from '../../services/game.service';
+import { QuestService } from '../../services/quest.service';
 
 function makeLevelTwoDetail(): BackendLevelDetail {
   const passport: BackendExercise = {
@@ -135,6 +141,7 @@ describe('Level 2 isolated activities', () => {
     levelTwoExerciseByType: (type: string, order?: number) => BackendExercise | null;
     submitAttempt: ReturnType<typeof vi.fn>;
     evaluateSpeech: ReturnType<typeof vi.fn>;
+    finalizeLevelTwo: ReturnType<typeof vi.fn>;
     getErrorMessage: ReturnType<typeof vi.fn>;
   };
   let recorderStub: {
@@ -151,6 +158,16 @@ describe('Level 2 isolated activities', () => {
         detail.ejercicios.find((e) => e.tipo === type && (order === undefined || e.orden === order)) ?? null,
       submitAttempt: vi.fn(),
       evaluateSpeech: vi.fn(),
+      finalizeLevelTwo: vi.fn().mockReturnValue(of({
+        registro_id: 'reg-2',
+        nivel: 'lvl-2',
+        nivel_titulo: 'Hotel Familiar',
+        fecha_finalizacion: '',
+        puntaje_total: 100,
+        cantidad_aciertos: 4,
+        cantidad_errores: 0,
+        soles_ganados: 100,
+      })),
       getErrorMessage: vi.fn((err) => (err instanceof Error ? err.message : 'Error de red')),
     };
     recorderStub = {
@@ -167,6 +184,7 @@ describe('Level 2 isolated activities', () => {
         LevelTwoSpeakingModalComponent,
         LevelTwoSequenceComponent,
         LevelTwoDialoguePanelComponent,
+        DialogueOverlayComponent,
       ],
       providers: [
         { provide: GameApiService, useValue: apiStub },
@@ -178,7 +196,10 @@ describe('Level 2 isolated activities', () => {
           playDialogueBlip: vi.fn(),
         } },
         { provide: AudioRecorderService, useValue: recorderStub },
-        { provide: GameService, useValue: { settings: signal({ soundEnabled: true }) } },
+        { provide: GameService, useValue: {
+          settings: signal({ soundEnabled: true }),
+          showFeedback: vi.fn(),
+        } },
       ],
     });
   });
@@ -242,6 +263,7 @@ describe('Level 2 isolated activities', () => {
 
     expect(component.introLines().some((line) => line.text.includes('blue'))).toBe(true);
     expect(component.receptionBackground).toContain('recepcion_hotel_1366x768.png');
+    expect(component.passports.every((p) => p.imageUrl.includes('1366x768.png'))).toBe(true);
 
     component.finishActivity();
     expect(completed).toHaveBeenCalledOnce();
@@ -269,7 +291,7 @@ describe('Level 2 isolated activities', () => {
     expect(completed).toHaveBeenCalledOnce();
   });
 
-  it('Level 2 sequence advances from passport through word search and ends there', () => {
+  it('Level 2 sequence advances from passport through speaking and finalizes level 2', () => {
     const fixture = TestBed.createComponent(LevelTwoSequenceComponent);
     const component = fixture.componentInstance;
     component.open = true;
@@ -279,11 +301,14 @@ describe('Level 2 isolated activities', () => {
     expect(component.activeActivity()).toBe('travelers');
     component.advanceTo('word_search');
     expect(component.activeActivity()).toBe('word_search');
+    component.advanceTo('speaking');
+    expect(component.activeActivity()).toBe('speaking');
     const closed = vi.fn();
     component.closed.subscribe(closed);
     component.finish();
     expect(component.activeActivity()).toBe('none');
     expect(closed).toHaveBeenCalledOnce();
+    expect(apiStub.finalizeLevelTwo).toHaveBeenCalledOnce();
   });
 
   it('Level 2 activity menu can open a later activity after its prerequisites', () => {
@@ -299,10 +324,22 @@ describe('Level 2 isolated activities', () => {
     expect(component.activeActivity()).toBe('travelers');
   });
 
-  it('Travelers matching activity handles incorrect and correct pairs', () => {
+  it('Travelers matching activity transitions reception -> group -> matching and handles pairs', () => {
     const fixture = TestBed.createComponent(LevelTwoTravelersMatchingModalComponent);
     const component = fixture.componentInstance;
+    const quest = TestBed.inject(QuestService);
     component.open = true;
+    component.ngOnChanges({ open: new SimpleChange(false, true, true) });
+    expect(component.phase()).toBe('intro_reception');
+    expect(component.dialogues.introReception[0].speaker).toBe('Recepcionista');
+    expect(quest.levelTwoStage()).toBe('reception');
+
+    component.advanceToGroupIntro();
+    expect(component.phase()).toBe('intro_group');
+    expect(quest.levelTwoStage()).toBe('group');
+    expect(component.dialogues.introGroup.some((l) => l.speaker === 'Leo')).toBe(true);
+    expect(component.dialogues.introGroup.some((l) => l.speaker === 'Mateo')).toBe(true);
+
     component.phase.set('matching');
     fixture.detectChanges();
 
@@ -383,11 +420,16 @@ describe('Level 2 isolated activities', () => {
     expect(component.phase()).toBe('completed');
   });
 
-  it('Speaking activity handles retry, approval, and network errors', async () => {
+  it('Speaking activity switches camera shot, handles retry, approval, and network errors', async () => {
     const fixture = TestBed.createComponent(LevelTwoSpeakingModalComponent);
     const component = fixture.componentInstance;
+    const quest = TestBed.inject(QuestService);
     component.open = true;
-    component.phase.set('turns');
+    component.ngOnChanges({ open: new SimpleChange(false, true, true) });
+    expect(quest.levelTwoCameraShot()).toBe('general');
+    component.startTurns();
+    expect(component.phase()).toBe('turns');
+    expect(quest.levelTwoCameraShot()).toBe('medium');
     fixture.detectChanges();
 
     // Retry case
@@ -434,5 +476,171 @@ describe('Level 2 isolated activities', () => {
     expect(component.evaluationResult()?.passed).toBe(true);
     component.advanceTurn();
     expect(component.phase()).toBe('completed');
+    expect(quest.levelTwoCameraShot()).toBe('general');
+  });
+
+  it('Passport activity also supports SELECCION exercises from backend', () => {
+    const selectionPassport: BackendExercise = {
+      ejercicio_id: 'ex-sel-1',
+      tipo: 'SELECCION',
+      orden: 1,
+      enunciado: "Select the tourist's passport at the hotel reception.",
+      frases_objetivo: [],
+      recompensa_soles: 10,
+      instruccion: 'Elige el pasaporte correcto en la recepción.',
+      obligatorio: true,
+      contenido: { actividad: 'recepcion_pasaporte', color_correcto_provisional: 'blue' },
+      idioma: 'en',
+      introduccion_titulo: '',
+      introduccion_contenido: '',
+      objetivo_aprendizaje: '',
+      introduccion_recurso_visual: '',
+      opciones: [
+        { opcion_id: 'opt-blue', texto: 'Pasaporte azul', explicacion_es: 'Yes, that’s the one!' },
+        { opcion_id: 'opt-yellow', texto: 'Pasaporte amarillo', explicacion_es: "No, that's not my passport." },
+        { opcion_id: 'opt-red', texto: 'Pasaporte rojo', explicacion_es: 'That passport isn’t mine.' },
+      ],
+      audios: [],
+    };
+    const detail = apiStub.levelTwo()!;
+    apiStub.levelTwo.set({
+      ...detail,
+      ejercicios: [selectionPassport, ...detail.ejercicios.slice(1)],
+    });
+    apiStub.levelTwoExerciseByType = (type: string, order?: number) =>
+      apiStub.levelTwo()!.ejercicios.find((e) => e.tipo === type && (order === undefined || e.orden === order)) ?? null;
+
+    const fixture = TestBed.createComponent(LevelTwoPassportModalComponent);
+    const component = fixture.componentInstance;
+    component.open = true;
+    component.skipDialoguePhases = true;
+    component.ngOnChanges({ open: new SimpleChange(false, true, true) });
+    fixture.detectChanges();
+
+    expect(component.phase()).toBe('search');
+    expect(component.hasPassportExercise()).toBe(true);
+    expect(component.introLines().some((l) => l.text.includes('blue'))).toBe(true);
+
+    const completed = vi.fn();
+    component.completedActivity.subscribe(completed);
+
+    apiStub.submitAttempt.mockReturnValueOnce(of({
+      intento_id: 'i-sel-1',
+      ejercicio: 'ex-sel-1',
+      tipo_intento: 'SELECCION',
+      fecha_hora: '',
+      completado: true,
+      es_correcto: true,
+      puntuacion: 100,
+      estado_sincronizacion: 'SINCRONIZADO',
+      retroalimentaciones: [],
+    }));
+    const bluePassport = component.passports.find((p) => p.id === 'blue')!;
+    component.inspectPassport(component.exercise()!, '', bluePassport);
+
+    expect(apiStub.submitAttempt).toHaveBeenCalledWith({
+      ejercicio: 'ex-sel-1',
+      opcion_seleccionada: 'opt-blue',
+    });
+    expect(completed).toHaveBeenCalledOnce();
+  });
+
+  it('Level 2 scene dialogues render in full overlay style with character portraits and open modal on completion', () => {
+    const quest = TestBed.inject(QuestService);
+    const overlayFixture = TestBed.createComponent(DialogueOverlayComponent);
+    const overlay = overlayFixture.componentInstance;
+
+    startLevelTwoActivityDialogue(quest, TestBed.inject(GameApiService), 'passport');
+    overlayFixture.detectChanges();
+
+    expect(quest.levelTwoCameraShot()).toBe('medium');
+    expect(overlay.hasDialogue()).toBe(true);
+    expect(overlay.currentSpeaker()).toBe('Turista');
+    expect(overlay.currentPortraitSrc()).toContain('turista_portrait.png');
+
+    // Advance to Receptionist line (index 2)
+    overlay.advanceManual();
+    overlay.advanceManual();
+    expect(overlay.currentSpeaker()).toBe('Recepcionista');
+    expect(overlay.currentPortraitSrc()).toContain('recepcionista_hotel.png');
+    expect(overlay.isGuideSpeaker()).toBe(false);
+
+    // Advance remaining lines to complete dialogue and open passport modal
+    overlay.advanceManual();
+    overlay.advanceManual();
+    overlay.advanceManual();
+
+    expect(quest.activeLevelTwoDialogue()).toBeNull();
+    expect(quest.levelTwoCameraShot()).toBe('general');
+    expect(quest.activeActivityModal()).toBe('level_two_activities');
+    expect(quest.levelTwoStartActivity()).toBe('passport');
+  });
+
+  it('Level 2 activity modals match Level 1 visual structure and titles', () => {
+    const speakingFixture = TestBed.createComponent(LevelTwoSpeakingModalComponent);
+    speakingFixture.componentInstance.open = true;
+    speakingFixture.componentInstance.ngOnChanges({ open: new SimpleChange(false, true, true) });
+    speakingFixture.componentInstance.startTurns();
+    speakingFixture.detectChanges();
+
+    const speakingEl = speakingFixture.nativeElement as HTMLElement;
+    expect(speakingEl.querySelector('.lvl1-bg-blur')).not.toBeNull();
+    expect(speakingEl.querySelector('.guide-portrait-frame')).not.toBeNull();
+    expect(speakingEl.querySelector('#l2-speaking-title')?.textContent).toContain('Speaking • Tú eres el Guía');
+    expect(speakingEl.querySelector('.mic-cartoon-btn')).not.toBeNull();
+    expect(speakingEl.querySelector('.phrase-phonetic')?.textContent).toContain('FARM-haus');
+    expect(speakingEl.querySelector('.phrase-es')?.textContent).toContain('Te recomiendo visitar la granja local.');
+
+    const wsFixture = TestBed.createComponent(LevelTwoWordSearchModalComponent);
+    wsFixture.componentInstance.open = true;
+    wsFixture.componentInstance.phase.set('puzzle');
+    wsFixture.detectChanges();
+
+    const wsEl = wsFixture.nativeElement as HTMLElement;
+    expect(wsEl.querySelector('.lvl1-bg-blur')).not.toBeNull();
+    expect(wsEl.querySelector('#l2-ws-title')?.textContent).toContain('Sopa de Letras');
+    expect(wsEl.querySelector('.progress-chip')?.textContent).toContain('0 / 1');
+    expect(wsEl.querySelector('.audio-pill-btn')).not.toBeNull();
+  });
+
+  it('Level 2 Speaking and Sequence trigger GameService feedback modals on retry and completion', async () => {
+    const gameService = TestBed.inject(GameService);
+    const showFeedback = vi.mocked(gameService.showFeedback);
+
+    const speakingFixture = TestBed.createComponent(LevelTwoSpeakingModalComponent);
+    const speaking = speakingFixture.componentInstance;
+    speaking.open = true;
+    speaking.ngOnChanges({ open: new SimpleChange(false, true, true) });
+    speaking.startTurns();
+    speakingFixture.detectChanges();
+
+    apiStub.evaluateSpeech.mockReturnValueOnce(of({
+      intento_id: 'i-retry',
+      resultado_id: 'res-retry',
+      frase_objetivo: 'I recommend visiting the local farmhouse',
+      frases_objetivo: ['I recommend visiting the local farmhouse'],
+      transcripcion: 'hello',
+      puntuacion_coincidencia: 15,
+      creado: true,
+      completado: false,
+      es_correcto: false,
+      soles_ganados: 0,
+      retroalimentaciones: [],
+    }));
+    await speaking.startRecording();
+    await speaking.stopRecording();
+    expect(showFeedback).toHaveBeenLastCalledWith(expect.objectContaining({
+      title: 'REINTENTO NECESARIO',
+      isSuccess: false,
+    }));
+
+    const seqFixture = TestBed.createComponent(LevelTwoSequenceComponent);
+    const seq = seqFixture.componentInstance;
+    seq.useSceneDialogues = true;
+    seq.handleCompleted('passport');
+    expect(showFeedback).toHaveBeenLastCalledWith(expect.objectContaining({
+      title: '¡BIEN HECHO! • Pasaporte encontrado',
+      isSuccess: true,
+    }));
   });
 });

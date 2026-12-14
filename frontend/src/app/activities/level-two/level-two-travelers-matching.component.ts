@@ -2,9 +2,11 @@ import { Component, EventEmitter, HostListener, Input, OnChanges, Output, Simple
 import { CommonModule } from '@angular/common';
 import { BackendExercise, GameApiService } from '../../services/game-api.service';
 import { AudioSynthesisService } from '../../services/audio.service';
+import { GameService } from '../../services/game.service';
 import { levelTwoDialogues } from '../../features/game/dialogues/level-two-dialogues';
 import { LevelTwoDialoguePanelComponent } from './level-two-dialogue-panel.component';
 import { LEVEL_TWO_ASSETS } from '../../utils/assets.constants';
+import { QuestService } from '../../services/quest.service';
 
 @Component({
   selector: 'app-level-two-travelers-matching-modal',
@@ -17,11 +19,13 @@ import { LEVEL_TWO_ASSETS } from '../../utils/assets.constants';
       role="dialog"
       aria-modal="true"
       aria-labelledby="l2-travelers-title">
-      <div class="lvl1-shell l2-shell">
+      <div class="lvl1-bg-blur" [style.background-image]="'url(' + bgUrl + ')'"></div>
+
+      <div class="lvl1-shell l2-shell animate-float">
         <div class="lvl1-banner">
           <div class="banner-title-group">
-            <span class="lvl1-banner-pill">NIVEL 2 • ACTIVIDAD 2 • RECEPCIÓN</span>
-            <h3 id="l2-travelers-title">Conocer a los Cinco Viajeros</h3>
+            <span class="lvl1-banner-pill">ACTIVIDAD 2 • UNIR CON LÍNEAS</span>
+            <h3 id="l2-travelers-title">Viajeros del Grupo</h3>
           </div>
           <button
             type="button"
@@ -34,17 +38,25 @@ import { LEVEL_TWO_ASSETS } from '../../utils/assets.constants';
 
         <div class="lvl1-body l2-body">
           <app-level-two-dialogue-panel
-            *ngIf="phase() === 'intro'"
-            [lines]="dialogues.intro"
-            finishLabel="Conocer al grupo ▶"
-            (completed)="phase.set('matching')">
+            *ngIf="phase() === 'intro_reception'"
+            [lines]="dialogues.introReception"
+            finishLabel="Acercarse al grupo ▶"
+            (completed)="advanceToGroupIntro()">
           </app-level-two-dialogue-panel>
-          <div class="traveler-lineup" *ngIf="phase() === 'intro'">
-            <img
-              *ngFor="let traveler of travelerPortraits"
-              [src]="traveler.image"
-              [alt]="traveler.name">
-          </div>
+
+          <ng-container *ngIf="phase() === 'intro_group'">
+            <div class="traveler-lineup">
+              <img
+                *ngFor="let traveler of travelerPortraits"
+                [src]="traveler.image"
+                [alt]="traveler.name">
+            </div>
+            <app-level-two-dialogue-panel
+              [lines]="dialogues.introGroup"
+              finishLabel="Relacionar viajeros ▶"
+              (completed)="phase.set('matching')">
+            </app-level-two-dialogue-panel>
+          </ng-container>
 
           <ng-container *ngIf="phase() === 'matching'">
             <p class="l2-prompt" *ngIf="exercise() as ex">{{ ex.instruccion || ex.enunciado }}</p>
@@ -52,66 +64,82 @@ import { LEVEL_TWO_ASSETS } from '../../utils/assets.constants';
               No se encontró la actividad de viajeros en el Nivel 2 del backend.
             </p>
 
-            <div class="matching-columns" *ngIf="exercise() as ex">
-              <div class="matching-col" role="group" aria-label="Viajeros">
-                <span class="col-heading">Viajeros</span>
+            <div class="matching-board" *ngIf="exercise() as ex">
+              <div class="match-col lane-person" role="group" aria-label="Viajeros">
+                <div class="col-pill col-blue">👤 1. Viajero</div>
                 <button
                   *ngFor="let traveler of travelers(ex)"
                   type="button"
-                  class="match-card"
-                  [class.active]="selectedTravelerId() === traveler.elemento_id"
-                  [class.paired]="!!pairings()[traveler.elemento_id]"
+                  class="match-node node-person"
+                  [class.selected]="selectedTravelerId() === traveler.elemento_id"
+                  [class.completed]="!!pairings()[traveler.elemento_id]"
                   (click)="selectTraveler(traveler.elemento_id)">
-                  <img
-                    class="traveler-avatar"
-                    [src]="travelerImage(traveler.contenido)"
-                    alt=""
-                    aria-hidden="true">
-                  <span class="match-text-group">
-                    <strong>{{ traveler.contenido }}</strong>
-                    <small *ngIf="pairedCountryName(ex, traveler.elemento_id) as country">
+                  <span class="node-badge badge-person">
+                    <img
+                      class="traveler-avatar"
+                      [src]="travelerImage(traveler.contenido)"
+                      alt=""
+                      aria-hidden="true">
+                  </span>
+                  <div class="node-copy">
+                    <span class="node-kind kind-person">VIAJERO</span>
+                    <span class="node-label">{{ traveler.contenido }}</span>
+                    <small class="paired-country-tag" *ngIf="pairedCountryName(ex, traveler.elemento_id) as country">
                       → {{ country }}
                     </small>
-                  </span>
+                  </div>
+                  <span class="anchor-dot dot-right" aria-hidden="true"></span>
+                  <span *ngIf="pairings()[traveler.elemento_id]" class="node-check">✔</span>
                 </button>
               </div>
 
-              <div class="matching-col" role="group" aria-label="Países y nacionalidades">
-                <span class="col-heading">País / Nacionalidad</span>
+              <div class="match-col lane-place" role="group" aria-label="Países y nacionalidades">
+                <div class="col-pill col-green">🌍 2. País / Nacionalidad</div>
                 <button
                   *ngFor="let country of countries(ex)"
                   type="button"
-                  class="match-card country-card"
-                  [class.used]="isCountryAssigned(country.elemento_id)"
+                  class="match-node node-place"
+                  [class.completed]="isCountryAssigned(country.elemento_id)"
                   [disabled]="!selectedTravelerId()"
                   (click)="assignCountry(country.elemento_id)">
-                  <span class="country-badge" aria-hidden="true">🌍</span>
-                  <span class="match-text-group">
-                    <strong>{{ country.contenido }}</strong>
-                  </span>
+                  <span class="anchor-dot dot-left" aria-hidden="true"></span>
+                  <span class="node-badge badge-place" aria-hidden="true">🌍</span>
+                  <div class="node-copy">
+                    <span class="node-kind kind-place">ORIGEN</span>
+                    <span class="node-label">{{ country.contenido }}</span>
+                  </div>
+                  <span *ngIf="isCountryAssigned(country.elemento_id)" class="node-check">✔</span>
                 </button>
               </div>
             </div>
 
             <div class="l2-feedback l2-feedback-error" *ngIf="feedbackMessage()" role="alert">
-              {{ feedbackMessage() }}
+              <div>{{ feedbackMessage() }}</div>
+              <small class="l2-tip" *ngIf="tipMessage()">💡 {{ tipMessage() }}</small>
             </div>
 
-            <div class="matching-actions" *ngIf="exercise() as ex">
-              <button
-                type="button"
-                class="l2-btn l2-btn-secondary"
-                [disabled]="isSubmitting() || pairedCount() === 0"
-                (click)="clearPairings()">
-                Limpiar uniones
-              </button>
-              <button
-                type="button"
-                class="l2-btn l2-btn-primary"
-                [disabled]="isSubmitting() || pairedCount() < travelers(ex).length"
-                (click)="submitMatchings(ex)">
-                {{ isSubmitting() ? 'Verificando…' : 'Verificar respuestas' }}
-              </button>
+            <div class="bottom-bar" *ngIf="exercise() as ex">
+              <div class="bar-text">
+                <strong>Uniones:</strong>
+                <span>{{ pairedCount() }} / {{ travelers(ex).length }} viajeros</span>
+              </div>
+
+              <div class="bar-actions">
+                <button
+                  type="button"
+                  class="reset-path-btn"
+                  [disabled]="isSubmitting() || pairedCount() === 0"
+                  (click)="clearPairings()">
+                  ↺ Reiniciar
+                </button>
+                <button
+                  type="button"
+                  class="cartoon-verify-btn"
+                  [disabled]="isSubmitting() || pairedCount() < travelers(ex).length"
+                  (click)="submitMatchings(ex)">
+                  {{ isSubmitting() ? 'Verificando…' : 'Verificar ▶' }}
+                </button>
+              </div>
             </div>
           </ng-container>
 
@@ -129,52 +157,57 @@ import { LEVEL_TWO_ASSETS } from '../../utils/assets.constants';
   `,
   styles: [`
     .l2-shell {
-      max-width: 680px;
+      max-width: 720px;
     }
 
     .traveler-avatar {
-      width: 34px;
-      height: 42px;
-      flex: 0 0 auto;
+      width: 26px;
+      height: 26px;
       object-fit: contain;
     }
 
     .banner-title-group {
       display: flex;
-      flex-direction: column;
-      gap: 3px;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
     }
 
     .l2-body {
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 10px;
     }
 
     .traveler-lineup {
       display: flex;
       justify-content: center;
       align-items: flex-end;
-      gap: 10px;
-      min-height: 76px;
-      padding: 8px 12px;
+      gap: 14px;
+      min-height: 112px;
+      padding: 12px 14px 8px;
       border-radius: 14px;
-      background: linear-gradient(rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.8)),
-        url('/assets/nivel 2 fondos/recepcion_hotel_1366x768.png') center 40% / cover;
+      background: linear-gradient(rgba(255, 255, 255, 0.25), rgba(255, 255, 255, 0.78)),
+        url('/assets/nivel 2 fondos/recepcion_hotel_1366x768.png') center 45% / cover;
     }
 
     .traveler-lineup img {
-      width: 42px;
-      height: 58px;
+      height: 86px;
+      width: auto;
+      aspect-ratio: 1204 / 1504;
       object-fit: contain;
-      filter: drop-shadow(0 2px 2px rgba(15, 23, 42, 0.2));
+      filter: drop-shadow(0 2px 3px rgba(15, 23, 42, 0.28));
     }
 
     .l2-prompt {
       margin: 0;
-      font-size: 13.5px;
+      font-size: 13px;
       font-weight: 800;
-      color: #334155;
+      color: #9a3412;
+      background: #fff7ed;
+      border: 2px solid #fed7aa;
+      border-radius: 14px;
+      padding: 6px 10px;
       text-align: center;
     }
 
@@ -188,108 +221,213 @@ import { LEVEL_TWO_ASSETS } from '../../utils/assets.constants';
       text-align: center;
     }
 
-    .matching-columns {
+    .matching-board {
+      background: #fffcf5;
+      border: 3px solid #f5dfc0;
+      border-radius: 20px;
+      padding: 8px;
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 14px;
+      column-gap: 14px;
+      position: relative;
     }
 
-    .matching-col {
+    .match-col {
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 7px;
+      padding: 7px;
+      border-radius: 16px;
+      border: 2px solid transparent;
     }
 
-    .col-heading {
-      font-size: 11px;
+    .lane-person {
+      background: #eff6ff;
+      border-color: #bfdbfe;
+    }
+
+    .lane-place {
+      background: #ecfdf5;
+      border-color: #a7f3d0;
+    }
+
+    .col-pill {
+      font-size: 10px;
       font-weight: 900;
+      letter-spacing: 0.03em;
+      text-align: center;
+      padding: 4px 6px;
+      border-radius: 999px;
+      border: 2px solid #f5dfc0;
+      color: #ffffff;
       text-transform: uppercase;
-      color: #9a3412;
-      letter-spacing: 0.05em;
     }
 
-    .match-card {
+    .col-blue {
+      background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+    }
+
+    .col-green {
+      background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+    }
+
+    .match-node {
+      padding: 6px 9px;
+      border-radius: 13px;
+      border: 2.5px solid #cbd5e1;
+      border-bottom: 4px solid #94a3b8;
+      background: #ffffff;
       display: flex;
       align-items: center;
-      gap: 10px;
-      padding: 9px 11px;
-      border-radius: 14px;
-      border: 2.5px solid #e2e8f0;
-      border-bottom: 4px solid #cbd5e1;
-      background: #ffffff;
-      text-align: left;
+      gap: 8px;
       cursor: pointer;
-      font-family: inherit;
+      position: relative;
+      min-height: 46px;
+      font: inherit;
+      text-align: left;
+      transition: transform 0.12s ease, box-shadow 0.14s ease, border-color 0.14s ease, background-color 0.14s ease;
     }
 
-    .match-card.active {
-      border-color: #f97316;
-      background: #fff7ed;
+    .match-node.node-person {
+      border-color: #93c5fd;
+      border-left: 5px solid #0284c7;
     }
 
-    .match-card.paired {
+    .match-node.node-place {
+      border-color: #86efac;
+      border-left: 5px solid #16a34a;
+    }
+
+    .match-node:hover:not(:disabled) {
+      transform: translateY(-2px) scale(1.02);
+      border-color: #f59e0b;
+      background: #fefce8;
+      box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.42);
+    }
+
+    .match-node.selected {
+      background: #e0f2fe;
+      border-color: #0284c7;
+      border-bottom-color: #0369a1;
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.45);
+      transform: scale(1.02);
+    }
+
+    .match-node.completed {
+      background: #dcfce7;
       border-color: #22c55e;
-      background: #f0fdf4;
+      border-bottom-color: #16a34a;
     }
 
-    .match-card.used {
-      border-color: #38bdf8;
-      background: #f0f9ff;
-    }
-
-    .match-card:disabled {
+    .match-node:disabled {
       opacity: 0.72;
       cursor: not-allowed;
     }
 
-    .match-card:focus-visible {
+    .match-node:focus-visible {
       outline: 3px solid #2563eb;
       outline-offset: 2px;
     }
 
-    .initials-avatar {
-      width: 34px;
-      height: 34px;
-      border-radius: 10px;
-      background: linear-gradient(135deg, #2563eb, #1d4ed8);
-      color: #ffffff;
-      font-weight: 900;
+    .node-badge {
+      width: 32px;
+      height: 32px;
       display: flex;
       align-items: center;
       justify-content: center;
+      font-size: 16px;
       flex-shrink: 0;
+      overflow: hidden;
     }
 
-    .traveler-avatar {
-      width: 34px;
-      height: 42px;
-      flex: 0 0 auto;
-      object-fit: contain;
+    .badge-person {
+      border-radius: 50%;
+      background: #dbeafe;
+      border: 2px solid #93c5fd;
     }
 
-    .country-badge {
-      font-size: 18px;
-      flex-shrink: 0;
+    .badge-place {
+      border-radius: 9px;
+      background: #d1fae5;
+      border: 2px solid #6ee7b7;
     }
 
-    .match-text-group {
+    .node-copy {
+      flex: 1;
+      min-width: 0;
       display: flex;
       flex-direction: column;
-      gap: 2px;
-      font-size: 13px;
-      color: #1e293b;
+      gap: 1px;
     }
 
-    .match-text-group small {
-      font-size: 11px;
-      font-weight: 700;
+    .node-kind {
+      font-size: 8px;
+      font-weight: 900;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    .kind-person {
+      color: #0369a1;
+    }
+
+    .kind-place {
+      color: #047857;
+    }
+
+    .node-label {
+      font-size: 12px;
+      font-weight: 800;
+      color: #1e293b;
+      line-height: 1.15;
+    }
+
+    .paired-country-tag {
+      font-size: 10.5px;
+      font-weight: 800;
       color: #15803d;
+    }
+
+    .anchor-dot {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #cbd5e1;
+      border: 1.5px solid #ffffff;
+    }
+
+    .dot-right {
+      right: -4px;
+    }
+
+    .dot-left {
+      left: -4px;
+    }
+
+    .node-check {
+      position: absolute;
+      top: -5px;
+      right: -5px;
+      background: #16a34a;
+      border: 2px solid #ffffff;
+      border-radius: 50%;
+      color: #ffffff;
+      font-size: 9px;
+      font-weight: 900;
+      width: 17px;
+      height: 17px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
 
     .l2-feedback {
       border-radius: 14px;
-      padding: 10px 14px;
-      font-size: 13px;
+      padding: 8px 12px;
+      font-size: 12px;
       font-weight: 800;
       text-align: center;
     }
@@ -300,43 +438,79 @@ import { LEVEL_TWO_ASSETS } from '../../utils/assets.constants';
       border: 2px solid #fca5a5;
     }
 
-    .matching-actions {
+    .l2-tip {
+      display: block;
+      margin-top: 4px;
+      color: #9a3412;
+      font-weight: 700;
+    }
+
+    .bottom-bar {
+      background: #fff7ed;
+      border: 2px solid #f5dfc0;
+      border-radius: 14px;
+      padding: 7px 11px;
       display: flex;
-      justify-content: flex-end;
-      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
       flex-wrap: wrap;
+      font-size: 11.5px;
     }
 
-    .l2-btn {
-      border-radius: 12px;
-      font-family: inherit;
-      font-size: 13px;
-      font-weight: 800;
-      padding: 8px 16px;
-      cursor: pointer;
-      border: 2px solid transparent;
+    .bar-text {
+      color: #78350f;
+      font-weight: 700;
     }
 
-    .l2-btn-primary {
-      background: #f97316;
-      color: #ffffff;
-      border-color: #c2410c;
+    .bar-text span {
+      color: #c2410c;
+      font-weight: 900;
+      margin-left: 4px;
     }
 
-    .l2-btn-secondary {
+    .bar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .reset-path-btn {
       background: #ffffff;
-      color: #475569;
-      border-color: #cbd5e1;
+      border: 2px solid #fdba74;
+      border-radius: 999px;
+      padding: 5px 12px;
+      font: inherit;
+      font-size: 11px;
+      font-weight: 900;
+      color: #c2410c;
+      cursor: pointer;
     }
 
-    .l2-btn:disabled {
+    .cartoon-verify-btn {
+      background: linear-gradient(180deg, #fbbf24 0%, #f59e0b 45%, #f97316 100%);
+      border: 2.5px solid #f5dfc0;
+      box-shadow: 0 3px 0 #c2410c;
+      border-radius: 999px;
+      padding: 6px 16px;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 900;
+      color: #ffffff;
+      text-shadow: 0 1px 2px rgba(124, 45, 18, 0.5);
+      cursor: pointer;
+    }
+
+    .reset-path-btn:disabled,
+    .cartoon-verify-btn:disabled {
       opacity: 0.5;
       cursor: not-allowed;
     }
 
     @media (max-width: 560px) {
-      .matching-columns {
+      .matching-board {
         grid-template-columns: 1fr;
+        gap: 10px;
       }
     }
   `],
@@ -344,12 +518,16 @@ import { LEVEL_TWO_ASSETS } from '../../utils/assets.constants';
 export class LevelTwoTravelersMatchingModalComponent implements OnChanges {
   private readonly gameApi = inject(GameApiService);
   private readonly audio = inject(AudioSynthesisService);
+  private readonly questService = inject(QuestService);
+  private readonly gameService = inject(GameService);
 
   @Input() open = false;
+  @Input() skipDialoguePhases = false;
   @Output() closed = new EventEmitter<void>();
   @Output() completedActivity = new EventEmitter<void>();
 
   readonly dialogues = levelTwoDialogues.receptionTravelersActivity;
+  readonly bgUrl = LEVEL_TWO_ASSETS.backgrounds.reception;
   readonly travelerPortraits = [
     { name: 'Leo', image: LEVEL_TWO_ASSETS.tourists.leo },
     { name: 'Emma', image: LEVEL_TWO_ASSETS.tourists.emma },
@@ -357,22 +535,31 @@ export class LevelTwoTravelersMatchingModalComponent implements OnChanges {
     { name: 'Sophie', image: LEVEL_TWO_ASSETS.tourists.sophie },
     { name: 'Mateo', image: LEVEL_TWO_ASSETS.tourists.mateo },
   ];
-  readonly phase = signal<'intro' | 'matching' | 'completed'>('intro');
+  readonly phase = signal<'intro_reception' | 'intro_group' | 'matching' | 'completed'>('intro_reception');
   readonly selectedTravelerId = signal<string | null>(null);
   readonly pairings = signal<Record<string, string>>({});
   readonly isSubmitting = signal(false);
   readonly feedbackMessage = signal('');
+  readonly tipMessage = signal('');
   private wrongAttempts = 0;
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['open']?.currentValue) {
-      this.phase.set('intro');
+      this.questService.levelTwoStage.set(this.skipDialoguePhases ? 'group' : 'reception');
+      this.questService.levelTwoCameraShot.set('general');
+      this.phase.set(this.skipDialoguePhases ? 'matching' : 'intro_reception');
       this.selectedTravelerId.set(null);
       this.pairings.set({});
       this.isSubmitting.set(false);
       this.feedbackMessage.set('');
+      this.tipMessage.set('');
       this.wrongAttempts = 0;
     }
+  }
+
+  advanceToGroupIntro(): void {
+    this.questService.levelTwoStage.set('group');
+    this.phase.set('intro_group');
   }
 
   @HostListener('document:keydown.escape')
@@ -474,15 +661,29 @@ export class LevelTwoTravelersMatchingModalComponent implements OnChanges {
         this.isSubmitting.set(false);
         if (attempt.completado) {
           this.audio.playSuccess();
-          this.phase.set('completed');
+          if (this.skipDialoguePhases) {
+            this.completedActivity.emit();
+          } else {
+            this.phase.set('completed');
+          }
           return;
         }
         this.audio.playError();
         const scriptMsg = this.dialogues.incorrectMessages[
           this.wrongAttempts % this.dialogues.incorrectMessages.length
         ];
+        const tip = 'Leo (Brazil), Emma (Japan), Daniel (Peru), Sophie (Germany), Mateo (Mexico).';
         this.wrongAttempts++;
         this.feedbackMessage.set(scriptMsg);
+        this.tipMessage.set(`Consejo: ${tip}`);
+        this.gameService.showFeedback({
+          title: '¡Revisa las nacionalidades!',
+          message: scriptMsg,
+          tip,
+          isSuccess: false,
+          primaryActionLabel: 'VOLVER A INTENTAR ↺',
+          onRetry: () => undefined,
+        });
       },
       error: (error: unknown) => {
         this.isSubmitting.set(false);

@@ -19,7 +19,7 @@ import { GameService } from '../../services/game.service';
 import { GameApiService } from '../../services/game-api.service';
 import { NPCS_DATA } from '../../data/npcs.data';
 import { DialogueNode, DialogueOption, NPCData } from '../../models/dialogue.models';
-import { EXTERIOR_ASSETS } from '../../utils/assets.constants';
+import { EXTERIOR_ASSETS, LEVEL_TWO_ASSETS } from '../../utils/assets.constants';
 import type { LevelTwoDialogueLine } from '../../features/game/dialogues/level-two-dialogues';
 
 @Component({
@@ -34,7 +34,7 @@ import type { LevelTwoDialogueLine } from '../../features/game/dialogues/level-t
           <img
             *ngIf="currentPortraitSrc() as portrait; else portraitInitials"
             class="portrait-img"
-            [class.portrait-tourist]="isTouristSpeaker()"
+            [class.portrait-tourist]="isCloseCropTouristPortrait()"
             [src]="portrait"
             [alt]="currentSpeaker()"
           />
@@ -48,11 +48,12 @@ import type { LevelTwoDialogueLine } from '../../features/game/dialogues/level-t
 
         <!-- Orange Gradient Speech Box -->
         <div class="speech-box">
+          <!-- Close button -->
           <button
             type="button"
             class="close-btn"
             title="Cerrar"
-            *ngIf="!isManualDialogue() || allowSkip"
+            *ngIf="!isManualDialogue() || allowCurrentSkip()"
             (click)="isManualDialogue() ? skipManual() : close()"
           >
             ✕
@@ -83,7 +84,7 @@ import type { LevelTwoDialogueLine } from '../../features/game/dialogues/level-t
             *ngIf="isManualDialogue() || currentNode()?.options?.length === 1"
             type="button"
             class="next-arrow-btn"
-            [title]="isManualDialogue() ? (isLastManualLine() ? finishLabel : 'Continuar') : currentNode()!.options[0].text"
+            [title]="isManualDialogue() ? (isLastManualLine() ? currentFinishLabel() : 'Continuar') : currentNode()!.options[0].text"
             (click)="isManualDialogue() ? advanceManual() : selectOption(currentNode()!.options[0])"
           >
             <svg viewBox="0 0 24 24" class="arrow-svg" aria-hidden="true">
@@ -381,6 +382,7 @@ export class DialogueOverlayComponent implements OnChanges, OnDestroy {
   private gameApi = inject(GameApiService);
 
   private lastRenderedNodeKey = '';
+  private lastLevelTwoDialogueLines: readonly LevelTwoDialogueLine[] | null = null;
   private manualLineIndex = 0;
 
   @Input() lines: readonly LevelTwoDialogueLine[] | null = null;
@@ -411,12 +413,30 @@ export class DialogueOverlayComponent implements OnChanges, OnDestroy {
     return EXTERIOR_ASSETS.guiaPortrait;
   });
 
+  public activeManualLines(): readonly LevelTwoDialogueLine[] {
+    return this.lines ?? this.questService.activeLevelTwoDialogue()?.lines ?? [];
+  }
+
   public isManualDialogue(): boolean {
-    return this.lines !== null;
+    return this.lines !== null || this.questService.activeLevelTwoDialogue() !== null;
+  }
+
+  public allowCurrentSkip(): boolean {
+    if (this.lines !== null) {
+      return this.allowSkip;
+    }
+    return this.questService.activeLevelTwoDialogue()?.allowSkip ?? true;
+  }
+
+  public currentFinishLabel(): string {
+    if (this.lines !== null) {
+      return this.finishLabel;
+    }
+    return this.questService.activeLevelTwoDialogue()?.finishLabel ?? this.finishLabel;
   }
 
   public manualLine(): LevelTwoDialogueLine | null {
-    return this.lines?.[this.manualLineIndex] ?? null;
+    return this.activeManualLines()[this.manualLineIndex] ?? null;
   }
 
   public hasDialogue(): boolean {
@@ -434,9 +454,41 @@ export class DialogueOverlayComponent implements OnChanges, OnDestroy {
   public currentPortraitSrc(): string {
     const line = this.manualLine();
     if (line) {
-      return line.portraitUrl ?? (line.speaker === 'Turista' ? EXTERIOR_ASSETS.turistaPortrait : '');
+      if (line.portraitUrl) {
+        return line.portraitUrl;
+      }
+      const speaker = line.speaker.trim();
+      if (speaker === 'Turista' || speaker === 'Tom') {
+        return EXTERIOR_ASSETS.turistaPortrait;
+      }
+      if (speaker === 'Guía' || speaker === 'Guia') {
+        return EXTERIOR_ASSETS.guiaPortrait;
+      }
+      if (speaker === 'Recepcionista') {
+        return LEVEL_TWO_ASSETS.sprites.receptionistHotel;
+      }
+      if (speaker === 'Leo') {
+        return LEVEL_TWO_ASSETS.tourists.leo;
+      }
+      if (speaker === 'Ema' || speaker === 'Emma') {
+        return LEVEL_TWO_ASSETS.tourists.emma;
+      }
+      if (speaker === 'Daniel') {
+        return LEVEL_TWO_ASSETS.tourists.daniel;
+      }
+      if (speaker === 'Sophie') {
+        return LEVEL_TWO_ASSETS.tourists.sophie;
+      }
+      if (speaker === 'Mateo') {
+        return LEVEL_TWO_ASSETS.tourists.mateo;
+      }
+      return '';
     }
     return this.portraitSrc();
+  }
+
+  public isCloseCropTouristPortrait(): boolean {
+    return this.currentPortraitSrc() === EXTERIOR_ASSETS.turistaPortrait;
   }
 
   public currentInitials(): string {
@@ -447,22 +499,37 @@ export class DialogueOverlayComponent implements OnChanges, OnDestroy {
   public isTouristSpeaker(): boolean {
     const line = this.manualLine();
     return line
-      ? line.speaker === 'Turista' || Boolean(line.portraitUrl)
+      ? !this.isGuideSpeaker()
       : this.currentNode()?.speakerType === 'tourist';
   }
 
   public isGuideSpeaker(): boolean {
     const line = this.manualLine();
-    return line
-      ? line.speaker !== 'Turista' && !line.portraitUrl
-      : this.currentNode()?.speakerType === 'guide';
+    if (line) {
+      const speaker = line.speaker.trim();
+      return speaker === 'Guía' || speaker === 'Guia';
+    }
+    return this.currentNode()?.speakerType === 'guide';
   }
 
   public isLastManualLine(): boolean {
-    return this.manualLineIndex >= (this.lines?.length ?? 0) - 1;
+    return this.manualLineIndex >= this.activeManualLines().length - 1;
   }
 
   constructor() {
+    effect(() => {
+      const cfg = this.questService.activeLevelTwoDialogue();
+      if (this.lines === null && cfg?.lines?.length) {
+        if (cfg.lines !== this.lastLevelTwoDialogueLines) {
+          this.lastLevelTwoDialogueLines = cfg.lines;
+          this.manualLineIndex = 0;
+          this.speakManualLine();
+        }
+      } else {
+        this.lastLevelTwoDialogueLines = null;
+      }
+    });
+
     effect(() => {
       const node = this.currentNode();
       const npcId = this.questService.activeDialogueNpcId();
@@ -488,9 +555,9 @@ export class DialogueOverlayComponent implements OnChanges, OnDestroy {
     }
   }
 
-  @HostListener('keydown.escape', ['$event'])
+  @HostListener('document:keydown.escape', ['$event'])
   onEscape(event: Event): void {
-    if (this.isManualDialogue() && this.allowSkip) {
+    if (this.isManualDialogue() && this.allowCurrentSkip()) {
       event.stopPropagation();
       this.skipManual();
     }
@@ -508,12 +575,22 @@ export class DialogueOverlayComponent implements OnChanges, OnDestroy {
       this.speakManualLine();
       return;
     }
-    this.completed.emit();
+    if (this.lines !== null) {
+      this.completed.emit();
+      return;
+    }
+    const active = this.questService.activeLevelTwoDialogue();
+    this.questService.activeLevelTwoDialogue.set(null);
+    active?.onComplete?.();
   }
 
   public skipManual(): void {
     this.audio.playClick();
-    this.completed.emit();
+    if (this.lines !== null) {
+      this.completed.emit();
+      return;
+    }
+    this.questService.closeLevelTwoDialogue();
   }
 
   public selectOption(opt: DialogueOption): void {

@@ -8,6 +8,7 @@ import { NPCS_DATA } from '../../data/npcs.data';
 import { SUITCASES_DATA, SuitcaseItem } from '../../data/suitcases.data';
 import { EXTERIOR_ASSETS, GAME_HUD_ASSETS } from '../../utils/assets.constants';
 import { normalizeLogicalPoint } from '../../utils/coordinate.utils';
+import { levelOneDialogues } from '../../features/game/dialogues/level-one-dialogues';
 
 export class AirportScene extends Phaser.Scene {
   private playerSprite!: Phaser.Physics.Arcade.Sprite;
@@ -373,6 +374,7 @@ export class AirportScene extends Phaser.Scene {
     promptGfx.strokeRoundedRect(-64, -15, 128, 30, 15);
     const promptHit = this.add.rectangle(0, 0, 128, 30, 0x000000, 0).setInteractive({ useHandCursor: true });
     promptHit.on('pointerdown', () => {
+      if (this.isUiBlocked()) return;
       if (this.activePromptNpcId) {
         this.questService.openDialogue(this.activePromptNpcId);
       }
@@ -396,6 +398,7 @@ export class AirportScene extends Phaser.Scene {
     bagPromptGfx.strokeRoundedRect(-74, -15, 148, 30, 15);
     const bagPromptHit = this.add.rectangle(0, 0, 148, 30, 0x000000, 0).setInteractive({ useHandCursor: true });
     bagPromptHit.on('pointerdown', () => {
+      if (this.isUiBlocked()) return;
       if (this.activePromptBag) {
         this.handleBagClick(this.activePromptBag);
       }
@@ -577,7 +580,7 @@ export class AirportScene extends Phaser.Scene {
     sprite.setDisplaySize(displayW, displayH);
     sprite.setInteractive({ useHandCursor: true });
     sprite.on('pointerdown', () => {
-      if (this.isCutsceneRunning) return;
+      if (this.isUiBlocked()) return;
       const dist = Phaser.Math.Distance.Between(this.playerSprite.x, this.playerSprite.y, container.x, container.y);
       if (dist <= 130) {
         this.questService.openDialogue(npcData.id);
@@ -678,6 +681,7 @@ export class AirportScene extends Phaser.Scene {
   }
 
   public handleBagClick(bag: SuitcaseItem): void {
+    if (this.isUiBlocked()) return;
     if (this.questService.airportZone() !== 'interior') return;
     if (!this.questService.suitcasesVisible() || this.questService.hasFoundBackpack()) return;
     if (this.isSubmittingBag) return;
@@ -697,9 +701,16 @@ export class AirportScene extends Phaser.Scene {
     }
 
     if (!bag.isCorrect) {
-      const wrongNodes = ['wrong_bag_1', 'wrong_bag_2', 'wrong_bag_3'];
-      const nodeId = wrongNodes[(this.bagAttempts - 1) % wrongNodes.length];
-      this.questService.openDialogue('john', nodeId);
+      const messages = levelOneDialogues.airportArrivalActivity.backpackSearch.incorrectSelections;
+      const msg = messages[(this.bagAttempts - 1) % messages.length];
+      this.gameService.showFeedback({
+        title: '¡Esa no es su mochila!',
+        message: msg,
+        tip: 'Busca la mochila grande de color azul con forma rectangular en la faja de equipaje.',
+        isSuccess: false,
+        primaryActionLabel: 'VOLVER A INTENTAR ↺',
+        onRetry: () => undefined,
+      });
     }
 
     const container = this.suitcaseSprites.get(bag.id);
@@ -743,6 +754,18 @@ export class AirportScene extends Phaser.Scene {
         });
       },
     });
+  }
+
+  private isUiBlocked(): boolean {
+    return (
+      this.isCutsceneRunning ||
+      this.questService.activeDialogueNpcId() !== null ||
+      this.questService.activeActivityModal() !== 'none' ||
+      this.gameService.feedbackModal() !== null ||
+      this.gameService.isPauseOpen() ||
+      this.gameService.isHistoryOpen() ||
+      this.physics.world.isPaused
+    );
   }
 
   private completeBagSearch(attempts: number, firstCompletion: boolean): void {

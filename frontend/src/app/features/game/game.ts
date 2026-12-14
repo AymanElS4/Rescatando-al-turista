@@ -66,8 +66,11 @@ export class PhaserGameComponent implements AfterViewInit, OnDestroy {
   protected readonly isAnyModalOpen = computed(
     () =>
       this.questService.activeDialogueNpcId() !== null ||
+      this.questService.activeLevelTwoDialogue() !== null ||
       this.questService.activeActivityModal() !== "none" ||
-      this.gameService.feedbackModal() !== null,
+      this.gameService.feedbackModal() !== null ||
+      this.gameService.isPauseOpen() ||
+      this.gameService.isHistoryOpen(),
   );
   protected readonly showMobileControls = computed(
     () => this.inAirportGameplay() && !this.isAnyModalOpen(),
@@ -86,6 +89,13 @@ export class PhaserGameComponent implements AfterViewInit, OnDestroy {
     if (sound) {
       sound.mute = !preferences.soundEnabled;
       sound.volume = preferences.sfxVolume;
+    }
+  });
+
+  private readonly modalInputEffect = effect(() => {
+    const blocked = this.isAnyModalOpen();
+    if (this.game?.input) {
+      this.game.input.enabled = !blocked;
     }
   });
 
@@ -160,6 +170,9 @@ export class PhaserGameComponent implements AfterViewInit, OnDestroy {
       height: 540,
       parent: this.gameHost.nativeElement,
       backgroundColor: "#102a43",
+      input: {
+        windowEvents: false,
+      },
       scale: {
         mode: Phaser.Scale.FIT,
         autoCenter: Phaser.Scale.CENTER_BOTH,

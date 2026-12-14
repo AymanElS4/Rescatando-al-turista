@@ -33,7 +33,7 @@ export const levelTwoDialogues = {
       {
         speaker: 'Turista',
         initials: 'T',
-        text: 'Oh is the [color] one on the counter?',
+        text: 'Oh is the [color] one on the counter.',
       },
     ] as readonly LevelTwoDialogueLine[],
     incorrectResponses: [
@@ -55,10 +55,10 @@ export const levelTwoDialogues = {
   },
 
   receptionTravelersActivity: {
-    intro: [
+    introReception: [
       {
-        speaker: 'Turista',
-        initials: 'T',
+        speaker: 'Recepcionista',
+        initials: 'R',
         text: 'Your keys sir, I hope you have an excellent time here',
       },
       {
@@ -76,6 +76,8 @@ export const levelTwoDialogues = {
         initials: 'T',
         text: 'I’d like to meet them! Come help me introduce myself to them!',
       },
+    ] as readonly LevelTwoDialogueLine[],
+    introGroup: [
       {
         speaker: 'Turista',
         initials: 'T',
@@ -90,6 +92,36 @@ export const levelTwoDialogues = {
         speaker: 'Turista',
         initials: 'T',
         text: 'What about you guys? Where are you visiting from?',
+      },
+      {
+        speaker: 'Leo',
+        initials: 'L',
+        text: 'Hi, my name is Leo and I am from Brazil.',
+        portraitUrl: LEVEL_TWO_ASSETS.tourists.leo,
+      },
+      {
+        speaker: 'Ema',
+        initials: 'E',
+        text: 'Hello! I’m Ema. I’m Japanese.',
+        portraitUrl: LEVEL_TWO_ASSETS.tourists.emma,
+      },
+      {
+        speaker: 'Daniel',
+        initials: 'D',
+        text: 'Hey there! I’m Daniel. I’m Peruvian.',
+        portraitUrl: LEVEL_TWO_ASSETS.tourists.daniel,
+      },
+      {
+        speaker: 'Sophie',
+        initials: 'S',
+        text: 'Hello Tom, my name is Sophie and I’m visiting from Germany.',
+        portraitUrl: LEVEL_TWO_ASSETS.tourists.sophie,
+      },
+      {
+        speaker: 'Mateo',
+        initials: 'M',
+        text: 'Nice to meet you, I’m Mateo. I’m Mexican.',
+        portraitUrl: LEVEL_TWO_ASSETS.tourists.mateo,
       },
     ] as readonly LevelTwoDialogueLine[],
     incorrectMessages: [

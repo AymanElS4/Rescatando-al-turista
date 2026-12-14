@@ -106,7 +106,7 @@ type Coordinate = [number, number];
               </div>
 
               <div class="tip-pill">
-                💡 Desliza sobre las palabras ocultas de la cuadrícula.
+                {{ selectionErrorTip || '💡 Desliza sobre las palabras ocultas de la cuadrícula.' }}
               </div>
               <p *ngIf="submissionError" class="tip-pill" role="alert">{{ submissionError }}</p>
               <button
@@ -487,6 +487,7 @@ export class WordSearchModalComponent {
   public foundWords: string[] = [];
   public selectedCoords: Coordinate[] = [];
   public selectionIsIncorrect: boolean = false;
+  public selectionErrorTip: string = '';
   private pointerDown: boolean = false;
   private startCoord: Coordinate | null = null;
   private wrongAttempts: number = 0;
@@ -539,6 +540,7 @@ export class WordSearchModalComponent {
     this.foundCoordinates = {};
     this.wrongAttempts = 0;
     this.submissionError = '';
+    this.selectionErrorTip = '';
     this.isSubmitting = false;
     this.clearSelection();
   }
@@ -641,6 +643,7 @@ export class WordSearchModalComponent {
       this.audio.playSuccess();
       this.speech.speak(matched.word.toLowerCase());
       this.selectedCoords = [];
+      this.selectionErrorTip = '';
 
       if (this.foundWords.length === this.targets.length) {
         this.onAllWordsFound();
@@ -649,6 +652,7 @@ export class WordSearchModalComponent {
       this.wrongAttempts++;
       this.audio.playError();
       this.selectionIsIncorrect = true;
+      this.selectionErrorTip = '⚠️ Esa selección no coincide. Consejo: busca las palabras del clima en línea recta horizontal o vertical.';
       setTimeout(() => this.clearSelection(), 650);
     } else {
       this.clearSelection();

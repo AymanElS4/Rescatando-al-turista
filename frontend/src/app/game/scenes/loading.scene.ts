@@ -108,14 +108,21 @@ export class LoadingScene extends Phaser.Scene {
     ];
     const levelTwoAssets: Array<[string, string]> = [
       ['l2_reception_bg', LEVEL_TWO_ASSETS.backgrounds.reception],
-      ['l2_guide', `${characterPath}/guia.png`],
-      ['l2_tourist', EXTERIOR_ASSETS.turistaPortrait],
+      ['l2_guide', LEVEL_TWO_ASSETS.sprites.guide],
+      ['l2_tourist', LEVEL_TWO_ASSETS.sprites.tourist],
+      ['l2_receptionist', LEVEL_TWO_ASSETS.sprites.receptionistHotel],
+      ['l2_t_leo', LEVEL_TWO_ASSETS.tourists.leo],
+      ['l2_t_emma', LEVEL_TWO_ASSETS.tourists.emma],
+      ['l2_t_daniel', LEVEL_TWO_ASSETS.tourists.daniel],
+      ['l2_t_sophie', LEVEL_TWO_ASSETS.tourists.sophie],
+      ['l2_t_mateo', LEVEL_TWO_ASSETS.tourists.mateo],
       ['btn_retroceder', GAME_HUD_ASSETS.backButton],
       ['btn_menu_nivel1', GAME_HUD_ASSETS.activityMenuButton],
       ['btn_pausa', GAME_HUD_ASSETS.pauseButton],
       ['act_1', GAME_HUD_ASSETS.activity1],
       ['act_2', GAME_HUD_ASSETS.activity2],
       ['act_3', GAME_HUD_ASSETS.activity3],
+      ['act_4', GAME_HUD_ASSETS.activity4],
     ];
     const assets = this.targetScene === 'AirportScene'
       ? levelOneAssets

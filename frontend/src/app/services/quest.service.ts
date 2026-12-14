@@ -1,5 +1,15 @@
 import { Injectable, signal, effect } from '@angular/core';
 import { Quest } from '../models/quest.models';
+import type { LevelTwoDialogueLine } from '../features/game/dialogues/level-two-dialogues';
+
+export interface LevelTwoOverlayDialogue {
+  lines: readonly LevelTwoDialogueLine[];
+  allowSkip?: boolean;
+  finishLabel?: string;
+  stage?: LevelTwoStage;
+  cameraShot?: CameraShot;
+  onComplete?: () => void;
+}
 
 export type ActivityModalType =
   | 'none'
@@ -15,7 +25,8 @@ export type ActivityModalType =
 
 export type AirportZone = 'interior' | 'exterior_doors' | 'exterior_taxi';
 export type CameraShot = 'general' | 'medium';
-export type LevelTwoActivityStart = 'passport' | 'travelers' | 'word_search';
+export type LevelTwoActivityStart = 'passport' | 'travelers' | 'word_search' | 'speaking';
+export type LevelTwoStage = 'reception' | 'group';
 
 const INITIAL_QUEST: Quest = {
   id: 'rescue_johns_bag',
@@ -89,8 +100,11 @@ export class QuestService {
   public hasFoundBackpack = signal<boolean>(false);
   public activeActivityModal = signal<ActivityModalType>('none');
   public levelTwoStartActivity = signal<LevelTwoActivityStart>('passport');
+  public levelTwoCameraShot = signal<CameraShot>('general');
+  public levelTwoStage = signal<LevelTwoStage>('reception');
   public activeDialogueNpcId = signal<string | null>(null);
   public activeDialogueNodeId = signal<string | null>(null);
+  public activeLevelTwoDialogue = signal<LevelTwoOverlayDialogue | null>(null);
   public pendingLevelSelectReturn = signal<boolean>(false);
 
   // Airport Level 1 Zone & Camera State
@@ -210,6 +224,24 @@ export class QuestService {
   public closeDialogue(): void {
     this.activeDialogueNpcId.set(null);
     this.activeDialogueNodeId.set(null);
+    this.activeLevelTwoDialogue.set(null);
+  }
+
+  public openLevelTwoDialogue(config: LevelTwoOverlayDialogue): void {
+    this.activeDialogueNpcId.set(null);
+    this.activeDialogueNodeId.set(null);
+    if (config.stage) {
+      this.levelTwoStage.set(config.stage);
+    }
+    if (config.cameraShot) {
+      this.levelTwoCameraShot.set(config.cameraShot);
+    }
+    this.activeLevelTwoDialogue.set(config);
+  }
+
+  public closeLevelTwoDialogue(): void {
+    this.activeLevelTwoDialogue.set(null);
+    this.levelTwoCameraShot.set('general');
   }
 
   public advanceQuestStep(): void {
@@ -254,6 +286,9 @@ export class QuestService {
     started: boolean,
     syncZone: boolean = false,
   ): void {
+    const isActivelySearchingSuitcases =
+      !syncZone && this.suitcasesVisible() && !this.hasFoundBackpack();
+
     if (completed) {
       this.quest.update(prev => ({
         ...prev,
@@ -261,12 +296,15 @@ export class QuestService {
         status: 'completed',
         steps: prev.steps.map(s => ({ ...s, isCompleted: true })),
       }));
-      this.syncFromQuest(syncZone);
+      if (!isActivelySearchingSuitcases) {
+        this.syncFromQuest(syncZone);
+      }
       return;
     }
 
     const lastIndex = INITIAL_QUEST.steps.length - 1;
-    const currentStepIndex = Math.max(0, Math.min(lastIndex, stepIndex));
+    const minActiveStep = !syncZone ? this.quest().currentStepIndex : 0;
+    const currentStepIndex = Math.max(0, Math.min(lastIndex, Math.max(stepIndex, minActiveStep)));
     const status = currentStepIndex === 0 && !started
       ? 'not_started'
       : currentStepIndex === lastIndex
@@ -281,6 +319,8 @@ export class QuestService {
         isCompleted: index < currentStepIndex,
       })),
     });
-    this.syncFromQuest(syncZone);
+    if (!isActivelySearchingSuitcases) {
+      this.syncFromQuest(syncZone);
+    }
   }
 }

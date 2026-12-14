@@ -34,6 +34,7 @@ export const GAME_HUD_ASSETS = {
   activity1: '/assets/nivel 1 fondo 1 pngs/encabezadoactividad1.png',
   activity2: '/assets/nivel 1 fondo 1 pngs/encabezadoactividad2.png',
   activity3: '/assets/nivel 1 fondo 1 pngs/encabezadoactividad3.png',
+  activity4: '/assets/nivel 1 fondo 1 pngs/encabezadoactividad4.png',
 };
 
 export const EXTERIOR_ASSETS = {
@@ -49,10 +50,16 @@ export const LEVEL_TWO_ASSETS = {
   backgrounds: {
     reception: '/assets/nivel 2 fondos/recepcion_hotel_1366x768.png',
   },
+  sprites: {
+    guide: '/assets/characters/guia.png',
+    tourist: '/assets/nivel 1 fondo 1 pngs/turista.png',
+    receptionist: '/assets/nivel 1 fondo 1 pngs/recepcionistadelareopuerto+.png',
+    receptionistHotel: '/assets/nivel 2 fondos/recepcionista_hotel.png',
+  },
   passports: {
-    blue: '/assets/nivel 2 fondos/passport_blue_400x517.png',
-    yellow: '/assets/nivel 2 fondos/passport_yellow_400x517.png',
-    red: '/assets/nivel 2 fondos/passport_red_400x517.png',
+    blue: '/assets/nivel 2 fondos/passport_blue_1366x768.png',
+    yellow: '/assets/nivel 2 fondos/passport_yellow_1366x768.png',
+    red: '/assets/nivel 2 fondos/passport_red_1366x768.png',
   },
   tourists: {
     leo: '/assets/characters/tourist_leo.png',
