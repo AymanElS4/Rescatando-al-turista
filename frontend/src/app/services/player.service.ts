@@ -5,9 +5,13 @@ import { AudioSynthesisService } from './audio.service';
 const DEFAULT_UNLOCKED_CUSTOMIZATIONS = [
   'head_none',
   'head_chullo',
+  'head_gorra',
   'shirt_white',
   'pants_blue',
   'skin_default',
+  'skin_warm',
+  'skin_light',
+  'skin_deep',
 ];
 
 const DEFAULT_EQUIPPED_ATTRIBUTES: EquippedAttributes = {
@@ -47,10 +51,11 @@ const SERVER_ATTRIBUTE_CATALOG: Record<string, {
 const DEFAULT_PLAYER: PlayerState = {
   customization: {
     name: 'Guía Inti',
-    skinTone: '#ffd7ba',
+    skinTone: '#f5c29b',
     hairStyle: 'short',
     hairColor: '#271c19',
-    outfitColor: '#b91c1c',
+    outfitColor: '#f8fafc',
+    pantsColor: '#1e3a5f',
     hat: 'chullo'
   },
   x: 200,

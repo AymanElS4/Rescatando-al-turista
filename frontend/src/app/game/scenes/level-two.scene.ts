@@ -4,7 +4,13 @@ import { GAME_HUD_ASSETS, LEVEL_TWO_ASSETS } from '../../utils/assets.constants'
 import { CameraShot, LevelTwoActivityStart, LevelTwoStage, QuestService } from '../../services/quest.service';
 import { ExerciseType, GameApiService } from '../../services/game-api.service';
 import { GameService } from '../../services/game.service';
+import { PlayerService } from '../../services/player.service';
 import { startLevelTwoActivityDialogue } from '../../features/game/dialogues/level-two-flow';
+import {
+  buildTopDownPlayerTexture,
+  getAvatarSignature,
+  queueTopDownAvatarLayers,
+} from '../../utils/avatar-renderer';
 
 export class LevelTwoScene extends Phaser.Scene {
   public virtualInput = {
@@ -41,12 +47,20 @@ export class LevelTwoScene extends Phaser.Scene {
   private moveTarget: { x: number; y: number } | null = null;
   private gameService: GameService;
   private gameApi?: GameApiService;
+  private playerService?: PlayerService;
+  private playerAvatarSignature = '';
 
-  constructor(questService: QuestService, gameService: GameService, gameApi?: GameApiService) {
+  constructor(
+    questService: QuestService,
+    gameService: GameService,
+    gameApi?: GameApiService,
+    playerService?: PlayerService,
+  ) {
     super({ key: 'LevelTwoScene' });
     this.questService = questService;
     this.gameService = gameService;
     this.gameApi = gameApi;
+    this.playerService = playerService;
   }
 
   preload(): void {
@@ -73,6 +87,7 @@ export class LevelTwoScene extends Phaser.Scene {
         this.load.image(key, path);
       }
     });
+    queueTopDownAvatarLayers(this);
   }
 
   create(): void {
@@ -147,7 +162,10 @@ export class LevelTwoScene extends Phaser.Scene {
     });
 
     // Guía jugador (guia.png 1963x1448 -> personaje visible 602x751 -> 156x115 da 48x60 reales)
-    this.playerSprite = this.physics.add.sprite(width * 0.18, height * 0.80, 'l2_guide');
+    const pState = this.playerService?.player();
+    const guideTextureKey = buildTopDownPlayerTexture(this, pState, 'l2_guide');
+    this.playerAvatarSignature = getAvatarSignature(pState);
+    this.playerSprite = this.physics.add.sprite(width * 0.18, height * 0.80, guideTextureKey);
     this.playerSprite.setDisplaySize(156, 115).setCollideWorldBounds(true).setDepth(4);
     this.playerSprite.body?.setSize(580, 720).setOffset(690, 410);
     this.physics.world.setBounds(24, 96, width - 48, height - 116);
@@ -375,6 +393,15 @@ export class LevelTwoScene extends Phaser.Scene {
 
   override update(): void {
     if (!this.playerSprite?.active) return;
+
+    if (this.playerService) {
+      const currentSignature = getAvatarSignature(this.playerService.player());
+      if (currentSignature !== this.playerAvatarSignature) {
+        this.playerAvatarSignature = currentSignature;
+        const updatedKey = buildTopDownPlayerTexture(this, this.playerService.player(), 'l2_guide');
+        this.playerSprite.setTexture(updatedKey).setDisplaySize(156, 115);
+      }
+    }
 
     this.syncStageAndCamera();
 

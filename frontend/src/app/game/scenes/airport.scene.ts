@@ -9,6 +9,11 @@ import { SUITCASES_DATA, SuitcaseItem } from '../../data/suitcases.data';
 import { EXTERIOR_ASSETS, GAME_HUD_ASSETS } from '../../utils/assets.constants';
 import { normalizeLogicalPoint } from '../../utils/coordinate.utils';
 import { levelOneDialogues } from '../../features/game/dialogues/level-one-dialogues';
+import {
+  buildTopDownPlayerTexture,
+  getAvatarSignature,
+  queueTopDownAvatarLayers,
+} from '../../utils/avatar-renderer';
 
 export class AirportScene extends Phaser.Scene {
   private playerSprite!: Phaser.Physics.Arcade.Sprite;
@@ -49,6 +54,7 @@ export class AirportScene extends Phaser.Scene {
   private renderedShot: CameraShot = 'general';
   private isCutsceneRunning = false;
   private isSubmittingBag = false;
+  private playerAvatarSignature = '';
 
   private playerService: PlayerService;
   private questService: QuestService;
@@ -110,6 +116,7 @@ export class AirportScene extends Phaser.Scene {
 
     // Character Sprites
     this.load.image('hero_guia', `${characterPath}/guia.png`);
+    queueTopDownAvatarLayers(this);
 
     // NPCs
     this.load.image('npc_turista', `${basePath}/turista.png`);
@@ -232,11 +239,11 @@ export class AirportScene extends Phaser.Scene {
       zone: AirportZone;
       exerciseType: ExerciseType;
     }> = [
-      { key: 'act_1', modal: 'activity_1_intro', zone: 'interior', exerciseType: 'BUSCAR_OBJETOS' },
-      { key: 'act_2', modal: 'activity_2_intro', zone: 'exterior_taxi', exerciseType: 'SOPA_DE_LETRAS' },
-      { key: 'act_3', modal: 'activity_3_intro', zone: 'exterior_doors', exerciseType: 'UNIR_CON_LINEAS' },
-      { key: 'act_4', modal: 'listening_speaking', zone: 'exterior_taxi', exerciseType: 'ORAL' },
-    ];
+        { key: 'act_1', modal: 'activity_1_intro', zone: 'interior', exerciseType: 'BUSCAR_OBJETOS' },
+        { key: 'act_2', modal: 'activity_2_intro', zone: 'exterior_taxi', exerciseType: 'SOPA_DE_LETRAS' },
+        { key: 'act_3', modal: 'activity_3_intro', zone: 'exterior_doors', exerciseType: 'UNIR_CON_LINEAS' },
+        { key: 'act_4', modal: 'listening_speaking', zone: 'exterior_taxi', exerciseType: 'ORAL' },
+      ];
     const actButtons: Phaser.GameObjects.Image[] = [];
     activities.forEach((act, idx) => {
       const btn = this.add.image(0, idx * 36, act.key)
@@ -305,9 +312,9 @@ export class AirportScene extends Phaser.Scene {
         const stepIdx = this.questService.quest().currentStepIndex;
         const activeIdx =
           currentModal === 'activity_2_intro' || currentModal === 'word_search' ? 1 :
-          currentModal === 'activity_3_intro' || currentModal === 'sentence_matching' ? 2 :
-          currentModal === 'listening_speaking' || currentModal === 'listening_speaking_cusco' ? 3 :
-          stepIdx >= 4 ? 3 : stepIdx === 3 ? 2 : stepIdx === 2 ? 1 : 0;
+            currentModal === 'activity_3_intro' || currentModal === 'sentence_matching' ? 2 :
+              currentModal === 'listening_speaking' || currentModal === 'listening_speaking_cusco' ? 3 :
+                stepIdx >= 4 ? 3 : stepIdx === 3 ? 2 : stepIdx === 2 ? 1 : 0;
         actButtons.forEach((b, i) => {
           const prerequisite = this.gameApi?.getIncompletePrerequisite(activities[i].exerciseType);
           b.setAlpha(prerequisite ? 0.45 : 1);
@@ -351,7 +358,9 @@ export class AirportScene extends Phaser.Scene {
     const pState = this.playerService.player();
     const spawnX = Phaser.Math.Clamp(pState.x, 48, width - 48);
     const spawnY = Phaser.Math.Clamp(pState.y, 120, height - 40);
-    this.playerSprite = this.physics.add.sprite(spawnX, spawnY, 'hero_guia');
+    const heroTextureKey = buildTopDownPlayerTexture(this, pState, 'hero_guia');
+    this.playerAvatarSignature = getAvatarSignature(pState);
+    this.playerSprite = this.physics.add.sprite(spawnX, spawnY, heroTextureKey);
     this.playerSprite.setCollideWorldBounds(true);
     this.playerSprite.setDisplaySize(136, 100);
     this.playerSprite.body?.setSize(520, 620);
@@ -794,6 +803,20 @@ export class AirportScene extends Phaser.Scene {
     }
 
     if (!this.playerSprite || !this.playerSprite.body) return;
+
+    const currentSignature = getAvatarSignature(this.playerService.player());
+    if (currentSignature !== this.playerAvatarSignature) {
+      this.playerAvatarSignature = currentSignature;
+      const updatedTextureKey = buildTopDownPlayerTexture(this, this.playerService.player(), 'hero_guia');
+      this.playerSprite.setTexture(updatedTextureKey);
+      if (this.renderedZone === 'exterior_doors') {
+        this.playerSprite.setDisplaySize(144, 106);
+      } else if (this.renderedZone === 'exterior_taxi') {
+        this.playerSprite.setDisplaySize(124, 91);
+      } else {
+        this.playerSprite.setDisplaySize(136, 100);
+      }
+    }
 
     // Sync zone & camera shot transitions
     const desiredZone = this.questService.airportZone();

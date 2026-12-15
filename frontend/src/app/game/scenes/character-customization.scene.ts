@@ -4,6 +4,12 @@ import { GameService } from '../../services/game.service';
 import { GameApiService } from '../../services/game-api.service';
 import { switchMap, tap } from 'rxjs';
 import { PlayerCustomization } from '../../models/player.models';
+import {
+  buildTopDownPlayerTexture,
+  queueFullBodyAvatarLayers,
+  queueTopDownAvatarLayers,
+  resolveAvatarAppearance,
+} from '../../utils/avatar-renderer';
 
 type AttributeCategory = 'head' | 'shirt' | 'pants' | 'skin';
 
@@ -12,7 +18,7 @@ interface AttributeCatalogItem {
   category: AttributeCategory;
   name: string;
   price: number;
-  textureKey?: string;
+  layerKey?: string;
   tint?: number;
   colorHex?: string;
   hatValue?: PlayerCustomization['hat'];
@@ -21,31 +27,35 @@ interface AttributeCatalogItem {
 const ATTRIBUTE_CATALOG: Record<AttributeCategory, AttributeCatalogItem[]> = {
   head: [
     { id: 'head_none', category: 'head', name: 'Sin gorro', price: 0, hatValue: 'none' },
-    { id: 'head_chullo', category: 'head', name: 'Chullo Andino', price: 0, textureKey: 'attr_head_chullo', hatValue: 'chullo' },
-    { id: 'head_montera', category: 'head', name: 'Montera Roja', price: 50, textureKey: 'attr_head_montera', hatValue: 'montera' },
-    { id: 'head_chullo_dorado', category: 'head', name: 'Chullo Dorado', price: 100, textureKey: 'attr_head_chullo', tint: 0xfacc15, hatValue: 'chullo_dorado' },
-    { id: 'head_montera_azul', category: 'head', name: 'Montera Real', price: 120, textureKey: 'attr_head_montera', tint: 0x60a5fa, hatValue: 'sombrero' },
+    { id: 'head_chullo', category: 'head', name: 'Chullo Andino', price: 0, layerKey: 'fb_head_chullo', hatValue: 'chullo' },
+    { id: 'head_gorra', category: 'head', name: 'Gorra de Guía', price: 0, layerKey: 'fb_head_gorra', hatValue: 'gorra' },
+    { id: 'head_montera', category: 'head', name: 'Montera Roja', price: 50, layerKey: 'fb_head_montera', hatValue: 'montera' },
+    { id: 'head_chullo_dorado', category: 'head', name: 'Chullo Dorado', price: 100, layerKey: 'fb_head_chullo_dorado', hatValue: 'chullo_dorado' },
+    { id: 'head_montera_azul', category: 'head', name: 'Montera Real', price: 120, layerKey: 'fb_head_montera_azul', hatValue: 'sombrero' },
   ],
   shirt: [
-    { id: 'shirt_white', category: 'shirt', name: 'Polo Blanco', price: 0, colorHex: '#f8fafc' },
-    { id: 'shirt_red', category: 'shirt', name: 'Polo Guía', price: 30, colorHex: '#dc2626' },
-    { id: 'shirt_blue', category: 'shirt', name: 'Polo Cielo', price: 50, colorHex: '#2563eb' },
-    { id: 'shirt_green', category: 'shirt', name: 'Polo Selva', price: 60, colorHex: '#16a34a' },
-    { id: 'shirt_gold', category: 'shirt', name: 'Polo Inca', price: 100, colorHex: '#f59e0b' },
+    { id: 'shirt_white', category: 'shirt', name: 'Polo Blanco', price: 0, layerKey: 'fb_shirt_white', colorHex: '#f8fafc' },
+    { id: 'shirt_red', category: 'shirt', name: 'Polo Guía', price: 30, layerKey: 'fb_shirt_red', colorHex: '#dc2626' },
+    { id: 'shirt_blue', category: 'shirt', name: 'Polo Cielo', price: 50, layerKey: 'fb_shirt_blue', colorHex: '#2563eb' },
+    { id: 'shirt_green', category: 'shirt', name: 'Polo Selva', price: 60, layerKey: 'fb_shirt_green', colorHex: '#16a34a' },
+    { id: 'shirt_gold', category: 'shirt', name: 'Polo Inca', price: 100, layerKey: 'fb_shirt_gold', colorHex: '#f59e0b' },
   ],
   pants: [
-    { id: 'pants_blue', category: 'pants', name: 'Short Azul', price: 0, colorHex: '#1e3a5f' },
-    { id: 'pants_khaki', category: 'pants', name: 'Short Khaki', price: 30, colorHex: '#b45309' },
-    { id: 'pants_slate', category: 'pants', name: 'Short Negro', price: 50, colorHex: '#1e293b' },
-    { id: 'pants_green', category: 'pants', name: 'Short Verde', price: 70, colorHex: '#166534' },
+    { id: 'pants_blue', category: 'pants', name: 'Short Azul', price: 0, layerKey: 'fb_pants_blue', colorHex: '#1e3a5f' },
+    { id: 'pants_khaki', category: 'pants', name: 'Pantalón Khaki', price: 30, layerKey: 'fb_pants_khaki', colorHex: '#b45309' },
+    { id: 'pants_slate', category: 'pants', name: 'Pantalón Negro', price: 50, layerKey: 'fb_pants_slate', colorHex: '#1e293b' },
+    { id: 'pants_green', category: 'pants', name: 'Pantalón Verde', price: 70, layerKey: 'fb_pants_green', colorHex: '#166534' },
   ],
   skin: [
-    { id: 'skin_default', category: 'skin', name: 'Natural', price: 0, colorHex: '#f5c29b' },
-    { id: 'skin_warm', category: 'skin', name: 'Cálida', price: 0, colorHex: '#e0a97d' },
-    { id: 'skin_light', category: 'skin', name: 'Clara', price: 0, colorHex: '#ffe0c8' },
-    { id: 'skin_deep', category: 'skin', name: 'Morena', price: 0, colorHex: '#b97a52' },
+    { id: 'skin_light', category: 'skin', name: 'Clara', price: 0, layerKey: 'fb_skin_light', colorHex: '#ffe0c8' },
+    { id: 'skin_default', category: 'skin', name: 'Natural', price: 0, layerKey: 'fb_skin_default', colorHex: '#f5c29b' },
+    { id: 'skin_warm', category: 'skin', name: 'Cálida', price: 0, layerKey: 'fb_skin_warm', colorHex: '#e0a97d' },
+    { id: 'skin_deep', category: 'skin', name: 'Morena', price: 0, layerKey: 'fb_skin_deep', colorHex: '#b97a52' },
   ],
 };
+
+const FULL_BODY_PREVIEW_W = 166;
+const FULL_BODY_PREVIEW_H = 387;
 
 export class CharacterCustomizationScene extends Phaser.Scene {
   private selectedGender: 'male' | 'female' = 'male';
@@ -53,10 +63,14 @@ export class CharacterCustomizationScene extends Phaser.Scene {
 
   private solesText!: Phaser.GameObjects.Text;
   private statusText!: Phaser.GameObjects.Text;
+
+  private femaleHairGraphic!: Phaser.GameObjects.Graphics;
+  private bodySprite!: Phaser.GameObjects.Image;
+  private pantsOverlay!: Phaser.GameObjects.Image;
+  private shirtOverlay!: Phaser.GameObjects.Image;
   private headOverlay!: Phaser.GameObjects.Image;
-  private shirtGraphic!: Phaser.GameObjects.Graphics;
-  private pantsGraphic!: Phaser.GameObjects.Graphics;
-  private charSprite!: Phaser.GameObjects.Image;
+  private inGamePreviewSprite!: Phaser.GameObjects.Image;
+
   private slotContainer!: Phaser.GameObjects.Container;
   private isSubmittingAttribute = false;
 
@@ -76,7 +90,6 @@ export class CharacterCustomizationScene extends Phaser.Scene {
     this.load.image('cc_continue', `${base}/Boton Continue.png`);
     this.load.image('cc_slot', `${base}/Recuadro de atributo sin seleecionar.png`);
     this.load.image('cc_slot_sel', `${base}/Recuadro de atributo seleecionado.png`);
-    this.load.image('cc_char', `${base}/Personaje 1.png`);
     this.load.image('cc_male', `${base}/Opcion Masculino.png`);
     this.load.image('cc_male_sel', `${base}/Seleccionado Masculino.png`);
     this.load.image('cc_female', `${base}/Opcion Femenino.png`);
@@ -89,10 +102,10 @@ export class CharacterCustomizationScene extends Phaser.Scene {
     this.load.image('cc_shirt_sel', `${base}/Camisa Seleccionada.png`);
     this.load.image('cc_pants', `${base}/Pantalon sin seleccionar.png`);
     this.load.image('cc_pants_sel', `${base}/Pantalon Seleccionado.png`);
+    this.load.image('hero_guia', '/assets/characters/guia.png');
 
-    // ATRIBUTOS de cabeza reales
-    this.load.image('attr_head_montera', `${base}/ATRIBUTOS/Cabeza/Atrubuto 1 Cabeza.png`);
-    this.load.image('attr_head_chullo', `${base}/ATRIBUTOS/Cabeza/Atributo 2 Cabeza.png`);
+    queueFullBodyAvatarLayers(this);
+    queueTopDownAvatarLayers(this);
   }
 
   create(): void {
@@ -121,14 +134,23 @@ export class CharacterCustomizationScene extends Phaser.Scene {
       color: '#fde047',
     }).setOrigin(0.5);
 
-    this.add.image(width - 48, 42, 'cc_pause').setDisplaySize(48, 48);
+    const pauseBtn = this.add.image(width - 48, 42, 'cc_pause')
+      .setDisplaySize(48, 48)
+      .setInteractive({ useHandCursor: true });
+    pauseBtn.on('pointerdown', () => {
+      if (this.gameService) {
+        this.gameService.isPauseOpen.set(true);
+      } else {
+        this.sound.mute = !this.sound.mute;
+      }
+    });
 
     // Gender buttons above character
     const femaleBtn = this.add.image(width * 0.13, height * 0.19, 'cc_female')
-      .setDisplaySize(60, 54)
+      .setDisplaySize(56, 50)
       .setInteractive({ useHandCursor: true });
     const maleBtn = this.add.image(width * 0.29, height * 0.19, 'cc_male_sel')
-      .setDisplaySize(60, 54)
+      .setDisplaySize(56, 50)
       .setInteractive({ useHandCursor: true });
 
     const refreshGender = () => {
@@ -140,22 +162,51 @@ export class CharacterCustomizationScene extends Phaser.Scene {
       this.selectedGender = 'male';
       this.playerService?.setGender('male');
       refreshGender();
+      this.refreshCharacterPreview();
     });
     femaleBtn.on('pointerdown', () => {
       this.selectedGender = 'female';
       this.playerService?.setGender('female');
       refreshGender();
+      this.refreshCharacterPreview();
     });
 
-    // Character preview on the left (311x836 exact aspect ratio -> 126x339)
+    // Layered full-body character preview on the left (canonical 360x840 layers)
     const charX = width * 0.21;
     const charY = height * 0.54;
-    this.charSprite = this.add.image(charX, charY, 'cc_char').setDisplaySize(126, 339).setDepth(5);
-    this.shirtGraphic = this.add.graphics().setDepth(6);
-    this.pantsGraphic = this.add.graphics().setDepth(6);
-    this.headOverlay = this.add.image(charX + 2, charY - 120, 'attr_head_chullo')
+
+    this.femaleHairGraphic = this.add.graphics().setDepth(4);
+    this.bodySprite = this.add.image(charX, charY, 'fb_skin_default')
+      .setDisplaySize(FULL_BODY_PREVIEW_W, FULL_BODY_PREVIEW_H)
+      .setDepth(5);
+    this.pantsOverlay = this.add.image(charX, charY, 'fb_pants_blue')
+      .setDisplaySize(FULL_BODY_PREVIEW_W, FULL_BODY_PREVIEW_H)
+      .setDepth(6);
+    this.shirtOverlay = this.add.image(charX, charY, 'fb_shirt_white')
+      .setDisplaySize(FULL_BODY_PREVIEW_W, FULL_BODY_PREVIEW_H)
+      .setDepth(7);
+    this.headOverlay = this.add.image(charX, charY, 'fb_head_chullo')
+      .setDisplaySize(FULL_BODY_PREVIEW_W, FULL_BODY_PREVIEW_H)
       .setDepth(8)
       .setVisible(false);
+
+    // Compact live top-down preview badge showing how the moving character looks in-game
+    const miniCardX = width * 0.34;
+    const miniCardY = height * 0.77;
+    const miniCard = this.add.graphics().setDepth(9);
+    miniCard.fillStyle(0x0f172a, 0.78);
+    miniCard.fillRoundedRect(miniCardX - 44, miniCardY - 46, 88, 92, 14);
+    miniCard.lineStyle(2, 0xfbbf24, 0.9);
+    miniCard.strokeRoundedRect(miniCardX - 44, miniCardY - 46, 88, 92, 14);
+    this.add.text(miniCardX, miniCardY - 34, 'En juego', {
+      fontFamily: 'Outfit, sans-serif',
+      fontSize: '10px',
+      fontStyle: 'bold',
+      color: '#fde047',
+    }).setOrigin(0.5).setDepth(10);
+    this.inGamePreviewSprite = this.add.image(miniCardX, miniCardY + 6, 'hero_guia')
+      .setDisplaySize(96, 71)
+      .setDepth(10);
 
     // Continue button below character
     const continueBtn = this.add.image(width * 0.21, height - 42, 'cc_continue')
@@ -201,6 +252,19 @@ export class CharacterCustomizationScene extends Phaser.Scene {
     this.refreshSolesDisplay();
     this.refreshCharacterPreview();
     this.renderSlots();
+
+    if (this.gameApi) {
+      this.gameApi.loadAvatarAndShop().subscribe({
+        next: () => {
+          this.selectedGender = this.playerService?.player().equippedAttributes?.gender ?? this.selectedGender;
+          refreshGender();
+          this.refreshSolesDisplay();
+          this.refreshCharacterPreview();
+          this.renderSlots();
+        },
+        error: () => undefined,
+      });
+    }
   }
 
   private refreshSolesDisplay(): void {
@@ -209,62 +273,55 @@ export class CharacterCustomizationScene extends Phaser.Scene {
   }
 
   private refreshCharacterPreview(): void {
-    const charX = this.charSprite.x;
-    const charY = this.charSprite.y;
-    const equipped = this.playerService?.player().equippedAttributes;
+    const player = this.playerService?.player();
+    const resolved = resolveAvatarAppearance(player?.equippedAttributes, player?.customization);
 
-    // 1. Skin tint on character base
-    const skinItem = ATTRIBUTE_CATALOG.skin.find(i => i.id === (equipped?.skinId ?? 'skin_default'));
-    if (skinItem?.colorHex && skinItem.id !== 'skin_default') {
-      this.charSprite.setTint(Phaser.Display.Color.HexStringToColor(skinItem.colorHex).color);
+    // 1. Skin base sprite
+    const skinItem = ATTRIBUTE_CATALOG.skin.find(i => i.id === resolved.skinId) ?? ATTRIBUTE_CATALOG.skin[1];
+    if (skinItem.layerKey && this.textures.exists(skinItem.layerKey)) {
+      this.bodySprite.setTexture(skinItem.layerKey);
+    }
+
+    // 1b. Subtle female hair locks behind shoulders/cheeks when gender === 'female'
+    this.femaleHairGraphic.clear();
+    if (resolved.gender === 'female') {
+      const cx = this.bodySprite.x;
+      const cy = this.bodySprite.y;
+      this.femaleHairGraphic.fillStyle(0x39160e, 1);
+      this.femaleHairGraphic.fillEllipse(cx - 44, cy - 84, 24, 82);
+      this.femaleHairGraphic.fillEllipse(cx + 44, cy - 84, 24, 82);
+      this.femaleHairGraphic.fillStyle(0xf43f5e, 1);
+      this.femaleHairGraphic.fillCircle(cx - 48, cy - 52, 6);
+      this.femaleHairGraphic.fillCircle(cx + 48, cy - 52, 6);
+    }
+
+    // 2. Pants layer
+    const pantsItem = ATTRIBUTE_CATALOG.pants.find(i => i.id === resolved.pantsId) ?? ATTRIBUTE_CATALOG.pants[0];
+    if (pantsItem.layerKey && this.textures.exists(pantsItem.layerKey)) {
+      this.pantsOverlay.setTexture(pantsItem.layerKey).setVisible(true);
     } else {
-      this.charSprite.clearTint();
+      this.pantsOverlay.setVisible(false);
     }
 
-    // 2. Shirt overlay on torso (fitted to 126x339 preview of 311x836 Personaje 1.png)
-    this.shirtGraphic.clear();
-    const shirtItem = ATTRIBUTE_CATALOG.shirt.find(i => i.id === (equipped?.shirtId ?? 'shirt_white'));
-    if (shirtItem?.colorHex) {
-      const shirtColor = Phaser.Display.Color.HexStringToColor(shirtItem.colorHex).color;
-      this.shirtGraphic.fillStyle(shirtColor, 0.96);
-      this.shirtGraphic.fillRoundedRect(charX - 24, charY - 12, 48, 62, 10);
-      this.shirtGraphic.fillRoundedRect(charX - 36, charY - 10, 16, 26, 6);
-      this.shirtGraphic.fillRoundedRect(charX + 20, charY - 10, 16, 26, 6);
+    // 3. Shirt layer
+    const shirtItem = ATTRIBUTE_CATALOG.shirt.find(i => i.id === resolved.shirtId) ?? ATTRIBUTE_CATALOG.shirt[0];
+    if (shirtItem.layerKey && this.textures.exists(shirtItem.layerKey)) {
+      this.shirtOverlay.setTexture(shirtItem.layerKey).setVisible(true);
+    } else {
+      this.shirtOverlay.setVisible(false);
     }
 
-    // 3. Pants overlay over shorts
-    this.pantsGraphic.clear();
-    const pantsItem = ATTRIBUTE_CATALOG.pants.find(i => i.id === (equipped?.pantsId ?? 'pants_blue'));
-    if (pantsItem?.colorHex && pantsItem.id !== 'pants_blue') {
-      const pantsColor = Phaser.Display.Color.HexStringToColor(pantsItem.colorHex).color;
-      this.pantsGraphic.fillStyle(pantsColor, 0.96);
-      this.pantsGraphic.fillRoundedRect(charX - 22, charY + 52, 20, 44, 4);
-      this.pantsGraphic.fillRoundedRect(charX + 2, charY + 52, 20, 44, 4);
-      this.pantsGraphic.fillRect(charX - 22, charY + 50, 44, 16);
-    }
-
-    // 4. Head attribute overlay from ATRIBUTOS/Cabeza
-    const headItem = ATTRIBUTE_CATALOG.head.find(i => i.id === (equipped?.headId ?? 'head_chullo'));
-    if (headItem?.textureKey) {
-      this.headOverlay.setTexture(headItem.textureKey);
-      if (headItem.textureKey === 'attr_head_chullo') {
-        // 91x148 chullo fits neatly over the top of the head
-        this.headOverlay.setPosition(charX + 4, charY - 108);
-        this.headOverlay.setDisplaySize(76, 122);
-      } else {
-        // 203x208 montera rests slightly tilted at the top-left
-        this.headOverlay.setPosition(charX - 10, charY - 118);
-        this.headOverlay.setDisplaySize(86, 88);
-      }
-      if (headItem.tint) {
-        this.headOverlay.setTint(headItem.tint);
-      } else {
-        this.headOverlay.clearTint();
-      }
-      this.headOverlay.setVisible(true);
+    // 4. Head layer
+    const headItem = ATTRIBUTE_CATALOG.head.find(i => i.id === resolved.headId);
+    if (headItem?.layerKey && this.textures.exists(headItem.layerKey)) {
+      this.headOverlay.setTexture(headItem.layerKey).setVisible(true);
     } else {
       this.headOverlay.setVisible(false);
     }
+
+    // 5. Live top-down in-game sprite preview
+    const topDownKey = buildTopDownPlayerTexture(this, player, 'hero_guia');
+    this.inGamePreviewSprite.setTexture(topDownKey).setDisplaySize(96, 71);
   }
 
   private renderSlots(): void {
@@ -272,12 +329,13 @@ export class CharacterCustomizationScene extends Phaser.Scene {
 
     const { width, height } = this.cameras.main;
     const items = ATTRIBUTE_CATALOG[this.selectedTab];
-    const equipped = this.playerService?.player().equippedAttributes;
+    const player = this.playerService?.player();
+    const resolved = resolveAvatarAppearance(player?.equippedAttributes, player?.customization);
     const equippedId =
-      this.selectedTab === 'head' ? (equipped?.headId ?? 'head_chullo') :
-      this.selectedTab === 'shirt' ? (equipped?.shirtId ?? 'shirt_white') :
-      this.selectedTab === 'pants' ? (equipped?.pantsId ?? 'pants_blue') :
-      (equipped?.skinId ?? 'skin_default');
+      this.selectedTab === 'head' ? resolved.headId :
+      this.selectedTab === 'shirt' ? resolved.shirtId :
+      this.selectedTab === 'pants' ? resolved.pantsId :
+      resolved.skinId;
 
     const startX = width * 0.45;
     const startY = height * 0.34;
@@ -300,33 +358,11 @@ export class CharacterCustomizationScene extends Phaser.Scene {
 
         const shopItem = this.gameApi?.shopElementByKey(item.id);
         const owned = shopItem && this.gameApi?.ownedAvatarElement(shopItem.elemento_id);
-        const unlocked = this.gameApi
+        const unlocked = this.gameApi && shopItem
           ? item.price === 0 || !!owned
           : this.playerService ? this.playerService.isCustomizationUnlocked(item.id) : item.price === 0;
 
-        // Visual item preview inside slot
-        if (item.textureKey) {
-          const icon = this.add.image(x, y - 10, item.textureKey);
-          if (item.textureKey === 'attr_head_chullo') {
-            icon.setDisplaySize(44, 70);
-          } else {
-            icon.setDisplaySize(64, 66);
-          }
-          if (item.tint) icon.setTint(item.tint);
-          if (!unlocked) icon.setAlpha(0.75);
-          this.slotContainer.add(icon);
-        } else if (item.colorHex) {
-          const swatch = this.add.graphics();
-          const c = Phaser.Display.Color.HexStringToColor(item.colorHex).color;
-          swatch.fillStyle(c, 1);
-          swatch.fillRoundedRect(x - 24, y - 30, 48, 42, 10);
-          swatch.lineStyle(2, 0x334155, 1);
-          swatch.strokeRoundedRect(x - 24, y - 30, 48, 42, 10);
-          this.slotContainer.add(swatch);
-        } else {
-          const noneTxt = this.add.text(x, y - 10, '🚫', { fontSize: '28px' }).setOrigin(0.5);
-          this.slotContainer.add(noneTxt);
-        }
+        this.renderSlotIcon(item, x, y, unlocked);
 
         // Item name
         const nameTxt = this.add.text(x, y + 26, item.name, {
@@ -361,11 +397,50 @@ export class CharacterCustomizationScene extends Phaser.Scene {
     }
   }
 
+  private renderSlotIcon(item: AttributeCatalogItem, x: number, y: number, unlocked: boolean): void {
+    const alpha = unlocked ? 1 : 0.78;
+
+    if (item.category === 'skin' && item.colorHex) {
+      const swatch = this.add.graphics();
+      const c = Phaser.Display.Color.HexStringToColor(item.colorHex).color;
+      swatch.fillStyle(c, 1);
+      swatch.fillCircle(x, y - 12, 22);
+      swatch.lineStyle(3, 0x334155, 1);
+      swatch.strokeCircle(x, y - 12, 22);
+      this.slotContainer.add(swatch);
+      return;
+    }
+
+    if (item.layerKey && this.textures.exists(item.layerKey)) {
+      const icon = this.add.image(x, y - 14, item.layerKey).setAlpha(alpha);
+      // Crop around the item's region and offset Y so the cropped bounds center at (x, y - 14)
+      if (item.category === 'head') {
+        icon.setCrop(45, 0, 270, 395);
+        icon.setDisplaySize(65, 151);
+        icon.setPosition(x, y + 27);
+      } else if (item.category === 'shirt') {
+        icon.setCrop(50, 340, 260, 265);
+        icon.setDisplaySize(79, 185);
+        icon.setPosition(x, y - 25);
+      } else if (item.category === 'pants') {
+        icon.setCrop(85, 550, 190, 240);
+        icon.setDisplaySize(86, 201);
+        icon.setPosition(x, y - 73);
+      }
+      this.slotContainer.add(icon);
+      return;
+    }
+
+    const noneTxt = this.add.text(x, y - 12, '🚫', { fontSize: '28px' }).setOrigin(0.5);
+    this.slotContainer.add(noneTxt);
+  }
+
   private onSelectItem(item: AttributeCatalogItem): void {
     const playerService = this.playerService;
     if (!playerService || this.isSubmittingAttribute) return;
 
-    if (!this.gameApi) {
+    const shopItem = this.gameApi?.shopElementByKey(item.id);
+    if (!this.gameApi || (!shopItem && item.price === 0)) {
       const result = playerService.purchaseOrEquipAttribute(item);
       if (!result.ok) {
         this.statusText.setText(
@@ -374,13 +449,14 @@ export class CharacterCustomizationScene extends Phaser.Scene {
         this.statusText.setColor('#fca5a5');
         return;
       }
+      this.statusText.setText(`✨ Equipado: ${item.name}`);
+      this.statusText.setColor('#fef08a');
       this.refreshSolesDisplay();
       this.refreshCharacterPreview();
       this.renderSlots();
       return;
     }
 
-    const shopItem = this.gameApi.shopElementByKey(item.id);
     if (!shopItem) {
       this.statusText.setText(`No se encontró "${item.name}" en la tienda del backend.`);
       this.statusText.setColor('#fca5a5');
