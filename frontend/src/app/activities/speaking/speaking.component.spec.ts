@@ -13,7 +13,11 @@ describe('SpeakingModalComponent microphone flow', () => {
   let component: SpeakingModalComponent;
   let fixture: ComponentFixture<SpeakingModalComponent>;
   let resolveRecorderStart: () => void;
-  let speech: { speak: ReturnType<typeof vi.fn> };
+  let speech: {
+    speak: ReturnType<typeof vi.fn>;
+    speakWithOwner: ReturnType<typeof vi.fn>;
+    cancel: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(() => {
     const phrase = 'I recommend you to wear a tanktop.';
@@ -23,7 +27,7 @@ describe('SpeakingModalComponent microphone flow', () => {
       })),
       cancel: vi.fn(),
     };
-    speech = { speak: vi.fn() };
+    speech = { speak: vi.fn(), speakWithOwner: vi.fn(), cancel: vi.fn() };
 
     TestBed.configureTestingModule({
       imports: [SpeakingModalComponent],
@@ -66,7 +70,7 @@ describe('SpeakingModalComponent microphone flow', () => {
 
     expect(component.isStartingRecording()).toBe(true);
     expect(component.isRecording()).toBe(false);
-    expect(speech.speak).not.toHaveBeenCalled();
+    expect(speech.speakWithOwner).not.toHaveBeenCalled();
 
     resolveRecorderStart();
     await starting;

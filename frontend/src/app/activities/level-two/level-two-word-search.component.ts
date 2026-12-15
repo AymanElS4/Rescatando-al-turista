@@ -492,6 +492,8 @@ export class LevelTwoWordSearchModalComponent implements OnChanges {
       this.pointerDown = false;
       this.startCoord = null;
       this.clickAnchor = null;
+    } else if (changes['open']?.previousValue) {
+      this.speech.cancel(this);
     }
   }
 
@@ -697,7 +699,7 @@ export class LevelTwoWordSearchModalComponent implements OnChanges {
 
   speak(word: string): void {
     this.audio.playClick();
-    this.speech.speak(word);
+    this.speech.speakWithOwner(this, word);
   }
 
   hobbyIcon(word: string): string {

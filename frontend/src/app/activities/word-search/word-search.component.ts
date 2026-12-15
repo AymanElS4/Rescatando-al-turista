@@ -521,6 +521,8 @@ export class WordSearchModalComponent {
     effect(() => {
       if (this.activeModal() === 'word_search') {
         this.resetPuzzle();
+      } else {
+        this.speech.cancel(this);
       }
     });
   }
@@ -641,7 +643,7 @@ export class WordSearchModalComponent {
         columna_fin: endColumn,
       };
       this.audio.playSuccess();
-      this.speech.speak(matched.word.toLowerCase());
+      this.speech.speakWithOwner(this, matched.word.toLowerCase());
       this.selectedCoords = [];
       this.selectionErrorTip = '';
 
@@ -751,7 +753,7 @@ export class WordSearchModalComponent {
   }
 
   public speak(word: string): void {
-    this.speech.speak(word);
+    this.speech.speakWithOwner(this, word);
   }
 
   public close(): void {

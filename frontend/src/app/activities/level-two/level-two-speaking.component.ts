@@ -602,6 +602,8 @@ export class LevelTwoSpeakingModalComponent implements OnChanges {
       this.isSubmitting.set(false);
       this.submissionError.set('');
       this.evaluationResult.set(null);
+    } else if (changes['open']?.previousValue) {
+      this.speech.cancel(this);
     }
   }
 
@@ -683,7 +685,7 @@ export class LevelTwoSpeakingModalComponent implements OnChanges {
 
   listen(phrase: string): void {
     this.audio.playClick();
-    this.speech.speak(phrase);
+    this.speech.speakWithOwner(this, phrase);
   }
 
   async startRecording(): Promise<void> {
