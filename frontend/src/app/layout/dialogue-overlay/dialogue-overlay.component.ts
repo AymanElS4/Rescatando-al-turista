@@ -540,10 +540,13 @@ export class DialogueOverlayComponent implements OnChanges, OnDestroy {
         this.lastRenderedNodeKey = currentKey;
         this.audio.playDialogueBlip();
         if (this.gameService.settings().soundEnabled) {
-          this.speech.speak(node.englishSnippet || node.text);
+          this.speech.speakWithOwner(this, node.englishSnippet || node.text);
         }
       } else if (!node) {
         this.lastRenderedNodeKey = '';
+        if (!this.manualLine()) {
+          this.speech.cancel(this);
+        }
       }
     });
   }
@@ -552,6 +555,8 @@ export class DialogueOverlayComponent implements OnChanges, OnDestroy {
     if (changes['lines'] && this.lines?.length) {
       this.manualLineIndex = 0;
       this.speakManualLine();
+    } else if (changes['lines']) {
+      this.speech.cancel(this);
     }
   }
 
@@ -564,7 +569,7 @@ export class DialogueOverlayComponent implements OnChanges, OnDestroy {
   }
 
   public listen(snippet: string): void {
-    this.speech.speak(snippet);
+    this.speech.speakWithOwner(this, snippet);
   }
 
   public advanceManual(): void {
@@ -699,9 +704,11 @@ export class DialogueOverlayComponent implements OnChanges, OnDestroy {
     if (!line) return;
     this.audio.playDialogueBlip();
     if (this.gameService.settings().soundEnabled) {
-      this.speech.speak(line.text);
+      this.speech.speakWithOwner(this, line.text);
     }
   }
 
-  ngOnDestroy(): void {}
+  ngOnDestroy(): void {
+    this.speech.cancel(this);
+  }
 }

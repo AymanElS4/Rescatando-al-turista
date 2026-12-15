@@ -188,7 +188,7 @@ describe('Level 2 isolated activities', () => {
       ],
       providers: [
         { provide: GameApiService, useValue: apiStub },
-        { provide: SpeechService, useValue: { speak: vi.fn() } },
+        { provide: SpeechService, useValue: { speak: vi.fn(), speakWithOwner: vi.fn(), cancel: vi.fn() } },
         { provide: AudioSynthesisService, useValue: {
           playClick: vi.fn(),
           playSuccess: vi.fn(),
@@ -280,7 +280,7 @@ describe('Level 2 isolated activities', () => {
 
     fixture.detectChanges();
     fixture.detectChanges();
-    const speak = vi.mocked(TestBed.inject(SpeechService).speak);
+    const speak = vi.mocked(TestBed.inject(SpeechService).speakWithOwner);
     expect(speak).toHaveBeenCalledOnce();
 
     const nextButton = fixture.nativeElement.querySelector('.next-arrow-btn') as HTMLButtonElement;
@@ -574,6 +574,26 @@ describe('Level 2 isolated activities', () => {
     expect(quest.levelTwoCameraShot()).toBe('general');
     expect(quest.activeActivityModal()).toBe('level_two_activities');
     expect(quest.levelTwoStartActivity()).toBe('passport');
+  });
+
+  it('cancels dialogue speech when the dialogue closes or its overlay is destroyed', () => {
+    const quest = TestBed.inject(QuestService);
+    const speech = vi.mocked(TestBed.inject(SpeechService));
+    const overlayFixture = TestBed.createComponent(DialogueOverlayComponent);
+
+    startLevelTwoActivityDialogue(quest, TestBed.inject(GameApiService), 'passport');
+    overlayFixture.detectChanges();
+
+    speech.cancel.mockClear();
+    quest.closeLevelTwoDialogue();
+    overlayFixture.detectChanges();
+
+    expect(speech.cancel).toHaveBeenCalledOnce();
+
+    speech.cancel.mockClear();
+    overlayFixture.destroy();
+
+    expect(speech.cancel).toHaveBeenCalledOnce();
   });
 
   it('Level 2 activity modals match Level 1 visual structure and titles', () => {

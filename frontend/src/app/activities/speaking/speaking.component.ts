@@ -453,6 +453,8 @@ export class SpeakingModalComponent implements OnDestroy {
               ),
             );
         });
+      } else {
+        this.speech.cancel(this);
       }
     });
   }
@@ -469,7 +471,7 @@ export class SpeakingModalComponent implements OnDestroy {
 
   public listen(): void {
     this.audio.playClick();
-    this.speech.speak(this.currentPhrase.en);
+    this.speech.speakWithOwner(this, this.currentPhrase.en);
   }
 
   private get oralExercises() {
@@ -627,10 +629,12 @@ export class SpeakingModalComponent implements OnDestroy {
     if (this.isSubmitting()) return;
     this.recorder.cancel();
     this.isRecording.set(false);
+    this.speech.cancel(this);
     this.questService.activeActivityModal.set('none');
   }
 
   ngOnDestroy(): void {
     this.recorder.cancel();
+    this.speech.cancel(this);
   }
 }

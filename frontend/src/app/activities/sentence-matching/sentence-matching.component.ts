@@ -134,6 +134,8 @@ export class SentenceMatchingModalComponent implements OnInit, OnDestroy {
     effect(() => {
       if (this.activeModal() === 'sentence_matching') {
         this.resetForOpen();
+      } else {
+        this.speech.cancel(this);
       }
     });
   }
@@ -152,7 +154,7 @@ export class SentenceMatchingModalComponent implements OnInit, OnDestroy {
     this.showIntroBanner = true;
     this.introStepIndex = 0;
     if (this.gameService.settings().soundEnabled) {
-      this.speech.speak(this.introSteps[0].text);
+      this.speech.speakWithOwner(this, this.introSteps[0].text);
     }
   }
 
@@ -161,7 +163,7 @@ export class SentenceMatchingModalComponent implements OnInit, OnDestroy {
   }
 
   public speakCurrentIntro(): void {
-    this.speech.speak(this.currentIntroStep.text);
+    this.speech.speakWithOwner(this, this.currentIntroStep.text);
   }
 
   public nextIntroStep(): void {
@@ -169,7 +171,7 @@ export class SentenceMatchingModalComponent implements OnInit, OnDestroy {
     if (this.introStepIndex < this.introSteps.length - 1) {
       this.introStepIndex++;
       if (this.gameService.settings().soundEnabled) {
-        this.speech.speak(this.currentIntroStep.text);
+        this.speech.speakWithOwner(this, this.currentIntroStep.text);
       }
     } else {
       this.showIntroBanner = false;
@@ -235,7 +237,7 @@ export class SentenceMatchingModalComponent implements OnInit, OnDestroy {
   }
 
   public speak(phrase: string): void {
-    this.speech.speak(phrase);
+    this.speech.speakWithOwner(this, phrase);
   }
 
   public clearActivePath(): void {
@@ -408,7 +410,7 @@ export class SentenceMatchingModalComponent implements OnInit, OnDestroy {
       this.completedTripletIds.push(matched.id);
       this.errorBannerText = '';
       this.audio.playSuccess();
-      this.speech.speak(matched.explanationEn);
+      this.speech.speakWithOwner(this, matched.explanationEn);
       this.clearActivePath();
 
       if (this.completedTripletIds.length === TARGET_TRIPLETS.length) {
@@ -423,7 +425,7 @@ export class SentenceMatchingModalComponent implements OnInit, OnDestroy {
       const mistakenChar = TARGET_TRIPLETS.find(t => t.familyId === c1.id) ?? TARGET_TRIPLETS[0];
       const touristIntroLine = errDlg[errIdx].touristLine;
       this.errorBannerText = `${touristIntroLine} — "${mistakenChar.explanationEn}"`;
-      this.speech.speak(`${touristIntroLine}. ${mistakenChar.explanationEn}`);
+      this.speech.speakWithOwner(this, `${touristIntroLine}. ${mistakenChar.explanationEn}`);
       const failedResponse = this.buildUnionResponse(c1.id, c2.id, c3.id);
       if (failedResponse) {
         this.submitUnionResponses([failedResponse], false);
@@ -601,5 +603,7 @@ export class SentenceMatchingModalComponent implements OnInit, OnDestroy {
     return points.join(' ');
   }
 
-  ngOnDestroy(): void {}
+  ngOnDestroy(): void {
+    this.speech.cancel(this);
+  }
 }

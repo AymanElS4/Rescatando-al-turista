@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, effect, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { GameService } from '../../services/game.service';
 import { SpeechService } from '../../services/speech.service';
@@ -250,8 +250,16 @@ export class FeedbackModalComponent {
 
   public modal = this.gameService.feedbackModal;
 
+  constructor() {
+    effect(() => {
+      if (!this.modal()) {
+        this.speech.cancel(this);
+      }
+    });
+  }
+
   public speak(phrase: string): void {
-    this.speech.speak(phrase);
+    this.speech.speakWithOwner(this, phrase);
   }
 
   public handleAction(): void {
