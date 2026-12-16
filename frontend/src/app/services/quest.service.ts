@@ -98,6 +98,8 @@ export class QuestService {
   public quest = signal<Quest>(this.loadQuest());
   public suitcasesVisible = signal<boolean>(false);
   public hasFoundBackpack = signal<boolean>(false);
+  public levelTwoPassportsVisible = signal<boolean>(false);
+  public hasFoundLevelTwoPassport = signal<boolean>(false);
   public activeActivityModal = signal<ActivityModalType>('none');
   public levelTwoStartActivity = signal<LevelTwoActivityStart>('passport');
   public levelTwoCameraShot = signal<CameraShot>('general');
@@ -114,7 +116,7 @@ export class QuestService {
   public pendingTaxiAnimation = signal<boolean>(false);
   public taxiParked = signal<boolean>(false);
   public inAirportGameplay = signal<boolean>(false);
-  public nearbyInteractTarget = signal<'none' | 'npc' | 'bag'>('none');
+  public nearbyInteractTarget = signal<'none' | 'npc' | 'bag' | 'passport'>('none');
 
   constructor() {
     this.syncFromQuest(true);
@@ -187,11 +189,23 @@ export class QuestService {
 
   public replaySuitcaseActivity(): void {
     this.hasFoundBackpack.set(false);
-    this.suitcasesVisible.set(true);
+    this.suitcasesVisible.set(false);
     this.airportZone.set('interior');
     this.cameraShot.set('general');
-    this.closeDialogue();
-    this.activeActivityModal.set('activity_1_intro');
+    this.activeActivityModal.set('none');
+    this.openDialogue('john', 'start');
+  }
+
+  public startLevelTwoPassportSearch(): void {
+    this.hasFoundLevelTwoPassport.set(false);
+    this.levelTwoPassportsVisible.set(true);
+    this.levelTwoCameraShot.set('general');
+    this.activeActivityModal.set('none');
+  }
+
+  public resetLevelTwoPassportState(completed: boolean = false): void {
+    this.hasFoundLevelTwoPassport.set(completed);
+    this.levelTwoPassportsVisible.set(false);
   }
 
   public openDialogue(npcId: string, nodeId?: string): void {
@@ -287,7 +301,9 @@ export class QuestService {
     syncZone: boolean = false,
   ): void {
     const isActivelySearchingSuitcases =
-      !syncZone && this.suitcasesVisible() && !this.hasFoundBackpack();
+      !syncZone &&
+      !this.hasFoundBackpack() &&
+      (this.suitcasesVisible() || this.activeDialogueNpcId() === 'john');
 
     if (completed) {
       this.quest.update(prev => ({

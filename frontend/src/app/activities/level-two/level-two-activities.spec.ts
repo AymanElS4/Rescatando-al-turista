@@ -396,13 +396,21 @@ describe('Level 2 isolated activities', () => {
     component.phase.set('puzzle');
     fixture.detectChanges();
 
-    // Incorrect click line on row 1 (XYZ)
-    component.onCellClick(1, 0);
-    component.onCellClick(1, 2);
+    const matrix = component.activeMatrix();
+    const musicRow = matrix.findIndex((row) => {
+      const joined = row.join('');
+      return joined === 'MUSIC' || joined === 'CISUM';
+    });
+    expect(musicRow).toBeGreaterThanOrEqual(0);
+    const wrongRow = musicRow === 0 ? 1 : 0;
+
+    // Incorrect click line on the other row
+    component.onCellClick(wrongRow, 0);
+    component.onCellClick(wrongRow, 2);
     expect(component.feedbackMessage()).toContain('no coincide');
     expect(component.foundWords().length).toBe(0);
 
-    // Correct click line on row 0 (MUSIC)
+    // Correct click line on the row containing MUSIC
     apiStub.submitAttempt.mockReturnValueOnce(of({
       intento_id: 'i-5',
       ejercicio: 'ex-3',
@@ -414,10 +422,14 @@ describe('Level 2 isolated activities', () => {
       estado_sincronizacion: 'SINCRONIZADO',
       retroalimentaciones: [],
     }));
-    component.onCellClick(0, 0);
-    component.onCellClick(0, 4);
+    component.onCellClick(musicRow, 0);
+    component.onCellClick(musicRow, 4);
     expect(component.foundWords()).toEqual(['MUSIC']);
     expect(component.phase()).toBe('completed');
+    expect(apiStub.submitAttempt).toHaveBeenCalledWith(expect.objectContaining({
+      ejercicio: 'ex-3',
+      matriz: matrix,
+    }));
   });
 
   it('Speaking activity switches camera shot, handles retry, approval, and network errors', async () => {
@@ -545,7 +557,7 @@ describe('Level 2 isolated activities', () => {
     expect(completed).toHaveBeenCalledOnce();
   });
 
-  it('Level 2 scene dialogues render in full overlay style with character portraits and open modal on completion', () => {
+  it('Level 2 scene dialogues render in full overlay style with character portraits and start map search on completion', () => {
     const quest = TestBed.inject(QuestService);
     const overlayFixture = TestBed.createComponent(DialogueOverlayComponent);
     const overlay = overlayFixture.componentInstance;
@@ -565,15 +577,16 @@ describe('Level 2 isolated activities', () => {
     expect(overlay.currentPortraitSrc()).toContain('recepcionista_hotel.png');
     expect(overlay.isGuideSpeaker()).toBe(false);
 
-    // Advance remaining lines to complete dialogue and open passport modal
+    // Advance remaining lines to complete dialogue and enable map passport search
     overlay.advanceManual();
     overlay.advanceManual();
     overlay.advanceManual();
 
     expect(quest.activeLevelTwoDialogue()).toBeNull();
     expect(quest.levelTwoCameraShot()).toBe('general');
-    expect(quest.activeActivityModal()).toBe('level_two_activities');
-    expect(quest.levelTwoStartActivity()).toBe('passport');
+    expect(quest.activeActivityModal()).toBe('none');
+    expect(quest.levelTwoPassportsVisible()).toBe(true);
+    expect(quest.hasFoundLevelTwoPassport()).toBe(false);
   });
 
   it('cancels dialogue speech when the dialogue closes or its overlay is destroyed', () => {

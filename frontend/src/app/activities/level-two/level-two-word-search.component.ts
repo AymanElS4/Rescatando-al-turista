@@ -1,4 +1,4 @@
-import { Component, EventEmitter, HostListener, Input, OnChanges, Output, SimpleChanges, inject, signal } from '@angular/core';
+import { Component, EventEmitter, HostListener, Input, OnChanges, OnInit, Output, SimpleChanges, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { AttemptSubmission, BackendExercise, GameApiService } from '../../services/game-api.service';
 import { AudioSynthesisService } from '../../services/audio.service';
@@ -8,6 +8,7 @@ import { levelTwoDialogues } from '../../features/game/dialogues/level-two-dialo
 import { LevelTwoDialoguePanelComponent } from './level-two-dialogue-panel.component';
 import { QuestService } from '../../services/quest.service';
 import { LEVEL_TWO_ASSETS } from '../../utils/assets.constants';
+import { generateWordSearchPuzzle } from '../../data/activities.data';
 
 type Coord = [number, number];
 
@@ -66,7 +67,7 @@ type Coord = [number, number];
                   [style.grid-template-columns]="'repeat(' + soup.columnas + ', 1fr)'"
                   (pointerdown)="onPointerDown($event)"
                   (pointermove)="onPointerMove($event)">
-                  <ng-container *ngFor="let row of soup.matriz; let rIdx = index">
+                  <ng-container *ngFor="let row of activeMatrix(); let rIdx = index">
                     <button
                       *ngFor="let letter of row; let cIdx = index"
                       type="button"
@@ -454,7 +455,7 @@ type Coord = [number, number];
     }
   `],
 })
-export class LevelTwoWordSearchModalComponent implements OnChanges {
+export class LevelTwoWordSearchModalComponent implements OnInit, OnChanges {
   private readonly gameApi = inject(GameApiService);
   private readonly audio = inject(AudioSynthesisService);
   private readonly speech = inject(SpeechService);
@@ -469,6 +470,7 @@ export class LevelTwoWordSearchModalComponent implements OnChanges {
   readonly bgUrl = LEVEL_TWO_ASSETS.backgrounds.reception;
   readonly dialogues = levelTwoDialogues.hobbiesWordSearchActivity;
   readonly phase = signal<'before' | 'start_dialogues' | 'puzzle' | 'completed'>('before');
+  readonly grid = signal<string[][]>([]);
   readonly selectedCoords = signal<Coord[]>([]);
   readonly foundWords = signal<string[]>([]);
   readonly feedbackMessage = signal('');
@@ -479,11 +481,18 @@ export class LevelTwoWordSearchModalComponent implements OnChanges {
   private clickAnchor: Coord | null = null;
   private foundAnswers: Record<string, NonNullable<AttemptSubmission['palabras_encontradas']>[number]> = {};
 
+  ngOnInit(): void {
+    if (!this.grid().length) {
+      this.generateDynamicGrid();
+    }
+  }
+
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['open']?.currentValue) {
       this.questService.levelTwoStage.set('group');
       this.questService.levelTwoCameraShot.set('general');
       this.phase.set(this.skipDialoguePhases ? 'puzzle' : 'before');
+      this.generateDynamicGrid();
       this.selectedCoords.set([]);
       this.foundWords.set([]);
       this.foundAnswers = {};
@@ -513,6 +522,27 @@ export class LevelTwoWordSearchModalComponent implements OnChanges {
 
   exercise(): BackendExercise | null {
     return this.gameApi.levelTwoExerciseByType('SOPA_DE_LETRAS', 3);
+  }
+
+  activeMatrix(): string[][] {
+    const current = this.grid();
+    if (current.length) {
+      return current;
+    }
+    return this.exercise()?.sopa_letras?.matriz ?? [];
+  }
+
+  generateDynamicGrid(): void {
+    const soup = this.exercise()?.sopa_letras;
+    if (!soup) {
+      this.grid.set([]);
+      return;
+    }
+    const rows = soup.filas || soup.matriz.length || 12;
+    const cols = soup.columnas || soup.matriz[0]?.length || 12;
+    const targets = soup.palabras.map((word) => ({ word: word.palabra }));
+    const generated = generateWordSearchPuzzle(targets, rows, cols, soup.matriz);
+    this.grid.set(generated.grid);
   }
 
   onPointerDown(event: PointerEvent): void {
@@ -558,7 +588,7 @@ export class LevelTwoWordSearchModalComponent implements OnChanges {
   }
 
   currentFormedWord(): string {
-    const matrix = this.exercise()?.sopa_letras?.matriz ?? [];
+    const matrix = this.activeMatrix();
     return this.selectedCoords().map(([r, c]) => matrix[r]?.[c] ?? '').join('');
   }
 
@@ -639,6 +669,7 @@ export class LevelTwoWordSearchModalComponent implements OnChanges {
     this.gameApi.submitAttempt({
       ejercicio: exercise.ejercicio_id,
       palabras_encontradas: Object.values(this.foundAnswers),
+      matriz: this.activeMatrix(),
     }).subscribe({
       next: (attempt) => {
         this.isSubmitting.set(false);

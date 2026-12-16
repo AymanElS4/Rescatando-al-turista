@@ -210,6 +210,7 @@ export interface AttemptSubmission {
     fila_fin: number;
     columna_fin: number;
   }>;
+  matriz?: string[][];
   respuestas_union?: Array<{
     enunciado_union_id: string;
     personaje: string;

@@ -22,26 +22,26 @@ PASSPORT_REGIONS = {
     "blue": {
         "nombre": "Pasaporte azul",
         "pista": "No, that's not my passport.",
-        "x": "0.22000",
-        "y": "0.34000",
-        "ancho": "0.16000",
-        "alto": "0.32000",
+        "x": "0.05000",
+        "y": "0.58000",
+        "ancho": "0.15000",
+        "alto": "0.20000",
     },
     "yellow": {
         "nombre": "Pasaporte amarillo",
         "pista": "No, that's not my passport.",
-        "x": "0.42000",
-        "y": "0.34000",
-        "ancho": "0.16000",
-        "alto": "0.32000",
+        "x": "0.59000",
+        "y": "0.35000",
+        "ancho": "0.15000",
+        "alto": "0.20000",
     },
     "red": {
         "nombre": "Pasaporte rojo",
         "pista": "That passport isn’t mine.",
-        "x": "0.62000",
-        "y": "0.34000",
+        "x": "0.80000",
+        "y": "0.74000",
         "ancho": "0.16000",
-        "alto": "0.32000",
+        "alto": "0.20000",
     },
 }
 
@@ -217,8 +217,8 @@ class Command(BaseCommand):
             level=level,
             order=1,
             exercise_type=Ejercicio.Tipo.BUSCAR_OBJETOS,
-            prompt=f"Find the tourist's {correct_color} passport on the hotel reception counter.",
-            instruction="Encuentra y toca el pasaporte que menciona el turista.",
+            prompt=f"Find the tourist's {correct_color} passport around the hotel reception.",
+            instruction="Busca por el mapa y selecciona el pasaporte que menciona el turista.",
             idioma="en",
             obligatorio=True,
             contenido={"actividad": "recepcion_pasaporte"},
@@ -226,7 +226,7 @@ class Command(BaseCommand):
         passport_exercise.opciones.all().delete()
         passport_search, _ = BusquedaObjetos.objects.update_or_create(
             ejercicio=passport_exercise,
-            defaults={"escena_recurso": "hotel-reception-counter"},
+            defaults={"escena_recurso": "hotel-reception-map"},
         )
         passport_region = PASSPORT_REGIONS[correct_color]
         ObjetoBuscable.objects.update_or_create(
@@ -234,7 +234,7 @@ class Command(BaseCommand):
             orden=1,
             defaults={
                 "nombre": "Pasaporte del turista",
-                "pista": "Revisa los pasaportes sobre el mostrador de recepción.",
+                "pista": "Busca el pasaporte por toda la recepción del hotel.",
                 "recurso_visual": "",
                 "x": passport_region["x"],
                 "y": passport_region["y"],

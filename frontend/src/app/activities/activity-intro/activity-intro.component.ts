@@ -230,10 +230,8 @@ export class ActivityIntroModalComponent {
   public activeModal = this.questService.activeActivityModal;
 
   public closeIntro(): void {
-    if (this.questService.quest().currentStepIndex === 0) {
-      this.questService.advanceQuestTo(1);
-    }
     this.questService.activeActivityModal.set('none');
+    this.questService.openDialogue('john', 'start');
     (document.activeElement as HTMLElement | null)?.blur?.();
   }
 

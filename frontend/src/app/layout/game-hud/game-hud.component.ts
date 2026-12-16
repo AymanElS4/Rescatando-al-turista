@@ -479,9 +479,7 @@ export class GameHudComponent {
 
     switch (actIndex) {
       case 1:
-        this.questService.airportZone.set('interior');
-        this.questService.suitcasesVisible.set(true);
-        this.questService.activeActivityModal.set('activity_1_intro');
+        this.questService.replaySuitcaseActivity();
         break;
       case 2:
         this.questService.airportZone.set('exterior_taxi');

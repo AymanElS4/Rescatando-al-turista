@@ -33,7 +33,7 @@ export const levelTwoDialogues = {
       {
         speaker: 'Turista',
         initials: 'T',
-        text: 'Oh is the [color] one on the counter.',
+        text: 'Oh, it’s the [color] one! I think I dropped it somewhere around the reception.',
       },
     ] as readonly LevelTwoDialogueLine[],
     incorrectResponses: [

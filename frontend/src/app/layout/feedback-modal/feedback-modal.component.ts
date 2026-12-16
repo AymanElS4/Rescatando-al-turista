@@ -42,7 +42,9 @@ import { SpeechService } from '../../services/speech.service';
           </div>
 
           <div *ngIf="modal()?.tip" class="tip-box">
-            💡 <strong>Consejo:</strong> {{ modal()?.tip }}
+            {{ modal()?.isSuccess ? '➡️' : '💡' }}
+            <strong>{{ modal()?.tipLabel ?? (modal()?.isSuccess ? 'Siguiente actividad:' : 'Consejo:') }}</strong>
+            {{ modal()?.tip }}
           </div>
 
           <button

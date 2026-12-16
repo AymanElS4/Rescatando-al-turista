@@ -11,6 +11,7 @@ import {
   ExerciseType,
 } from '../../services/game-api.service';
 import { PhaserGameComponent } from './game';
+import { GameService } from '../../services/game.service';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
 
@@ -74,6 +75,11 @@ describe('PhaserGameComponent', () => {
     questService.nearbyInteractTarget.set('bag');
     fixture.detectChanges();
     const interactBtn = fixture.nativeElement.querySelector('.mobile-interact-btn') as HTMLButtonElement;
+    expect(interactBtn.textContent).toContain('Elegir');
+    expect(interactBtn.disabled).toBe(false);
+
+    questService.nearbyInteractTarget.set('passport');
+    fixture.detectChanges();
     expect(interactBtn.textContent).toContain('Elegir');
     expect(interactBtn.disabled).toBe(false);
 
@@ -279,5 +285,32 @@ describe('PhaserGameComponent', () => {
 
     expect(result).toEqual(progress);
     expect(post).not.toHaveBeenCalled();
+  });
+
+  it('shows "Siguiente actividad:" instead of "Consejo:" on success feedback modals', () => {
+    const gameService = TestBed.inject(GameService);
+
+    gameService.showFeedback({
+      title: '¡BIEN HECHO!',
+      message: 'Actividad completada.',
+      isSuccess: true,
+      tip: 'Ahora acompaña al turista a conocer al grupo.',
+    });
+    fixture.detectChanges();
+
+    const successTip = fixture.nativeElement.querySelector('.tip-box') as HTMLElement;
+    expect(successTip.textContent).toContain('Siguiente actividad:');
+    expect(successTip.textContent).not.toContain('Consejo:');
+
+    gameService.showFeedback({
+      title: 'Intenta otra vez',
+      message: 'Incorrecto.',
+      isSuccess: false,
+      tip: 'Busca el pasaporte azul.',
+    });
+    fixture.detectChanges();
+
+    const errorTip = fixture.nativeElement.querySelector('.tip-box') as HTMLElement;
+    expect(errorTip.textContent).toContain('Consejo:');
   });
 });

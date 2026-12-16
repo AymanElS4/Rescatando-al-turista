@@ -124,6 +124,14 @@ class IntentoCreateSerializer(serializers.Serializer):
     palabras_encontradas = PalabraEncontradaInputSerializer(many=True,
                                                             required=False,
                                                             allow_empty=False)
+    matriz = serializers.ListField(
+        child=serializers.ListField(
+            child=serializers.CharField(min_length=1, max_length=1),
+            allow_empty=False,
+        ),
+        required=False,
+        allow_empty=False,
+    )
     respuestas_union = RespuestaUnionInputSerializer(many=True,
                                                      required=False,
                                                      allow_empty=False)

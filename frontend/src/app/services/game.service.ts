@@ -16,6 +16,7 @@ export interface FeedbackModalState {
   englishPhrase?: string;
   isSuccess: boolean;
   tip?: string;
+  tipLabel?: string;
   primaryActionLabel?: string;
   secondaryActionLabel?: string;
   onRetry?: () => void;
