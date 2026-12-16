@@ -1,3 +1,3 @@
 export const environment = {
-  apiBaseUrl: 'https://rescatando-al-turista.onrender.com/api/v1',
+  apiBaseUrl: 'http://localhost:8000/api/v1',
 };

@@ -122,10 +122,10 @@ export class AirportScene extends Phaser.Scene {
 
     // NPCs
     this.load.image('npc_turista', `${basePath}/turista.png`);
-    this.load.image('npc_recepcionista', `${basePath}/recepcionistadelareopuerto+.png`);
+    this.load.image('npc_recepcionista', `${basePath}/recepcionistadelareopuerto.png`);
 
     // Suitcases
-    this.load.image('bag_blue_cross', `${basePath}/maletaazulconuntriangulorojocirucloamarillo+.png`);
+    this.load.image('bag_blue_cross', `${basePath}/maletaazulconuntriangulorojocirucloamarillo.png`);
     this.load.image('bag_red_square', `${basePath}/maletaroja.png`);
     this.load.image('bag_green_triangle', `${basePath}/maletaverde.png`);
     this.load.image('bag_yellow_star', `${basePath}/maletaamarilla.png`);

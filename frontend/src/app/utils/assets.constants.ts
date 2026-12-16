@@ -53,7 +53,7 @@ export const LEVEL_TWO_ASSETS = {
   sprites: {
     guide: '/assets/characters/guia.png',
     tourist: '/assets/nivel 1 fondo 1 pngs/turista.png',
-    receptionist: '/assets/nivel 1 fondo 1 pngs/recepcionistadelareopuerto+.png',
+    receptionist: '/assets/nivel 1 fondo 1 pngs/recepcionistadelareopuerto.png',
     receptionistHotel: '/assets/nivel 2 fondos/recepcionista_hotel.png',
   },
   passports: {
