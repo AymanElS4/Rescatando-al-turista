@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import confetti from 'canvas-confetti';
 import { switchMap } from 'rxjs';
 import { PlayerService } from '../../services/player.service';
 import { AirportZone, CameraShot, QuestService } from '../../services/quest.service';
@@ -48,6 +49,7 @@ export class AirportScene extends Phaser.Scene {
   private menuBtn!: Phaser.GameObjects.Image;
   private pauseBtn!: Phaser.GameObjects.Image;
   private pauseOverlay!: Phaser.GameObjects.Text;
+  private instructionText!: Phaser.GameObjects.Text;
   private bagAttempts = 0;
 
   private renderedZone: AirportZone | null = null;
@@ -155,7 +157,10 @@ export class AirportScene extends Phaser.Scene {
     });
     this.questService.syncFromQuest(true);
     this.questService.closeDialogue();
-    this.questService.activeActivityModal.set('none');
+    const shouldShowIntro =
+      this.questService.quest().currentStepIndex === 0 &&
+      this.questService.quest().status !== 'completed';
+    this.questService.activeActivityModal.set(shouldShowIntro ? 'activity_1_intro' : 'none');
     this.gameService.closeFeedback();
 
     // =====================================================
@@ -422,6 +427,15 @@ export class AirportScene extends Phaser.Scene {
     this.suitcasePrompt.setVisible(false);
     this.suitcasePrompt.setDepth(31);
 
+    this.instructionText = this.add.text(width / 2, height - 20, 'Acércate al turista para conversar', {
+      fontFamily: 'Outfit, sans-serif',
+      fontSize: '13px',
+      fontStyle: 'bold',
+      color: '#ffffff',
+      stroke: '#713f12',
+      strokeThickness: 4,
+    }).setOrigin(0.5).setDepth(35);
+
     // Keyboard & Focus
     this.game.canvas.setAttribute('tabindex', '0');
     this.game.canvas.focus();
@@ -518,6 +532,7 @@ export class AirportScene extends Phaser.Scene {
     this.backBtn?.setVisible(showHud);
     this.menuBtn?.setVisible(showHud);
     this.pauseBtn?.setVisible(showHud);
+    this.instructionText?.setVisible(showHud);
 
     if (shot === 'medium') {
       const john = this.npcSprites.get('john');
@@ -782,11 +797,29 @@ export class AirportScene extends Phaser.Scene {
 
     this.questService.hasFoundBackpack.set(true);
     this.questService.suitcasesVisible.set(false);
+    this.activePromptBag = null;
+    this.suitcasePrompt.setVisible(false);
+    this.suitcaseRings.forEach((ring) => ring.setVisible(false));
     if (firstCompletion) {
       this.playerService.addXp(100);
     }
 
-    this.questService.openDialogue('john', 'bag_found');
+    try {
+      confetti({ particleCount: 85, spread: 65, origin: { y: 0.6 } });
+    } catch {}
+
+    const grade = this.gameService.calculateGradeFromAttempts(attempts);
+    this.gameService.showFeedback({
+      title: `¡BIEN HECHO! • Nota: ${grade.score}/${grade.maxScore} (${grade.label})`,
+      message: `¡Encontraste la mochila azul rectangular del turista en ${attempts} ${attempts === 1 ? 'intento' : 'intentos'}!`,
+      englishPhrase: levelOneDialogues.airportArrivalActivity.backpackSearch.foundBackpack,
+      tip: 'Habla con el turista para continuar con la siguiente actividad en la zona de taxis.',
+      isSuccess: true,
+      primaryActionLabel: 'CONTINUAR ➔',
+      onContinue: () => {
+        this.questService.openDialogue('john', 'bag_found');
+      },
+    });
   }
 
   override update(): void {
@@ -1009,6 +1042,16 @@ export class AirportScene extends Phaser.Scene {
         : (nearestNpcId ? 'npc' : 'none');
     if (this.questService.nearbyInteractTarget() !== nextTarget) {
       this.questService.nearbyInteractTarget.set(nextTarget);
+    }
+
+    if (nearestBag) {
+      this.instructionText.setText('Pulsa R o toca Elegir para seleccionar la maleta');
+    } else if (nearestNpcId) {
+      this.instructionText.setText('Pulsa E o toca Hablar para conversar');
+    } else if (inInterior && activeMission && !found) {
+      this.instructionText.setText('Busca la mochila azul rectangular en la faja (acércate y pulsa R o tócala)');
+    } else {
+      this.instructionText.setText('Muévete con WASD, Flechas o clic en el mapa y acércate al turista');
     }
 
     this.virtualInput.interact = false;
