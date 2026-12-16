@@ -226,6 +226,10 @@ elif DB_ENGINE in {"postgres", "postgresql"}:
         "CONN_MAX_AGE": 0,
         "OPTIONS": {"sslmode": os.getenv("DB_SSLMODE", "require")},
     }}
+elif not DEBUG:
+    raise ImproperlyConfigured(
+        "Configura DATABASE_URL o DB_ENGINE=postgresql para producción."
+    )
 else:
     DATABASES = {"default": {
         "ENGINE": "django.db.backends.sqlite3",
