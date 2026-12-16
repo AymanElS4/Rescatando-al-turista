@@ -127,6 +127,27 @@ class ProgressService:
             if not words:
                 raise ValidationError({"ejercicio": "La sopa de letras no tiene palabras configuradas."})
             answers = {item["palabra_id"]: item for item in data["palabras_encontradas"]}
+            dynamic_matrix = data.get("matriz")
+            if dynamic_matrix is not None:
+                if (
+                    len(dynamic_matrix) != config.filas
+                    or any(len(row) != config.columnas for row in dynamic_matrix)
+                ):
+                    raise ValidationError({
+                        "matriz": "La matriz enviada no coincide con las dimensiones de la sopa de letras.",
+                    })
+                normalized_matrix = [[cell.strip().upper() for cell in row] for row in dynamic_matrix]
+                if any(
+                    len(cell) != 1 or not ("A" <= cell <= "Z")
+                    for row in normalized_matrix
+                    for cell in row
+                ):
+                    raise ValidationError({
+                        "matriz": "La matriz debe contener únicamente letras de la A a la Z.",
+                    })
+            else:
+                normalized_matrix = None
+
             correct_count = 0
             incorrect_words = []
             for word in words:
@@ -134,19 +155,47 @@ class ProgressService:
                 if not answer:
                     incorrect_words.append(word)
                     continue
-                direct = (
-                    answer["fila_inicio"] == word.fila_inicio
-                    and answer["columna_inicio"] == word.columna_inicio
-                    and answer["fila_fin"] == word.fila_fin
-                    and answer["columna_fin"] == word.columna_fin
-                )
-                reverse = (
-                    answer["fila_inicio"] == word.fila_fin
-                    and answer["columna_inicio"] == word.columna_fin
-                    and answer["fila_fin"] == word.fila_inicio
-                    and answer["columna_fin"] == word.columna_inicio
-                )
-                found = direct or reverse
+                if normalized_matrix is not None:
+                    r0, c0 = answer["fila_inicio"], answer["columna_inicio"]
+                    r1, c1 = answer["fila_fin"], answer["columna_fin"]
+                    if not (
+                        0 <= r0 < config.filas
+                        and 0 <= r1 < config.filas
+                        and 0 <= c0 < config.columnas
+                        and 0 <= c1 < config.columnas
+                    ):
+                        incorrect_words.append(word)
+                        continue
+                    dr = r1 - r0
+                    dc = c1 - c0
+                    abs_r = abs(dr)
+                    abs_c = abs(dc)
+                    if dr != 0 and dc != 0 and abs_r != abs_c:
+                        incorrect_words.append(word)
+                        continue
+                    steps = max(abs_r, abs_c)
+                    step_r = 0 if dr == 0 else dr // abs_r
+                    step_c = 0 if dc == 0 else dc // abs_c
+                    formed = "".join(
+                        normalized_matrix[r0 + i * step_r][c0 + i * step_c]
+                        for i in range(steps + 1)
+                    )
+                    target_word = word.palabra.upper()
+                    found = formed == target_word or formed[::-1] == target_word
+                else:
+                    direct = (
+                        answer["fila_inicio"] == word.fila_inicio
+                        and answer["columna_inicio"] == word.columna_inicio
+                        and answer["fila_fin"] == word.fila_fin
+                        and answer["columna_fin"] == word.columna_fin
+                    )
+                    reverse = (
+                        answer["fila_inicio"] == word.fila_fin
+                        and answer["columna_inicio"] == word.columna_fin
+                        and answer["fila_fin"] == word.fila_inicio
+                        and answer["columna_fin"] == word.columna_inicio
+                    )
+                    found = direct or reverse
                 correct_count += int(found)
                 if not found:
                     incorrect_words.append(word)
@@ -286,8 +335,6 @@ class ProgressService:
         progress = ProgresoNivel.objects.select_for_update().get(pk=progress.pk)
         if progress.estado == ProgresoNivel.Estado.BLOQUEADO:
             raise ValidationError("Este nivel todavía está bloqueado.")
-        if progress.estado == ProgresoNivel.Estado.COMPLETADO:
-            raise ValidationError("Este nivel ya está completado y no admite nuevos intentos.")
 
         player_attempts = Intento.objects.filter(
             jugador=user,

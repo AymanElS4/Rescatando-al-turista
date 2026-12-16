@@ -53,3 +53,7 @@ Thumbs.db
 # Dependencias frontend
 node_modules/
 dist/
+
+# Graphify y configuración local de agentes
+graphify-out/
+.agents/

@@ -246,7 +246,9 @@ class ProgressWorkflowAPITests(TestCase):
             },
             format="json",
         )
-        self.assertEqual(another_attempt.status_code, 400)
+        self.assertEqual(another_attempt.status_code, 201)
+        self.assertTrue(another_attempt.data["completado"])
+        self.assertEqual(another_attempt.data["soles_ganados"], 0)
         self.assertEqual(Avatar.objects.get(jugador=self.user).soles, 140)
         repeated_finalize = self.client.post(
             reverse("finalize-level", kwargs={"nivel_id": first_level.nivel_id}),
@@ -270,7 +272,7 @@ class ProgressWorkflowAPITests(TestCase):
         attempts_response = self.client.get(reverse("my-attempts"))
         records_response = self.client.get(reverse("level-records"))
         self.assertEqual(attempts_response.status_code, 200)
-        self.assertEqual(len(attempts_response.data["results"]), 6)
+        self.assertEqual(len(attempts_response.data["results"]), 7)
         self.assertEqual(records_response.status_code, 200)
         self.assertEqual(len(records_response.data["results"]), 1)
 
@@ -750,7 +752,7 @@ class ProgressWorkflowAPITests(TestCase):
             reverse("submit-attempt"),
             {
                 "ejercicio": str(passport_ex.ejercicio_id),
-                "objetos_encontrados": [{"objeto_id": str(passport_obj.objeto_id), "x": "0.70000", "y": "0.50000"}],
+                "objetos_encontrados": [{"objeto_id": str(passport_obj.objeto_id), "x": "0.88021", "y": "0.84259"}],
             },
             format="json",
         )
@@ -759,7 +761,7 @@ class ProgressWorkflowAPITests(TestCase):
             reverse("submit-attempt"),
             {
                 "ejercicio": str(passport_ex.ejercicio_id),
-                "objetos_encontrados": [{"objeto_id": str(passport_obj.objeto_id), "x": "0.30000", "y": "0.50000"}],
+                "objetos_encontrados": [{"objeto_id": str(passport_obj.objeto_id), "x": "0.11979", "y": "0.67593"}],
             },
             format="json",
         )
@@ -837,3 +839,64 @@ class ProgressWorkflowAPITests(TestCase):
             format="json",
         )
         self.assertTrue(res.data["completado"])
+
+    def test_word_search_validates_dynamic_randomized_matrix(self):
+        level = Nivel.objects.create(numero=1, titulo="Sopa dinámica")
+        soup_ex = Ejercicio.objects.create(
+            nivel=level,
+            tipo=Ejercicio.Tipo.SOPA_DE_LETRAS,
+            orden=1,
+            enunciado="Encuentra la palabra.",
+        )
+        soup = SopaDeLetras.objects.create(
+            ejercicio=soup_ex,
+            filas=4,
+            columnas=4,
+            matriz=[
+                list("LIMA"),
+                list("ABCD"),
+                list("EFGH"),
+                list("IJKL"),
+            ],
+        )
+        word = PalabraSopaDeLetras.objects.create(
+            sopa=soup,
+            palabra="LIMA",
+            traduccion="Lima",
+            pista="Ciudad",
+            recurso_visual="",
+            orden=1,
+            fila_inicio=0,
+            columna_inicio=0,
+            fila_fin=0,
+            columna_fin=3,
+        )
+        ProgresoNivel.objects.create(
+            jugador=self.user,
+            nivel=level,
+            estado=ProgresoNivel.Estado.DISPONIBLE,
+        )
+        dynamic_matrix = [
+            list("ZXLZ"),
+            list("ZXIZ"),
+            list("ZXMZ"),
+            list("ZXAZ"),
+        ]
+        res = self.client.post(
+            reverse("submit-attempt"),
+            {
+                "ejercicio": str(soup_ex.ejercicio_id),
+                "matriz": dynamic_matrix,
+                "palabras_encontradas": [{
+                    "palabra_id": str(word.palabra_id),
+                    "fila_inicio": 0,
+                    "columna_inicio": 2,
+                    "fila_fin": 3,
+                    "columna_fin": 2,
+                }],
+            },
+            format="json",
+        )
+        self.assertEqual(res.status_code, 201, res.data)
+        self.assertTrue(res.data["completado"])
+        self.assertTrue(res.data["es_correcto"])

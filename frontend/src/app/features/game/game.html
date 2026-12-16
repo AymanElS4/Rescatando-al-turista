@@ -89,19 +89,19 @@
               type="button"
               class="mobile-interact-btn"
               [class.is-ready]="nearbyInteractTarget() !== 'none'"
-              [class.is-bag]="nearbyInteractTarget() === 'bag'"
+              [class.is-bag]="nearbyInteractTarget() === 'bag' || nearbyInteractTarget() === 'passport'"
               [disabled]="nearbyInteractTarget() === 'none'"
               (pointerdown)="onMobileInteract($event)"
             >
               <span class="action-emoji">
-                {{ nearbyInteractTarget() === 'bag' ? '🎒' : (nearbyInteractTarget() === 'npc' ? '💬' : '🖐️') }}
+                {{ nearbyInteractTarget() === 'bag' ? '🎒' : (nearbyInteractTarget() === 'passport' ? '🛂' : (nearbyInteractTarget() === 'npc' ? '💬' : '🖐️')) }}
               </span>
               <span class="action-label">
-                {{ nearbyInteractTarget() === 'bag' ? 'Elegir' : (nearbyInteractTarget() === 'npc' ? 'Hablar' : 'Acción') }}
+                {{ (nearbyInteractTarget() === 'bag' || nearbyInteractTarget() === 'passport') ? 'Elegir' : (nearbyInteractTarget() === 'npc' ? 'Hablar' : 'Acción') }}
               </span>
             </button>
             <span class="action-hint">
-              {{ nearbyInteractTarget() === 'bag' ? 'Toca para revisar maleta' : (nearbyInteractTarget() === 'npc' ? 'Toca para hablar' : 'Acércate al turista o maleta') }}
+              {{ nearbyInteractTarget() === 'bag' ? 'Toca para revisar maleta' : (nearbyInteractTarget() === 'passport' ? 'Toca para revisar pasaporte' : (nearbyInteractTarget() === 'npc' ? 'Toca para hablar' : 'Acércate al turista o maleta')) }}
             </span>
           </div>
         </div>

@@ -1,5 +1,6 @@
 import * as Phaser from 'phaser';
 import { EXTERIOR_ASSETS, GAME_HUD_ASSETS, LEVEL_TWO_ASSETS } from '../../utils/assets.constants';
+import { queueTopDownAvatarLayers } from '../../utils/avatar-renderer';
 
 export interface LoadingSceneData {
   targetScene?: string;
@@ -136,6 +137,9 @@ export class LoadingScene extends Phaser.Scene {
         this.load.image(key, url);
         count++;
       }
+    }
+    if (this.targetScene === 'AirportScene' || this.targetScene === 'LevelTwoScene') {
+      count += queueTopDownAvatarLayers(this);
     }
     return count;
   }

@@ -604,6 +604,7 @@ export class DialogueOverlayComponent implements OnChanges, OnDestroy {
     switch (opt.action) {
       case 'accept_quest':
         this.questService.advanceQuestTo(1);
+        this.questService.hasFoundBackpack.set(false);
         this.questService.suitcasesVisible.set(true);
         this.close();
         return;

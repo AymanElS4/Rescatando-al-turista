@@ -749,6 +749,7 @@ export class LevelTwoSpeakingModalComponent implements OnChanges {
               englishPhrase: targetPhrase,
               isSuccess: true,
               primaryActionLabel: isLast ? 'CONTINUAR ➔' : 'SIGUIENTE VIAJERO ▶',
+              tipLabel: isLast ? 'Resumen:' : 'Siguiente paso:',
               tip: isLast
                 ? '¡Has recomendado el itinerario perfecto para los cinco viajeros!'
                 : 'Tu recomendación quedó guardada. Continúa con el siguiente viajero.',

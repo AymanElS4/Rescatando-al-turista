@@ -7,25 +7,25 @@ import { QuestService } from '../../services/quest.service';
   standalone: true,
   imports: [CommonModule],
   template: `
-    <!-- Activity 1 Intro (Maleta Perdida - Interior) -->
+    <!-- Activity 1 Intro (Instrucciones de movimiento e inicio - Interior) -->
     <div class="modal-backdrop" *ngIf="activeModal() === 'activity_1_intro'">
       <div class="game-card animate-float">
         <div class="card-banner">
-          <span class="banner-pill">NIVEL 1 • ACTIVIDAD 1</span>
-          <h3>Búsqueda del Equipaje</h3>
+          <span class="banner-pill">NIVEL 1 • AEROPUERTO JORGE CHÁVEZ</span>
+          <h3>¡Bienvenido al Aeropuerto!</h3>
         </div>
         <div class="card-body">
-          <div class="icon-badge">🎒</div>
+          <div class="icon-badge">🧭</div>
           <p class="description">
-            El turista perdió su mochila en la faja del aeropuerto. Busca la mochila
-            <strong>grande, azul y de forma rectangular</strong>.
+            Muévete por el aeropuerto y acércate al <strong>turista</strong> para hablar con él y descubrir qué necesita.
           </p>
           <div class="control-hint">
-            <span class="key-cap">W A S D</span> o <span class="key-cap">Flechas</span> para acercarte y
-            <span class="key-cap key-accent">R</span> para seleccionarla (en celular usa las flechas y el botón <strong>Elegir</strong>).
+            Usa <span class="key-cap">W A S D</span>, <span class="key-cap">Flechas</span> o haz <strong>clic en el mapa</strong> para moverte.
+            Pulsa <span class="key-cap key-accent">E</span> (o <strong>Hablar</strong>) cerca del turista y
+            <span class="key-cap key-accent">R</span> (o <strong>Elegir</strong>) en su maleta.
           </div>
           <button type="button" class="cartoon-btn cartoon-btn-orange" (click)="closeIntro()">
-            ¡ENTENDIDO, BUSCAR AHORA! ▶
+            ¡ENTENDIDO, A EXPLORAR! ▶
           </button>
         </div>
       </div>
@@ -230,9 +230,6 @@ export class ActivityIntroModalComponent {
   public activeModal = this.questService.activeActivityModal;
 
   public closeIntro(): void {
-    if (this.questService.quest().currentStepIndex === 0) {
-      this.questService.advanceQuestTo(1);
-    }
     this.questService.activeActivityModal.set('none');
     (document.activeElement as HTMLElement | null)?.blur?.();
   }

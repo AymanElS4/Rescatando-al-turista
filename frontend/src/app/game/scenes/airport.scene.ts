@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import confetti from 'canvas-confetti';
 import { switchMap } from 'rxjs';
 import { PlayerService } from '../../services/player.service';
 import { AirportZone, CameraShot, QuestService } from '../../services/quest.service';
@@ -9,6 +10,11 @@ import { SUITCASES_DATA, SuitcaseItem } from '../../data/suitcases.data';
 import { EXTERIOR_ASSETS, GAME_HUD_ASSETS } from '../../utils/assets.constants';
 import { normalizeLogicalPoint } from '../../utils/coordinate.utils';
 import { levelOneDialogues } from '../../features/game/dialogues/level-one-dialogues';
+import {
+  buildTopDownPlayerTexture,
+  getAvatarSignature,
+  queueTopDownAvatarLayers,
+} from '../../utils/avatar-renderer';
 
 export class AirportScene extends Phaser.Scene {
   private playerSprite!: Phaser.Physics.Arcade.Sprite;
@@ -43,12 +49,14 @@ export class AirportScene extends Phaser.Scene {
   private menuBtn!: Phaser.GameObjects.Image;
   private pauseBtn!: Phaser.GameObjects.Image;
   private pauseOverlay!: Phaser.GameObjects.Text;
+  private instructionText!: Phaser.GameObjects.Text;
   private bagAttempts = 0;
 
   private renderedZone: AirportZone | null = null;
   private renderedShot: CameraShot = 'general';
   private isCutsceneRunning = false;
   private isSubmittingBag = false;
+  private playerAvatarSignature = '';
 
   private playerService: PlayerService;
   private questService: QuestService;
@@ -110,6 +118,7 @@ export class AirportScene extends Phaser.Scene {
 
     // Character Sprites
     this.load.image('hero_guia', `${characterPath}/guia.png`);
+    queueTopDownAvatarLayers(this);
 
     // NPCs
     this.load.image('npc_turista', `${basePath}/turista.png`);
@@ -148,7 +157,10 @@ export class AirportScene extends Phaser.Scene {
     });
     this.questService.syncFromQuest(true);
     this.questService.closeDialogue();
-    this.questService.activeActivityModal.set('none');
+    const shouldShowIntro =
+      this.questService.quest().currentStepIndex === 0 &&
+      this.questService.quest().status !== 'completed';
+    this.questService.activeActivityModal.set(shouldShowIntro ? 'activity_1_intro' : 'none');
     this.gameService.closeFeedback();
 
     // =====================================================
@@ -232,11 +244,11 @@ export class AirportScene extends Phaser.Scene {
       zone: AirportZone;
       exerciseType: ExerciseType;
     }> = [
-      { key: 'act_1', modal: 'activity_1_intro', zone: 'interior', exerciseType: 'BUSCAR_OBJETOS' },
-      { key: 'act_2', modal: 'activity_2_intro', zone: 'exterior_taxi', exerciseType: 'SOPA_DE_LETRAS' },
-      { key: 'act_3', modal: 'activity_3_intro', zone: 'exterior_doors', exerciseType: 'UNIR_CON_LINEAS' },
-      { key: 'act_4', modal: 'listening_speaking', zone: 'exterior_taxi', exerciseType: 'ORAL' },
-    ];
+        { key: 'act_1', modal: 'activity_1_intro', zone: 'interior', exerciseType: 'BUSCAR_OBJETOS' },
+        { key: 'act_2', modal: 'activity_2_intro', zone: 'exterior_taxi', exerciseType: 'SOPA_DE_LETRAS' },
+        { key: 'act_3', modal: 'activity_3_intro', zone: 'exterior_doors', exerciseType: 'UNIR_CON_LINEAS' },
+        { key: 'act_4', modal: 'listening_speaking', zone: 'exterior_taxi', exerciseType: 'ORAL' },
+      ];
     const actButtons: Phaser.GameObjects.Image[] = [];
     activities.forEach((act, idx) => {
       const btn = this.add.image(0, idx * 36, act.key)
@@ -305,9 +317,9 @@ export class AirportScene extends Phaser.Scene {
         const stepIdx = this.questService.quest().currentStepIndex;
         const activeIdx =
           currentModal === 'activity_2_intro' || currentModal === 'word_search' ? 1 :
-          currentModal === 'activity_3_intro' || currentModal === 'sentence_matching' ? 2 :
-          currentModal === 'listening_speaking' || currentModal === 'listening_speaking_cusco' ? 3 :
-          stepIdx >= 4 ? 3 : stepIdx === 3 ? 2 : stepIdx === 2 ? 1 : 0;
+            currentModal === 'activity_3_intro' || currentModal === 'sentence_matching' ? 2 :
+              currentModal === 'listening_speaking' || currentModal === 'listening_speaking_cusco' ? 3 :
+                stepIdx >= 4 ? 3 : stepIdx === 3 ? 2 : stepIdx === 2 ? 1 : 0;
         actButtons.forEach((b, i) => {
           const prerequisite = this.gameApi?.getIncompletePrerequisite(activities[i].exerciseType);
           b.setAlpha(prerequisite ? 0.45 : 1);
@@ -351,7 +363,9 @@ export class AirportScene extends Phaser.Scene {
     const pState = this.playerService.player();
     const spawnX = Phaser.Math.Clamp(pState.x, 48, width - 48);
     const spawnY = Phaser.Math.Clamp(pState.y, 120, height - 40);
-    this.playerSprite = this.physics.add.sprite(spawnX, spawnY, 'hero_guia');
+    const heroTextureKey = buildTopDownPlayerTexture(this, pState, 'hero_guia');
+    this.playerAvatarSignature = getAvatarSignature(pState);
+    this.playerSprite = this.physics.add.sprite(spawnX, spawnY, heroTextureKey);
     this.playerSprite.setCollideWorldBounds(true);
     this.playerSprite.setDisplaySize(136, 100);
     this.playerSprite.body?.setSize(520, 620);
@@ -412,6 +426,15 @@ export class AirportScene extends Phaser.Scene {
     this.suitcasePrompt.add([bagPromptGfx, bagPromptText, bagPromptHit]);
     this.suitcasePrompt.setVisible(false);
     this.suitcasePrompt.setDepth(31);
+
+    this.instructionText = this.add.text(width / 2, height - 20, 'Acércate al turista para conversar', {
+      fontFamily: 'Outfit, sans-serif',
+      fontSize: '13px',
+      fontStyle: 'bold',
+      color: '#ffffff',
+      stroke: '#713f12',
+      strokeThickness: 4,
+    }).setOrigin(0.5).setDepth(35);
 
     // Keyboard & Focus
     this.game.canvas.setAttribute('tabindex', '0');
@@ -509,6 +532,7 @@ export class AirportScene extends Phaser.Scene {
     this.backBtn?.setVisible(showHud);
     this.menuBtn?.setVisible(showHud);
     this.pauseBtn?.setVisible(showHud);
+    this.instructionText?.setVisible(showHud);
 
     if (shot === 'medium') {
       const john = this.npcSprites.get('john');
@@ -773,11 +797,29 @@ export class AirportScene extends Phaser.Scene {
 
     this.questService.hasFoundBackpack.set(true);
     this.questService.suitcasesVisible.set(false);
+    this.activePromptBag = null;
+    this.suitcasePrompt.setVisible(false);
+    this.suitcaseRings.forEach((ring) => ring.setVisible(false));
     if (firstCompletion) {
       this.playerService.addXp(100);
     }
 
-    this.questService.openDialogue('john', 'bag_found');
+    try {
+      confetti({ particleCount: 85, spread: 65, origin: { y: 0.6 } });
+    } catch {}
+
+    const grade = this.gameService.calculateGradeFromAttempts(attempts);
+    this.gameService.showFeedback({
+      title: `¡BIEN HECHO! • Nota: ${grade.score}/${grade.maxScore} (${grade.label})`,
+      message: `¡Encontraste la mochila azul rectangular del turista en ${attempts} ${attempts === 1 ? 'intento' : 'intentos'}!`,
+      englishPhrase: levelOneDialogues.airportArrivalActivity.backpackSearch.foundBackpack,
+      tip: 'Habla con el turista para continuar con la siguiente actividad en la zona de taxis.',
+      isSuccess: true,
+      primaryActionLabel: 'CONTINUAR ➔',
+      onContinue: () => {
+        this.questService.openDialogue('john', 'bag_found');
+      },
+    });
   }
 
   override update(): void {
@@ -794,6 +836,20 @@ export class AirportScene extends Phaser.Scene {
     }
 
     if (!this.playerSprite || !this.playerSprite.body) return;
+
+    const currentSignature = getAvatarSignature(this.playerService.player());
+    if (currentSignature !== this.playerAvatarSignature) {
+      this.playerAvatarSignature = currentSignature;
+      const updatedTextureKey = buildTopDownPlayerTexture(this, this.playerService.player(), 'hero_guia');
+      this.playerSprite.setTexture(updatedTextureKey);
+      if (this.renderedZone === 'exterior_doors') {
+        this.playerSprite.setDisplaySize(144, 106);
+      } else if (this.renderedZone === 'exterior_taxi') {
+        this.playerSprite.setDisplaySize(124, 91);
+      } else {
+        this.playerSprite.setDisplaySize(136, 100);
+      }
+    }
 
     // Sync zone & camera shot transitions
     const desiredZone = this.questService.airportZone();
@@ -986,6 +1042,16 @@ export class AirportScene extends Phaser.Scene {
         : (nearestNpcId ? 'npc' : 'none');
     if (this.questService.nearbyInteractTarget() !== nextTarget) {
       this.questService.nearbyInteractTarget.set(nextTarget);
+    }
+
+    if (nearestBag) {
+      this.instructionText.setText('Pulsa R o toca Elegir para seleccionar la maleta');
+    } else if (nearestNpcId) {
+      this.instructionText.setText('Pulsa E o toca Hablar para conversar');
+    } else if (inInterior && activeMission && !found) {
+      this.instructionText.setText('Busca la mochila azul rectangular en la faja (acércate y pulsa R o tócala)');
+    } else {
+      this.instructionText.setText('Muévete con WASD, Flechas o clic en el mapa y acércate al turista');
     }
 
     this.virtualInput.interact = false;

@@ -163,7 +163,12 @@ export class PhaserGameComponent implements AfterViewInit, OnDestroy {
       this.gameService,
       this.gameApi,
     );
-    this.levelTwoScene = new LevelTwoScene(this.questService, this.gameService, this.gameApi);
+    this.levelTwoScene = new LevelTwoScene(
+      this.questService,
+      this.gameService,
+      this.gameApi,
+      this.playerService,
+    );
     this.game = new Phaser.Game({
       type: Phaser.AUTO,
       width: 960,

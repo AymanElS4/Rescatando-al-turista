@@ -530,14 +530,11 @@ export class WordSearchModalComponent {
   private resetPuzzle(): void {
     const exercise = this.gameApi.exerciseByType('SOPA_DE_LETRAS');
     const configuredGrid = exercise?.sopa_letras?.matriz;
-    if (configuredGrid?.length) {
-      this.grid = configuredGrid.map((row) => [...row]);
-      this.wordCoordinates = {};
-    } else {
-      const generated = generateWordSearchPuzzle(this.targets, 9);
-      this.grid = generated.grid;
-      this.wordCoordinates = generated.coordinates;
-    }
+    const rows = exercise?.sopa_letras?.filas || configuredGrid?.length || 9;
+    const cols = exercise?.sopa_letras?.columnas || configuredGrid?.[0]?.length || 9;
+    const generated = generateWordSearchPuzzle(this.targets, rows, cols, configuredGrid);
+    this.grid = generated.grid;
+    this.wordCoordinates = generated.coordinates;
     this.foundWords = [];
     this.foundCoordinates = {};
     this.wrongAttempts = 0;
@@ -690,6 +687,7 @@ export class WordSearchModalComponent {
     this.gameApi.submitAttempt({
       ejercicio: exercise.ejercicio_id,
       palabras_encontradas: answers,
+      matriz: this.grid,
     }).subscribe({
       next: (attempt) => {
         this.isSubmitting = false;
@@ -722,6 +720,7 @@ export class WordSearchModalComponent {
             : '¡Terminaste la sopa de letras! ¿Quieres continuar con la actividad de unir con líneas?',
           englishPhrase: 'Sunny! It seems I’ll be needing sunscreen for today!',
           isSuccess: true,
+          tipLabel: wasLevelCompleted ? 'Estado:' : 'Siguiente actividad:',
           tip: wasLevelCompleted
             ? 'Actividad rejugada. Tu nota fue actualizada en la Bitácora.'
             : 'Conoce a la familia del turista y relaciona a cada familiar con su ocupación y lugar de trabajo.',

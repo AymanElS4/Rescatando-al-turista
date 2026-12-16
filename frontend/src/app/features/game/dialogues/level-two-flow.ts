@@ -59,12 +59,13 @@ export function startLevelTwoActivityDialogue(
 
   switch (activity) {
     case 'passport':
+      questService.resetLevelTwoPassportState(false);
       questService.openLevelTwoDialogue({
         lines: buildPassportIntroLines(gameApi),
         stage: 'reception',
         cameraShot: 'medium',
         finishLabel: 'Buscar pasaporte ▶',
-        onComplete: () => openActivityModal(questService, 'passport'),
+        onComplete: () => questService.startLevelTwoPassportSearch(),
       });
       return;
 

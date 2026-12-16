@@ -540,6 +540,7 @@ export class SentenceMatchingModalComponent implements OnInit, OnDestroy {
           message: `¡Reconociste a toda la familia del turista en ${attempts} ${attempts === 1 ? 'intento' : 'intentos'}!`,
           englishPhrase: 'Bianca (receptionist), Jason (chef), Shawn (police officer)',
           isSuccess: true,
+          tipLabel: wasLevelCompleted ? 'Estado:' : 'Siguiente actividad:',
           tip: wasLevelCompleted
             ? 'Actividad rejugada. Tu nota fue actualizada en la Bitácora.'
             : 'Escucha al turista y ayúdalo a elegir una recomendación para el clima de Lima.',

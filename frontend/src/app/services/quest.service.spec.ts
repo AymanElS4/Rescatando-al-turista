@@ -162,9 +162,15 @@ describe('QuestService (Updated Level 1 Flow)', () => {
     expect(service.suitcasesVisible()).toBe(true);
     expect(service.hasFoundBackpack()).toBe(false);
 
-    // Also keep suitcases visible when replaying after level completion
+    // Also keep tourist replay active when replaying after level completion
     service.completeModuleOne();
     service.replaySuitcaseActivity();
+    service.syncProgressFromBackend(5, true, true, false);
+    expect(service.activeDialogueNpcId()).toBe('john');
+    expect(service.hasFoundBackpack()).toBe(false);
+    service.advanceQuestTo(1);
+    service.hasFoundBackpack.set(false);
+    service.suitcasesVisible.set(true);
     service.syncProgressFromBackend(5, true, true, false);
     expect(service.suitcasesVisible()).toBe(true);
     expect(service.hasFoundBackpack()).toBe(false);

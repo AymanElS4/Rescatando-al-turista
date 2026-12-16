@@ -89,7 +89,7 @@ describe('Level 1 Progression, Soles, Grades & Replay', () => {
     expect(game.isLevelCompleted(1)).toBe(true);
   });
 
-  it('allows replaying the suitcase activity even after Level 1 is completed', () => {
+  it('allows replaying the suitcase activity through the tourist dialogue even after Level 1 is completed', () => {
     const quest = TestBed.inject(QuestService);
     quest.completeModuleOne();
     expect(quest.hasFoundBackpack()).toBe(true);
@@ -97,7 +97,9 @@ describe('Level 1 Progression, Soles, Grades & Replay', () => {
 
     quest.replaySuitcaseActivity();
     expect(quest.hasFoundBackpack()).toBe(false);
-    expect(quest.suitcasesVisible()).toBe(true);
-    expect(quest.activeActivityModal()).toBe('activity_1_intro');
+    expect(quest.suitcasesVisible()).toBe(false);
+    expect(quest.activeActivityModal()).toBe('none');
+    expect(quest.activeDialogueNpcId()).toBe('john');
+    expect(quest.activeDialogueNodeId()).toBe('start');
   });
 });

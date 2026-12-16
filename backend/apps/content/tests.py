@@ -827,7 +827,7 @@ class LevelTwoSeedAndModelTests(TestCase):
         self.assertIn("yellow passport", exercise.enunciado)
         self.assertEqual(
             (passport.x, passport.y, passport.ancho, passport.alto),
-            (Decimal("0.42000"), Decimal("0.34000"), Decimal("0.16000"), Decimal("0.32000")),
+            (Decimal("0.59000"), Decimal("0.35000"), Decimal("0.15000"), Decimal("0.20000")),
         )
 
     def test_seed_level_two_is_idempotent_and_validates_word_search_grid(self):
@@ -842,7 +842,7 @@ class LevelTwoSeedAndModelTests(TestCase):
         passport = passport_exercise.busqueda_objetos.objetos.get()
         self.assertEqual(
             (passport.x, passport.y, passport.ancho, passport.alto),
-            (Decimal("0.22000"), Decimal("0.34000"), Decimal("0.16000"), Decimal("0.32000")),
+            (Decimal("0.05000"), Decimal("0.58000"), Decimal("0.15000"), Decimal("0.20000")),
         )
         first_ids = list(
             level.ejercicios.order_by("orden").values_list("ejercicio_id", flat=True)

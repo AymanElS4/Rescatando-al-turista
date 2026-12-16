@@ -80,18 +80,20 @@ function shuffleArray<T>(items: T[]): T[] {
 }
 
 /**
- * Generates a randomized 9x9 word search grid keeping the given target words
+ * Generates a randomized word search grid keeping the given target words
  * in unpredictable positions and directions on every run.
  */
 export function generateWordSearchPuzzle(
-  targets: WordSearchTarget[] = WORD_SEARCH_TARGETS,
-  size: number = 9
+  targets: ReadonlyArray<{ word: string }> = WORD_SEARCH_TARGETS,
+  rows: number = 9,
+  cols: number = rows,
+  fallbackGrid: ReadonlyArray<ReadonlyArray<string>> = WORD_SEARCH_GRID,
 ): GeneratedWordSearch {
   const sortedTargets = [...targets].sort((a, b) => b.word.length - a.word.length);
 
   for (let attempt = 0; attempt < 60; attempt++) {
-    const grid: (string | null)[][] = Array.from({ length: size }, () =>
-      Array<string | null>(size).fill(null)
+    const grid: (string | null)[][] = Array.from({ length: rows }, () =>
+      Array<string | null>(cols).fill(null)
     );
     const coordinates: Record<string, [number, number][]> = {};
     let allPlaced = true;
@@ -101,11 +103,11 @@ export function generateWordSearchPuzzle(
       const candidates: [number, number][][] = [];
 
       for (const [dr, dc] of WORD_SEARCH_DIRECTIONS) {
-        for (let r = 0; r < size; r++) {
-          for (let c = 0; c < size; c++) {
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
             const endR = r + dr * (word.length - 1);
             const endC = c + dc * (word.length - 1);
-            if (endR < 0 || endR >= size || endC < 0 || endC >= size) continue;
+            if (endR < 0 || endR >= rows || endC < 0 || endC >= cols) continue;
 
             const coords: [number, number][] = [];
             let fits = true;
@@ -134,7 +136,7 @@ export function generateWordSearchPuzzle(
 
       const shuffled = shuffleArray(candidates);
       const chosen = shuffled[0];
-      coordinates[target.word] = chosen;
+      coordinates[word] = chosen;
       chosen.forEach(([nr, nc], idx) => {
         grid[nr][nc] = word[idx];
       });
@@ -151,8 +153,8 @@ export function generateWordSearchPuzzle(
 
   // Fallback to static grid if random attempts somehow fail
   return {
-    grid: WORD_SEARCH_GRID.map(row => [...row]),
-    coordinates: { ...WORD_COORDINATES },
+    grid: fallbackGrid.map(row => [...row]),
+    coordinates: fallbackGrid === WORD_SEARCH_GRID ? { ...WORD_COORDINATES } : {},
   };
 }
 

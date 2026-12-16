@@ -11,8 +11,11 @@ import {
   ExerciseType,
 } from '../../services/game-api.service';
 import { PhaserGameComponent } from './game';
+import { GameService } from '../../services/game.service';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
+
+vi.mock('canvas-confetti', () => ({ default: vi.fn() }));
 
 vi.mock('phaser', () => {
   const phaserMock = {
@@ -74,6 +77,11 @@ describe('PhaserGameComponent', () => {
     questService.nearbyInteractTarget.set('bag');
     fixture.detectChanges();
     const interactBtn = fixture.nativeElement.querySelector('.mobile-interact-btn') as HTMLButtonElement;
+    expect(interactBtn.textContent).toContain('Elegir');
+    expect(interactBtn.disabled).toBe(false);
+
+    questService.nearbyInteractTarget.set('passport');
+    fixture.detectChanges();
     expect(interactBtn.textContent).toContain('Elegir');
     expect(interactBtn.disabled).toBe(false);
 
@@ -279,5 +287,79 @@ describe('PhaserGameComponent', () => {
 
     expect(result).toEqual(progress);
     expect(post).not.toHaveBeenCalled();
+  });
+
+  it('shows "Siguiente actividad:" instead of "Consejo:" on success feedback modals', () => {
+    const gameService = TestBed.inject(GameService);
+
+    gameService.showFeedback({
+      title: '¡BIEN HECHO!',
+      message: 'Actividad completada.',
+      isSuccess: true,
+      tip: 'Ahora acompaña al turista a conocer al grupo.',
+    });
+    fixture.detectChanges();
+
+    const successTip = fixture.nativeElement.querySelector('.tip-box') as HTMLElement;
+    expect(successTip.textContent).toContain('Siguiente actividad:');
+    expect(successTip.textContent).not.toContain('Consejo:');
+
+    gameService.showFeedback({
+      title: 'Intenta otra vez',
+      message: 'Incorrecto.',
+      isSuccess: false,
+      tip: 'Busca el pasaporte azul.',
+    });
+    fixture.detectChanges();
+
+    const errorTip = fixture.nativeElement.querySelector('.tip-box') as HTMLElement;
+    expect(errorTip.textContent).toContain('Consejo:');
+  });
+
+  it('closes Level 1 movement intro without auto-opening tourist dialogue', () => {
+    questService.activeActivityModal.set('activity_1_intro');
+    fixture.detectChanges();
+
+    const startBtn = fixture.nativeElement.querySelector('app-activity-intro-modal .cartoon-btn') as HTMLButtonElement;
+    expect(startBtn).not.toBeNull();
+    startBtn.click();
+    fixture.detectChanges();
+
+    expect(questService.activeActivityModal()).toBe('none');
+    expect(questService.activeDialogueNpcId()).toBeNull();
+  });
+
+  it('shows a Well Done feedback modal when the Level 1 suitcase is found before opening bag_found dialogue', () => {
+    const gameService = TestBed.inject(GameService);
+    const airportScene = (component as unknown as {
+      airportScene: {
+        suitcasePrompt: { setVisible: (visible: boolean) => void };
+        suitcaseRings: Map<string, unknown>;
+        completeBagSearch: (attempts: number, firstCompletion: boolean) => void;
+      };
+    }).airportScene;
+
+    airportScene.suitcasePrompt = { setVisible: vi.fn() };
+    airportScene.suitcaseRings = new Map();
+    airportScene.completeBagSearch(1, true);
+    fixture.detectChanges();
+
+    const modal = gameService.feedbackModal();
+    expect(modal).not.toBeNull();
+    expect(modal?.isSuccess).toBe(true);
+    expect(modal?.title).toContain('¡BIEN HECHO!');
+    expect(questService.hasFoundBackpack()).toBe(true);
+    expect(questService.activeDialogueNpcId()).toBeNull();
+
+    const banner = fixture.nativeElement.querySelector('.feedback-banner h3') as HTMLElement;
+    expect(banner.textContent).toContain('Well Done');
+
+    const continueBtn = fixture.nativeElement.querySelector('app-feedback-modal .cartoon-btn') as HTMLButtonElement;
+    continueBtn.click();
+    fixture.detectChanges();
+
+    expect(gameService.feedbackModal()).toBeNull();
+    expect(questService.activeDialogueNpcId()).toBe('john');
+    expect(questService.activeDialogueNodeId()).toBe('bag_found');
   });
 });

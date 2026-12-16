@@ -604,6 +604,7 @@ export class SpeakingModalComponent implements OnDestroy {
         secondaryActionLabel: 'SALIR DE LA ACTIVIDAD',
         onSecondaryAction: () => this.closeActivity(),
       }),
+      tipLabel: 'Siguiente paso:',
       tip: isCuscoStage
         ? 'Las dos recomendaciones quedaron guardadas. Continúa para escuchar la respuesta del turista.'
         : 'Tu recomendación de Lima quedó guardada. Continúa para conocer el clima de Cusco.',
