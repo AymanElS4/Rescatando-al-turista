@@ -11,18 +11,20 @@ import { switchMap } from 'rxjs';
   standalone: true,
   imports: [CommonModule],
   template: `
-    <div class="modal-backdrop" *ngIf="activeModal() === 'module_complete'">
+    <div class="modal-backdrop" *ngIf="activeModal() === 'module_complete' || activeModal() === 'level_two_complete'">
       <div class="mc-shell animate-float">
         <div class="mc-banner">
           <div class="trophy-crest">🏆</div>
           <div>
-            <h2 class="title">¡NIVEL 1 COMPLETADO!</h2>
-            <span class="subtitle">Aeropuerto Jorge Chávez • Guía Certificado</span>
+            <h2 class="title">{{ isLevelTwo ? '¡NIVEL 2 COMPLETADO!' : '¡NIVEL 1 COMPLETADO!' }}</h2>
+            <span class="subtitle">
+              {{ isLevelTwo ? 'Hotel Familiar • Guía Anfitrión' : 'Aeropuerto Jorge Chávez • Guía Certificado' }}
+            </span>
           </div>
         </div>
 
         <div class="mc-body">
-          <div class="rewards-card">
+          <div class="rewards-card" *ngIf="!isLevelTwo">
             <div class="reward-item">
               <span class="reward-icon">🗝️</span>
               <div>
@@ -44,12 +46,34 @@ import { switchMap } from 'rxjs';
             </div>
           </div>
 
+          <div class="rewards-card" *ngIf="isLevelTwo">
+            <div class="reward-item">
+              <span class="reward-icon">🏨</span>
+              <div>
+                <strong>Llave del Hotel Familiar</strong>
+                <p>Completaste el check-in, presentaste al grupo y armaste el itinerario.</p>
+              </div>
+            </div>
+            <div class="reward-item">
+              <span class="reward-icon">🧭</span>
+              <div>
+                <strong>Insignia de Guía Anfitrión</strong>
+                <p>Reconocimiento por coordinar los intereses de los cinco viajeros.</p>
+              </div>
+            </div>
+            <div class="stats-row">
+              <span class="stat-pill xp-pill">+250 XP ⭐</span>
+              <span class="stat-pill soles-pill" *ngIf="!alreadyClaimedLevelTwoSoles">+100 Soles 🪙</span>
+              <span class="stat-pill claimed-pill" *ngIf="alreadyClaimedLevelTwoSoles">100 Soles ya cobrados ✓</span>
+            </div>
+          </div>
+
           <div class="actions-col">
             <button type="button" class="cartoon-btn cartoon-btn-orange" [disabled]="isSubmitting" (click)="finishModule()">
               {{ isSubmitting ? 'GUARDANDO…' : 'CONTINUAR AL MAPA ▶' }}
             </button>
-            <button type="button" class="cartoon-btn cartoon-btn-teal" [disabled]="isSubmitting" (click)="replayLevelOne()">
-              🔄 VOLVER A JUGAR NIVEL 1
+            <button type="button" class="cartoon-btn cartoon-btn-teal" [disabled]="isSubmitting" (click)="replayCurrentLevel()">
+              {{ isLevelTwo ? '🔄 VOLVER A JUGAR NIVEL 2' : '🔄 VOLVER A JUGAR NIVEL 1' }}
             </button>
             <p *ngIf="submissionError" role="alert">{{ submissionError }}</p>
           </div>
@@ -251,11 +275,25 @@ export class ModuleCompleteModalComponent {
   public submissionError = '';
   public isSubmitting = false;
 
+  get isLevelTwo(): boolean {
+    return this.activeModal() === 'level_two_complete';
+  }
+
   get alreadyClaimedSoles(): boolean {
     return this.playerService.hasLevelSolesReward(1) || this.gameApi.levelRecords().length > 0;
   }
 
+  get alreadyClaimedLevelTwoSoles(): boolean {
+    const levelTwoId = this.gameApi.levelTwo()?.nivel_id;
+    return this.playerService.hasLevelSolesReward(2) ||
+      (Boolean(levelTwoId) && this.gameApi.levelRecords().some((record) => record.nivel === levelTwoId));
+  }
+
   public finishModule(): void {
+    if (this.isLevelTwo) {
+      this.finishLevelTwo();
+      return;
+    }
     const firstCompletion = this.questService.quest().status !== 'completed';
     this.isSubmitting = true;
     this.submissionError = '';
@@ -265,6 +303,56 @@ export class ModuleCompleteModalComponent {
         this.applyLevelCompletionRewards(firstCompletion);
         this.questService.activeActivityModal.set('none');
         this.questService.requestLevelSelectReturn();
+      },
+      error: (error: unknown) => {
+        this.isSubmitting = false;
+        this.submissionError = this.gameApi.getErrorMessage(error);
+      },
+    });
+  }
+
+  public replayCurrentLevel(): void {
+    if (this.isLevelTwo) {
+      this.replayLevelTwo();
+      return;
+    }
+    this.replayLevelOne();
+  }
+
+  private finishLevelTwo(): void {
+    const levelTwoId = this.gameApi.levelTwo()?.nivel_id;
+    const firstCompletion = !levelTwoId ||
+      this.gameApi.progresses().find((item) => item.nivel === levelTwoId)?.estado !== 'COMPLETADO';
+    this.isSubmitting = true;
+    this.submissionError = '';
+    this.gameApi.finalizeLevelTwo().subscribe({
+      next: () => {
+        this.isSubmitting = false;
+        if (firstCompletion) {
+          this.playerService.addXp(250);
+        }
+        this.questService.activeActivityModal.set('none');
+        this.questService.requestLevelTwoSelectReturn();
+      },
+      error: (error: unknown) => {
+        this.isSubmitting = false;
+        this.submissionError = this.gameApi.getErrorMessage(error);
+      },
+    });
+  }
+
+  private replayLevelTwo(): void {
+    if (this.isSubmitting) return;
+    this.isSubmitting = true;
+    this.submissionError = '';
+    this.gameApi.resetLevelTwo().pipe(
+      switchMap(() => this.gameApi.startLevelTwo()),
+    ).subscribe({
+      next: () => {
+        this.isSubmitting = false;
+        this.questService.resetLevelTwoPassportState(false);
+        this.questService.activeActivityModal.set('none');
+        this.questService.requestLevelTwoReplay();
       },
       error: (error: unknown) => {
         this.isSubmitting = false;

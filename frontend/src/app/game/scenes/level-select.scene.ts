@@ -55,9 +55,18 @@ export class LevelSelectScene extends Phaser.Scene {
     backBtn.on('pointerdown', () => this.scene.start('MainMenuScene'));
 
     const isLevel1Done = this.isLevelOneComplete();
+    const isLevel2Done = this.isLevelTwoComplete();
     let selectedLevel: 1 | 2 = 1;
     let lvl2!: Phaser.GameObjects.Image;
     let playBtn!: Phaser.GameObjects.Image;
+    let replayContainer: Phaser.GameObjects.Container | null = null;
+    let replayText: Phaser.GameObjects.Text | null = null;
+    const syncReplayButton = () => {
+      if (!replayContainer || !replayText) return;
+      const canReplay = selectedLevel === 1 ? isLevel1Done : isLevel2Done;
+      replayContainer.setVisible(canReplay);
+      replayText.setText(selectedLevel === 2 ? '🔄 VOLVER A JUGAR NIVEL 2' : '🔄 VOLVER A JUGAR NIVEL 1');
+    };
 
     // Level 1 is always available.
     const lvl1 = this.add.image(width * 0.22, height * 0.62, 'ls_lvl1_selected')
@@ -69,6 +78,7 @@ export class LevelSelectScene extends Phaser.Scene {
       lvl1.setTexture('ls_lvl1_selected');
       lvl2.setTexture(isLevel1Done ? 'ls_lvl2' : 'ls_lvl2_lock');
       playBtn.setX(isLevel1Done ? width * 0.22 : width / 2);
+      syncReplayButton();
     });
 
     // Level 2 unlocks when Level 1 is completed.
@@ -86,6 +96,7 @@ export class LevelSelectScene extends Phaser.Scene {
         lvl2.setTexture('ls_lvl2_selected');
         lvl1.setTexture('ls_lvl1');
         playBtn.setX(width * 0.38);
+        syncReplayButton();
       });
     }
 
@@ -129,14 +140,28 @@ export class LevelSelectScene extends Phaser.Scene {
         padding: { left: 8, right: 8, top: 3, bottom: 3 },
       }).setOrigin(0.5);
       badge.setDepth(5);
+    }
 
-      const replayContainer = this.add.container(width * 0.72, height - 54);
+    if (isLevel2Done) {
+      const badge2 = this.add.text(width * 0.38, height * 0.32, '✓ COMPLETADO', {
+        fontFamily: 'Outfit, sans-serif',
+        fontSize: '11px',
+        fontStyle: 'bold',
+        color: '#ffffff',
+        backgroundColor: '#15803d',
+        padding: { left: 8, right: 8, top: 3, bottom: 3 },
+      }).setOrigin(0.5);
+      badge2.setDepth(5);
+    }
+
+    if (isLevel1Done || isLevel2Done) {
+      replayContainer = this.add.container(width * 0.72, height - 54);
       const replayGfx = this.add.graphics();
       replayGfx.fillStyle(0x0f766e, 1);
       replayGfx.fillRoundedRect(-115, -26, 230, 52, 18);
       replayGfx.lineStyle(3, 0xfef08a, 1);
       replayGfx.strokeRoundedRect(-115, -26, 230, 52, 18);
-      const replayText = this.add.text(0, 0, '🔄 VOLVER A JUGAR NIVEL 1', {
+      replayText = this.add.text(0, 0, '🔄 VOLVER A JUGAR NIVEL 1', {
         fontFamily: 'Outfit, sans-serif',
         fontSize: '14px',
         fontStyle: 'bold',
@@ -144,6 +169,27 @@ export class LevelSelectScene extends Phaser.Scene {
       }).setOrigin(0.5);
       const replayHit = this.add.rectangle(0, 0, 230, 52, 0x000000, 0).setInteractive({ useHandCursor: true });
       replayHit.on('pointerdown', () => {
+        if (selectedLevel === 2) {
+          if (!this.gameApi) {
+            this.questService?.resetLevelTwoPassportState(false);
+            this.scene.start('LoadingScene', { targetScene: 'LevelTwoScene' });
+            return;
+          }
+          this.gameApi.resetLevelTwo().pipe(
+            switchMap(() => this.gameApi!.startLevelTwo()),
+          ).subscribe({
+            next: () => {
+              this.questService?.resetLevelTwoPassportState(false);
+              this.scene.start('LoadingScene', { targetScene: 'LevelTwoScene' });
+            },
+            error: (error: unknown) => this.gameService?.showFeedback({
+              title: 'No se pudo reiniciar el nivel',
+              message: this.gameApi?.getErrorMessage(error) ?? 'Inténtalo de nuevo más tarde.',
+              isSuccess: false,
+            }),
+          });
+          return;
+        }
         if (!this.gameApi) {
           this.questService?.restartLevelOne();
           this.scene.start('LoadingScene', { targetScene: 'AirportScene' });
@@ -161,6 +207,7 @@ export class LevelSelectScene extends Phaser.Scene {
         });
       });
       replayContainer.add([replayGfx, replayText, replayHit]);
+      syncReplayButton();
     }
   }
 
@@ -182,6 +229,22 @@ export class LevelSelectScene extends Phaser.Scene {
   private isLevelOneComplete(): boolean {
     return this.gameApi?.progress()?.estado === 'COMPLETADO' ||
       this.questService?.quest().status === 'completed';
+  }
+
+  private isLevelTwoComplete(): boolean {
+    const levelTwoId = this.gameApi?.levelTwo()?.nivel_id;
+    if (levelTwoId) {
+      return this.gameApi?.progresses().some(
+        (item) => item.nivel === levelTwoId && item.estado === 'COMPLETADO',
+      ) ?? false;
+    }
+    const levelTwoMeta = this.gameApi?.levels().find((item) => item.numero === 2);
+    if (!levelTwoMeta) {
+      return false;
+    }
+    return this.gameApi?.progresses().some(
+      (item) => item.nivel === levelTwoMeta.nivel_id && item.estado === 'COMPLETADO',
+    ) ?? false;
   }
 
   private startLevelTwo(

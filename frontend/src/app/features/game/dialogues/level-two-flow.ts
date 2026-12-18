@@ -163,20 +163,7 @@ export function completeLevelTwoActivityDialogue(
         finishLabel: 'Finalizar Nivel 2 ✔',
         onComplete: () => {
           questService.levelTwoCameraShot.set('general');
-          if (!gameApi?.levelTwo() || typeof gameApi.finalizeLevelTwo !== 'function') {
-            return;
-          }
-          gameApi.finalizeLevelTwo().subscribe({
-            next: () => {
-              gameService.showFeedback({
-                title: '¡Recepción completada!',
-                message: 'Organizaste el itinerario con el grupo. ¡Listos para iniciar la excursión!',
-                isSuccess: true,
-                primaryActionLabel: 'CONTINUAR',
-              });
-            },
-            error: () => undefined,
-          });
+          questService.activeActivityModal.set('level_two_complete');
         },
       });
       return;

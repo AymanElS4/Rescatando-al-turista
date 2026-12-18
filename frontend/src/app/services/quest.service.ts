@@ -21,6 +21,7 @@ export type ActivityModalType =
   | 'listening_speaking'
   | 'listening_speaking_cusco'
   | 'level_two_activities'
+  | 'level_two_complete'
   | 'module_complete';
 
 export type AirportZone = 'interior' | 'exterior_doors' | 'exterior_taxi';
@@ -108,6 +109,8 @@ export class QuestService {
   public activeDialogueNodeId = signal<string | null>(null);
   public activeLevelTwoDialogue = signal<LevelTwoOverlayDialogue | null>(null);
   public pendingLevelSelectReturn = signal<boolean>(false);
+  public pendingLevelTwoSelectReturn = signal<boolean>(false);
+  public pendingLevelTwoReplay = signal<boolean>(false);
 
   // Airport Level 1 Zone & Camera State
   public airportZone = signal<AirportZone>('interior');
@@ -154,6 +157,22 @@ export class QuestService {
 
   public clearLevelSelectReturn(): void {
     this.pendingLevelSelectReturn.set(false);
+  }
+
+  public requestLevelTwoSelectReturn(): void {
+    this.pendingLevelTwoSelectReturn.set(true);
+  }
+
+  public clearLevelTwoSelectReturn(): void {
+    this.pendingLevelTwoSelectReturn.set(false);
+  }
+
+  public requestLevelTwoReplay(): void {
+    this.pendingLevelTwoReplay.set(true);
+  }
+
+  public clearLevelTwoReplay(): void {
+    this.pendingLevelTwoReplay.set(false);
   }
 
   private loadQuest(): Quest {

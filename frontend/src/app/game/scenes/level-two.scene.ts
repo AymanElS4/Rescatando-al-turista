@@ -485,6 +485,21 @@ export class LevelTwoScene extends Phaser.Scene {
   }
 
   override update(): void {
+    if (this.questService.pendingLevelTwoSelectReturn()) {
+      this.questService.clearLevelTwoSelectReturn();
+      this.questService.nearbyInteractTarget.set('none');
+      this.scene.start('LevelSelectScene');
+      return;
+    }
+
+    if (this.questService.pendingLevelTwoReplay()) {
+      this.questService.clearLevelTwoReplay();
+      this.passportAttempts = 0;
+      this.questService.resetLevelTwoPassportState(false);
+      this.scene.restart();
+      return;
+    }
+
     if (!this.playerSprite?.active) return;
 
     if (this.playerService) {
