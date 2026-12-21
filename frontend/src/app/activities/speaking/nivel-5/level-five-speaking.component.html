@@ -1,0 +1,126 @@
+<div class="lvl1-backdrop" *ngIf="open" role="dialog" aria-modal="true" aria-labelledby="hub-speaking-title">
+    <div class="lvl1-bg-blur" [style.background-image]="'url(' + bgUrl + ')'"></div>
+
+    <div class="lvl1-shell sp-shell animate-float">
+        <div class="lvl1-banner">
+            <div class="banner-left">
+                <div class="guide-portrait-frame">
+                    <img [src]="config.guidePortrait" alt="Guía" class="guide-mini-avatar" />
+                </div>
+                <div class="banner-titles">
+                    <span class="lvl1-banner-pill">{{ pill }}</span>
+                    <h3 id="hub-speaking-title">{{ config.speaking.title }}</h3>
+                </div>
+            </div>
+            <button type="button" class="lvl1-close-btn" [disabled]="isSubmitting()"
+                (click)="close()" aria-label="Cerrar actividad">
+                ✕
+            </button>
+        </div>
+
+        <div class="lvl1-body sp-body">
+            <app-level-two-dialogue-panel *ngIf="phase() === 'intermission'"
+                [lines]="config.speaking.intermissionLines" finishLabel="Responder ▶" [allowSkip]="false"
+                (completed)="endIntermission()">
+            </app-level-two-dialogue-panel>
+
+            <ng-container *ngIf="phase() === 'turns'">
+                <p class="l2-empty" *ngIf="oralExercises().length === 0">
+                    No se encontraron los ejercicios de speaking del Nivel 5. Revisa que el contenido del nivel esté cargado.
+                </p>
+
+                <ng-container *ngIf="currentExercise() as ex">
+                    <div class="progress-header">
+                        <span class="step-counter">Turista {{ currentIndex() + 1 }} de {{ oralExercises().length }}</span>
+                        <div class="steps-row" *ngIf="oralExercises().length > 0">
+                            <span *ngFor="let item of oralExercises(); let i = index" class="step-pill"
+                                [class.active]="currentIndex() === i" [class.done]="i < currentIndex()">
+                            </span>
+                        </div>
+                        <span class="traveler-pill">{{ travelerName(ex) }}</span>
+                    </div>
+
+                    <div class="traveler-card">
+                        <div class="traveler-portrait-frame">
+                            <img *ngIf="travelerImage(ex)" class="traveler-portrait" [src]="travelerImage(ex)"
+                                [alt]="travelerName(ex)">
+                        </div>
+                        <div class="traveler-speech">
+                            <span class="shot-badge">{{ travelerName(ex) }} {{ config.speaking.roleLabel }}</span>
+                            <p class="traveler-says">“{{ question(ex) }}”</p>
+                            <span class="traveler-says-es" *ngIf="questionSpanish(ex)">{{ questionSpanish(ex) }}</span>
+                            <button type="button" class="listen-pill-btn listen-small-btn" [disabled]="isSubmitting()"
+                                (click)="listen(question(ex))">
+                                <span>🔊 Escuchar</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Modo principal: responder con la voz (internet + micrófono) -->
+                    <div class="choice-card oral-card" *ngIf="mode() === 'oral'">
+                        <span class="phrase-context">Responde en voz alta como guía</span>
+                        <p class="choice-hint" *ngIf="hint(ex)">{{ hint(ex) }}</p>
+                        <div class="oral-target">
+                            <span class="oral-target-label">Di esta frase en inglés</span>
+                            <p class="oral-target-text">“{{ targetPhrase(ex) }}”</p>
+                            <button type="button" class="listen-pill-btn listen-small-btn"
+                                [disabled]="isSubmitting() || isRecording()" (click)="listen(targetPhrase(ex))">
+                                <span>🔊 Escuchar modelo</span>
+                            </button>
+                        </div>
+
+                        <button *ngIf="!isRecording()" type="button" class="mic-btn"
+                            [disabled]="isSubmitting() || isStartingRecording()" (click)="startRecording()">
+                            <span class="mic-icon">🎤</span>
+                            <span>{{ isSubmitting() ? 'Evaluando tu voz…' : (isStartingRecording() ? 'Preparando el micrófono…' : 'Tocar para hablar') }}</span>
+                        </button>
+                        <button *ngIf="isRecording()" type="button" class="mic-btn recording" (click)="stopRecording()">
+                            <span class="mic-icon">⏹️</span>
+                            <span>Terminar grabación y evaluar</span>
+                        </button>
+                        <span class="oral-hint" *ngIf="isRecording()">Habla con claridad; toca de nuevo cuando termines.</span>
+
+                        <div class="oral-result" *ngIf="oralResult() as result" [class.passed]="result.passed" role="status">
+                            <strong>{{ result.passed ? '¡Aprobado!' : 'Aún no alcanza el mínimo' }} · Coincidencia: {{ result.similarity | number:'1.0-2' }}%</strong>
+                            <span *ngIf="result.transcription">Se transcribió: “{{ result.transcription }}”</span>
+                            <span *ngIf="!result.passed">Necesitas al menos {{ passingScore }}%. Inténtalo otra vez.</span>
+                        </div>
+
+                        <button type="button" class="mode-switch-btn" [disabled]="isSubmitting() || isRecording()"
+                            (click)="switchToSelection()">
+                            Prefiero elegir la respuesta (sin voz)
+                        </button>
+                    </div>
+
+                    <!-- Respaldo: sin internet, sin micrófono o si la voz falla -->
+                    <div class="selection-notice" *ngIf="mode() === 'selection' && selectionReason()" role="status">
+                        <span>{{ selectionReason() }}</span>
+                        <button type="button" class="mode-switch-btn" *ngIf="canUseOral()" [disabled]="isSubmitting()"
+                            (click)="switchToOral()">
+                            Volver a responder con la voz
+                        </button>
+                    </div>
+
+                    <div class="choice-card" *ngIf="mode() === 'selection'">
+                        <span class="phrase-context">Elige tu respuesta como guía</span>
+                        <p class="choice-hint" *ngIf="hint(ex)">{{ hint(ex) }}</p>
+                        <div class="choice-list" role="group" aria-label="Respuestas posibles">
+                            <button *ngFor="let option of options(ex); let i = index" type="button" class="choice-btn"
+                                [class.wrong]="wrongOptionId() === option.opcion_id"
+                                [class.correct]="correctOptionId() === option.opcion_id"
+                                [disabled]="isSubmitting() || !!correctOptionId()" (click)="choose(option.opcion_id)">
+                                <span class="choice-letter">{{ ['A', 'B', 'C', 'D'][i] }}</span>
+                                <span class="choice-text">{{ option.texto }}</span>
+                            </button>
+                        </div>
+                        <span class="choice-status" *ngIf="isSubmitting()">Comprobando tu respuesta…</span>
+                    </div>
+
+                    <div class="l2-feedback l2-feedback-error" *ngIf="submissionError()" role="alert">
+                        {{ submissionError() }}
+                    </div>
+                </ng-container>
+            </ng-container>
+        </div>
+    </div>
+</div>

@@ -18,8 +18,8 @@ export const LEVEL_3_SCENE_CONFIG: LevelHubSceneConfig = {
       title: "Habitación del hotel",
       fallbackColor: 0x8b7355,
       npcs: [],
-      touristX: 0.67,
-      touristY: 0.67,
+      touristX: 0.52,
+      touristY: 0.78,
     },
     living_room: {
       backgroundKey: 'l3_bg_living_room',
@@ -27,10 +27,10 @@ export const LEVEL_3_SCENE_CONFIG: LevelHubSceneConfig = {
       title: "Sala del hotel",
       fallbackColor: 0x9a7b5a,
       npcs: [
-        { textureKey: 'l3_receptionist', asset: LEVEL_THREE_ASSETS.sprites.receptionist, label: "Recepcionista", x: 0.5, y: 0.55, width: 54, height: 55 },
+        { textureKey: 'l3_receptionist', asset: LEVEL_THREE_ASSETS.sprites.receptionist, label: "Recepcionista", x: 0.445, y: 0.618, width: 54, height: 55 },
       ],
-      touristX: 0.67,
-      touristY: 0.67,
+      touristX: 0.5,
+      touristY: 0.78,
     },
     transport_stop: {
       backgroundKey: 'l3_bg_transport_stop',
@@ -38,8 +38,8 @@ export const LEVEL_3_SCENE_CONFIG: LevelHubSceneConfig = {
       title: "Parada de transporte",
       fallbackColor: 0x6b8e9b,
       npcs: [],
-      touristX: 0.67,
-      touristY: 0.67,
+      touristX: 0.5,
+      touristY: 0.72,
     },
     viewpoint: {
       backgroundKey: 'l3_bg_viewpoint',
@@ -48,7 +48,7 @@ export const LEVEL_3_SCENE_CONFIG: LevelHubSceneConfig = {
       fallbackColor: 0x7aa86b,
       npcs: [],
       touristX: 0.67,
-      touristY: 0.67,
+      touristY: 0.8,
     },
   },
 };

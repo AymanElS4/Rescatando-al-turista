@@ -1,0 +1,17 @@
+import { Component } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { LevelHubLevel } from '../../../services/quest.service';
+import { HubSpeakingBase } from '../../shared/hub-speaking.base';
+import { LevelTwoDialoguePanelComponent } from '../../level-two/level-two-dialogue-panel.component';
+
+/** Actividad de speaking del Nivel 4; la lógica vive en `HubSpeakingBase`. */
+@Component({
+  selector: 'app-level-four-speaking-modal',
+  standalone: true,
+  imports: [CommonModule, LevelTwoDialoguePanelComponent],
+  templateUrl: './level-four-speaking.component.html',
+  styleUrl: './level-four-speaking.component.scss'
+})
+export class LevelFourSpeakingModalComponent extends HubSpeakingBase {
+  readonly level: LevelHubLevel = 4;
+}

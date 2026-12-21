@@ -18,8 +18,8 @@ export const LEVEL_5_SCENE_CONFIG: LevelHubSceneConfig = {
       title: "Plaza principal de Cusco",
       fallbackColor: 0xb08968,
       npcs: [],
-      touristX: 0.67,
-      touristY: 0.67,
+      touristX: 0.6,
+      touristY: 0.73,
     },
     tourism_office: {
       backgroundKey: 'l5_bg_tourism_office',
@@ -27,10 +27,10 @@ export const LEVEL_5_SCENE_CONFIG: LevelHubSceneConfig = {
       title: "Oficina de turismo",
       fallbackColor: 0x9a7b5a,
       npcs: [
-        { textureKey: 'l5_consultant', asset: LEVEL_FIVE_ASSETS.sprites.consultant, label: "Consultora", x: 0.5, y: 0.55, width: 54, height: 55 },
+        { textureKey: 'l5_consultant', asset: LEVEL_FIVE_ASSETS.sprites.consultant, label: "Consultora", x: 0.29, y: 0.54, width: 54, height: 55 },
       ],
-      touristX: 0.67,
-      touristY: 0.67,
+      touristX: 0.54,
+      touristY: 0.78,
     },
     exhibition: {
       backgroundKey: 'l5_bg_exhibition',
@@ -38,8 +38,8 @@ export const LEVEL_5_SCENE_CONFIG: LevelHubSceneConfig = {
       title: "Exposición de animales",
       fallbackColor: 0x6f9a6b,
       npcs: [],
-      touristX: 0.67,
-      touristY: 0.67,
+      touristX: 0.55,
+      touristY: 0.82,
     },
   },
 };

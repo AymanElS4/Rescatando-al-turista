@@ -19,7 +19,7 @@ export const LEVEL_4_SCENE_CONFIG: LevelHubSceneConfig = {
       fallbackColor: 0x9a7b5a,
       npcs: [],
       touristX: 0.67,
-      touristY: 0.67,
+      touristY: 0.74,
     },
   },
 };

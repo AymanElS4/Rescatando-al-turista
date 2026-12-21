@@ -18,8 +18,8 @@ export const LEVEL_6_SCENE_CONFIG: LevelHubSceneConfig = {
       title: "Sendero de Machu Picchu",
       fallbackColor: 0x7f9c8b,
       npcs: [],
-      touristX: 0.67,
-      touristY: 0.67,
+      touristX: 0.56,
+      touristY: 0.78,
     },
     restaurant: {
       backgroundKey: 'l6_bg_restaurant',
@@ -27,10 +27,10 @@ export const LEVEL_6_SCENE_CONFIG: LevelHubSceneConfig = {
       title: "Restaurante",
       fallbackColor: 0xa9825f,
       npcs: [
-        { textureKey: 'l6_waitress', asset: LEVEL_SIX_ASSETS.sprites.waitress, label: "Mesera", x: 0.5, y: 0.55, width: 54, height: 55 },
+        { textureKey: 'l6_waitress', asset: LEVEL_SIX_ASSETS.sprites.waitress, label: "Mesera", x: 0.26, y: 0.485, width: 54, height: 55 },
       ],
-      touristX: 0.67,
-      touristY: 0.67,
+      touristX: 0.5,
+      touristY: 0.85,
     },
     citadel: {
       backgroundKey: 'l6_bg_citadel',
@@ -38,8 +38,8 @@ export const LEVEL_6_SCENE_CONFIG: LevelHubSceneConfig = {
       title: "Ciudadela",
       fallbackColor: 0x8aa27a,
       npcs: [],
-      touristX: 0.67,
-      touristY: 0.67,
+      touristX: 0.6,
+      touristY: 0.77,
     },
   },
 };
