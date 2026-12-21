@@ -13,6 +13,42 @@ function score(correct: number, total: number): number {
   return total ? Math.round((correct / total) * 10000) / 100 : 0;
 }
 
+/** Matriz en mayúsculas si tiene las dimensiones esperadas y solo letras A-Z; `null` si no es válida (o no se envió). */
+function normalizeMatrix(
+  matrix: string[][] | undefined,
+  rows: number | undefined,
+  cols: number | undefined,
+): string[][] | null {
+  if (!matrix) return null;
+  if (rows !== undefined && matrix.length !== rows) return null;
+  const normalized = matrix.map((row) => row.map((cell) => String(cell).trim().toUpperCase()));
+  const valid = normalized.every(
+    (row) => (cols === undefined || row.length === cols) && row.every((cell) => /^[A-Z]$/.test(cell)),
+  );
+  return valid ? normalized : null;
+}
+
+/** Letras de la línea recta marcada (horizontal, vertical o diagonal); `null` si sale de la matriz o no es recta. */
+function lineLetters(
+  matrix: string[][],
+  line: { fila_inicio: number; columna_inicio: number; fila_fin: number; columna_fin: number },
+): string | null {
+  const { fila_inicio: r0, columna_inicio: c0, fila_fin: r1, columna_fin: c1 } = line;
+  const inside = (r: number, c: number) => Number.isInteger(r) && Number.isInteger(c) && r >= 0 && r < matrix.length && c >= 0 && c < (matrix[r]?.length ?? 0);
+  if (!inside(r0, c0) || !inside(r1, c1)) return null;
+  const dr = r1 - r0;
+  const dc = c1 - c0;
+  if (dr !== 0 && dc !== 0 && Math.abs(dr) !== Math.abs(dc)) return null;
+  const steps = Math.max(Math.abs(dr), Math.abs(dc));
+  const stepR = Math.sign(dr);
+  const stepC = Math.sign(dc);
+  let formed = '';
+  for (let i = 0; i <= steps; i++) {
+    formed += matrix[r0 + i * stepR][c0 + i * stepC];
+  }
+  return formed;
+}
+
 /**
  * Corrige en el navegador un envío de SELECCION / SOPA / UNIR / BUSCAR con las mismas reglas que
  * `ProgressService._evaluate_exercise` del backend.
@@ -40,17 +76,40 @@ export function evaluateBurnedSubmission(
     const words = exercise.sopa_letras?.palabras ?? [];
     const solutions = keys?.palabras ?? {};
     const answers = new Map((submission.palabras_encontradas ?? []).map((item) => [item.palabra_id, item]));
+
+    // La sopa se genera al azar en cada partida (ver `generateWordSearchPuzzle`), así que las coordenadas
+    // fijas de `claves` solo valen para la matriz original. Igual que el backend, cuando el envío incluye
+    // la matriz mostrada se comprueba que la línea marcada deletree la palabra EN ESA matriz.
+    const matrix = normalizeMatrix(submission.matriz, exercise.sopa_letras?.filas, exercise.sopa_letras?.columnas);
+    if (submission.matriz && !matrix) {
+      return {
+        puntuacion: 0,
+        es_correcto: false,
+        completado: false,
+        retroalimentacion: 'La sopa de letras enviada no es válida. Reinicia la actividad e inténtalo de nuevo.',
+      };
+    }
+
     let correct = 0;
     const missed: string[] = [];
     for (const word of words) {
       const answer = answers.get(word.palabra_id);
-      const target = solutions[word.palabra_id];
-      const found = !!answer && !!target && (
-        (answer.fila_inicio === target[0] && answer.columna_inicio === target[1] &&
-          answer.fila_fin === target[2] && answer.columna_fin === target[3]) ||
-        (answer.fila_inicio === target[2] && answer.columna_inicio === target[3] &&
-          answer.fila_fin === target[0] && answer.columna_fin === target[1])
-      );
+      let found = false;
+      if (answer) {
+        if (matrix) {
+          const formed = lineLetters(matrix, answer);
+          const target = word.palabra.toUpperCase();
+          found = formed !== null && (formed === target || formed.split('').reverse().join('') === target);
+        } else {
+          const target = solutions[word.palabra_id];
+          found = !!target && (
+            (answer.fila_inicio === target[0] && answer.columna_inicio === target[1] &&
+              answer.fila_fin === target[2] && answer.columna_fin === target[3]) ||
+            (answer.fila_inicio === target[2] && answer.columna_inicio === target[3] &&
+              answer.fila_fin === target[0] && answer.columna_fin === target[1])
+          );
+        }
+      }
       if (found) correct++; else if (word.pista) missed.push(word.pista);
     }
     const ok = words.length > 0 && correct === words.length;
