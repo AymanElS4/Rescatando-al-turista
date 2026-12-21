@@ -4,7 +4,9 @@ import {
   Observable,
   TimeoutError,
   catchError,
+  defer,
   finalize,
+  from,
   forkJoin,
   map,
   of,
@@ -19,6 +21,10 @@ import { ActivityHistoryItem, ActivityType, CompletedLevelRecord } from '../mode
 import { GameService } from './game.service';
 import { PlayerService } from './player.service';
 import { QuestService } from './quest.service';
+import { BurnedLevelsStore } from './burned-levels.store';
+import { evaluateBurnedSubmission } from './burned-levels.engine';
+import { BurnedSyncRunner, PendingSyncItem, SyncReport, newAttemptId } from './burned-levels.sync';
+import { BURNED_LEVELS_SYNC_ENABLED } from '../data/burned-levels.config';
 
 export type ExerciseType =
   | 'SELECCION'
@@ -107,6 +113,23 @@ export interface BackendExercise {
   } | null;
 }
 
+/** Rectángulo normalizado (0..1) respecto a la escena. */
+export interface NormalizedRect {
+  x: number;
+  y: number;
+  ancho: number;
+  alto: number;
+}
+
+/** Estructura de `contenido` de los ejercicios BUSCAR_OBJETOS de los niveles 3-6. */
+export interface SearchExerciseContent {
+  actividad?: string;
+  escena?: { titulo?: string; fondo_recurso?: string };
+  objetivo?: NormalizedRect;
+  senuelos?: Array<NormalizedRect & { nombre: string; mensaje_error?: string; recurso_visual?: string }>;
+  mensajes_error?: string[];
+}
+
 export interface BackendLevelDetail extends BackendLevel {
   ejercicios: BackendExercise[];
 }
@@ -185,6 +208,11 @@ export interface BackendShop {
   elementos: BackendShopElement[];
 }
 
+export interface SpeechRecognition {
+  transcripcion: string;
+  confianza_reconocimiento?: number | null;
+}
+
 export interface SpeechEvaluation {
   intento_id: string;
   resultado_id: string;
@@ -251,7 +279,66 @@ export class GameApiService {
   readonly loading = signal(false);
   readonly loadError = signal<string | null>(null);
 
+  /** Contenido de los niveles 3-6 cargado dinámicamente desde el backend (clave = número de nivel). */
+  /** Niveles 3-6 con ejercicios incrustados en el frontend (ver data/burned-levels.*). */
+  private readonly burned = new BurnedLevelsStore();
+  readonly levelDetails = signal<Record<number, BackendLevelDetail>>(this.burned.details());
+
+  /** Intentos/finalizaciones locales de los niveles 3-6 que aún no llegan al backend. */
+  readonly pendingSync = signal(this.burned.state.pending.length);
+  /** Estado de la conexión del navegador (los niveles 3-6 funcionan igual sin red). */
+  readonly isOnline = signal(typeof navigator === 'undefined' ? true : navigator.onLine);
+  readonly syncMessage = signal<string | null>(null);
+  private readonly syncRunner = new BurnedSyncRunner(
+    this.http,
+    this.apiUrl,
+    this.burned,
+    () => this.refreshAfterSync(),
+  );
+
+  constructor() {
+    if (typeof window !== 'undefined') {
+      window.addEventListener('online', () => {
+        this.isOnline.set(true);
+        this.syncBurned();
+      });
+      window.addEventListener('offline', () => this.isOnline.set(false));
+    }
+  }
+
+  /**
+   * Envía al backend la cola de intentos locales de los niveles 3-6 (si hay conexión).
+   * No lanza errores: ante cualquier fallo los datos siguen en la cola y se reintentan después.
+   */
+  syncBurned(): Promise<SyncReport | null> {
+    if (!this.burned.enabled || !BURNED_LEVELS_SYNC_ENABLED || !this.burned.state.pending.length) {
+      return Promise.resolve(null);
+    }
+    return this.syncRunner.flush().then(
+      (report) => {
+        this.pendingSync.set(this.burned.state.pending.length);
+        this.syncMessage.set(report.message);
+        return report;
+      },
+      () => null,
+    );
+  }
+
+  private refreshAfterSync(): void {
+    this.pendingSync.set(this.burned.state.pending.length);
+    this.loadAvatarAndShop().subscribe({ error: () => undefined });
+  }
+
+  private enqueueSync(item: PendingSyncItem): void {
+    if (!BURNED_LEVELS_SYNC_ENABLED) {
+      return;
+    }
+    this.burned.state.pending = [...this.burned.state.pending, item];
+    this.pendingSync.set(this.burned.state.pending.length);
+  }
+
   private levelTwoDataRequest?: Observable<BackendLevelDetail>;
+  private readonly levelDataRequests = new Map<number, Observable<BackendLevelDetail>>();
 
   loadGameData(): Observable<void> {
     this.loading.set(true);
@@ -283,15 +370,20 @@ export class GameApiService {
           tap((data) => {
             this.level.set(data.level);
             const progress = data.progressList.find((item) => item.nivel === levelOne.nivel_id) ?? null;
-            this.levels.set(levels);
+            this.levels.set(this.withBurnedLevels(levels));
             this.progress.set(progress);
-            this.progresses.set(data.progressList);
-            this.attempts.set(data.attempts);
+            this.progresses.set(this.withBurnedProgresses(data.progressList));
+            const localAttemptIds = new Set(this.burned.state.attempts.map((attempt) => attempt.intento_id));
+            this.attempts.set([
+              ...data.attempts.filter((attempt) => !localAttemptIds.has(attempt.intento_id)),
+              ...this.burned.state.attempts,
+            ]);
             this.levelRecords.set(data.records.filter((record) => record.nivel === levelOne.nivel_id));
             this.avatar.set(data.avatar);
             this.shop.set(data.shop);
             this.syncAvatarToPlayer(data.avatar);
             this.syncFrontendState(true);
+            void this.syncBurned();
           }),
           map(() => undefined),
         );
@@ -421,6 +513,200 @@ export class GameApiService {
       .find((exercise) => !completedExerciseIds.has(exercise.ejercicio_id)) ?? null;
   }
 
+  // ---------------------------------------------------------------------------
+  // Niveles 3-6: acceso genérico al contenido importado desde los documentos
+  // JSON del backend (apps/content/content_data/level_N.json).
+  // ---------------------------------------------------------------------------
+
+  levelData(levelNumber: number): BackendLevelDetail | null {
+    if (levelNumber === 2) {
+      return this.levelTwo();
+    }
+    return this.levelDetails()[levelNumber] ?? null;
+  }
+
+  loadLevelData(levelNumber: number): Observable<BackendLevelDetail> {
+    const burnedDetail = this.burned.detail(levelNumber);
+    if (burnedDetail) {
+      this.levelDetails.update((items) => ({ ...items, [levelNumber]: burnedDetail }));
+      this.levels.set(this.withBurnedLevels(this.levels()));
+      this.progresses.set(this.withBurnedProgresses(this.progresses()));
+      return of(burnedDetail);
+    }
+    const cached = this.levelData(levelNumber);
+    if (cached) {
+      return of(cached);
+    }
+    const pending = this.levelDataRequests.get(levelNumber);
+    if (pending) {
+      return pending;
+    }
+
+    const knownLevels = this.levels();
+    const levelsRequest = knownLevels.length
+      ? of(knownLevels)
+      : this.http.get<ApiCollection<BackendLevel> | BackendLevel[]>(`${this.apiUrl}/content/levels/`).pipe(
+        map((response) => this.asArray(response)),
+        tap((levels) => this.levels.set(levels)),
+      );
+    const request = levelsRequest.pipe(
+      switchMap((levels) => {
+        const target = levels.find((item) => item.numero === levelNumber);
+        if (!target) {
+          return throwError(() => new Error(`El backend no tiene contenido para el nivel ${levelNumber}. Importa el documento de ejercicios (import_level_content --level ${levelNumber}).`));
+        }
+        return this.http.get<BackendLevelDetail>(`${this.apiUrl}/content/levels/${target.nivel_id}/`).pipe(
+          tap((detail) => {
+            if (levelNumber === 2) {
+              this.levelTwo.set(detail);
+            } else {
+              this.levelDetails.update((items) => ({ ...items, [levelNumber]: detail }));
+            }
+          }),
+        );
+      }),
+      finalize(() => this.levelDataRequests.delete(levelNumber)),
+      shareReplay({ bufferSize: 1, refCount: false }),
+    );
+    this.levelDataRequests.set(levelNumber, request);
+    return request;
+  }
+
+  levelExerciseByType(levelNumber: number, type: ExerciseType, order?: number): BackendExercise | null {
+    const exercises = this.levelData(levelNumber)?.ejercicios ?? [];
+    return exercises.find((exercise) => exercise.tipo === type && (order === undefined || exercise.orden === order)) ?? null;
+  }
+
+  /** Ejercicios obligatorios de un tipo, ordenados por `orden`. */
+  levelExercisesByType(levelNumber: number, type: ExerciseType): BackendExercise[] {
+    return (this.levelData(levelNumber)?.ejercicios ?? [])
+      .filter((exercise) => exercise.tipo === type && exercise.obligatorio)
+      .sort((left, right) => left.orden - right.orden);
+  }
+
+  levelCompletedExerciseIds(levelNumber: number): Set<string> {
+    const level = this.levelData(levelNumber);
+    if (!level) {
+      return new Set();
+    }
+    const progress = this.progresses().find((item) => item.nivel === level.nivel_id);
+    const resetAt = progress?.fecha_reinicio ? Date.parse(progress.fecha_reinicio) : 0;
+    return new Set(
+      this.attempts()
+        .filter((attempt) =>
+          attempt.completado &&
+          (!resetAt || Date.parse(attempt.fecha_hora) > resetAt),
+        )
+        .map((attempt) => attempt.ejercicio),
+    );
+  }
+
+  isLevelExerciseCompleted(levelNumber: number, exercise: BackendExercise | null): boolean {
+    return !!exercise && this.levelCompletedExerciseIds(levelNumber).has(exercise.ejercicio_id);
+  }
+
+  /** Primer ejercicio obligatorio anterior (por `orden`) al ejercicio indicado que aún no se completó. */
+  getIncompleteLevelPrerequisiteFor(levelNumber: number, target: BackendExercise | null): BackendExercise | null {
+    const level = this.levelData(levelNumber);
+    if (!target || !level) {
+      return null;
+    }
+    const completedExerciseIds = this.levelCompletedExerciseIds(levelNumber);
+    return level.ejercicios
+      .filter((exercise) => exercise.obligatorio && exercise.orden < target.orden)
+      .sort((left, right) => left.orden - right.orden)
+      .find((exercise) => !completedExerciseIds.has(exercise.ejercicio_id)) ?? null;
+  }
+
+  getIncompleteLevelPrerequisiteByType(levelNumber: number, type: ExerciseType): BackendExercise | null {
+    return this.getIncompleteLevelPrerequisiteFor(levelNumber, this.levelExerciseByType(levelNumber, type));
+  }
+
+  /** `true` cuando todos los ejercicios obligatorios del nivel ya tienen un intento completado. */
+  areAllLevelExercisesCompleted(levelNumber: number): boolean {
+    const level = this.levelData(levelNumber);
+    if (!level) {
+      return false;
+    }
+    const completed = this.levelCompletedExerciseIds(levelNumber);
+    const required = level.ejercicios.filter((exercise) => exercise.obligatorio);
+    return required.length > 0 && required.every((exercise) => completed.has(exercise.ejercicio_id));
+  }
+
+  startLevelByNumber(levelNumber: number): Observable<BackendProgress> {
+    if (this.burned.has(levelNumber)) {
+      return defer(() => of(this.burnedStart(levelNumber)));
+    }
+    const levelId = this.levelData(levelNumber)?.nivel_id;
+    if (!levelId) {
+      return throwError(() => new Error(`El nivel ${levelNumber} no está cargado desde el backend.`));
+    }
+    const existingProgress = this.progresses().find((progress) => progress.nivel === levelId);
+    if (existingProgress?.estado === 'EN_PROGRESO' || existingProgress?.estado === 'COMPLETADO') {
+      return of(existingProgress);
+    }
+    return this.http.post<BackendProgress>(`${this.apiUrl}/progress/levels/${levelId}/start/`, {}).pipe(
+      tap((progress) => this.progresses.update((items) => [
+        progress,
+        ...items.filter((item) => item.nivel !== progress.nivel),
+      ])),
+    );
+  }
+
+  resetLevelByNumber(levelNumber: number): Observable<BackendProgress> {
+    if (this.burned.has(levelNumber)) {
+      return defer(() => of(this.burnedReset(levelNumber)));
+    }
+    const levelId = this.levelData(levelNumber)?.nivel_id;
+    if (!levelId) {
+      return throwError(() => new Error(`El nivel ${levelNumber} no está cargado desde el backend.`));
+    }
+    return this.http.post<{
+      reinicio: { fecha_reinicio: string };
+      progreso: BackendProgress;
+    }>(`${this.apiUrl}/progress/levels/${levelId}/reset/`, {}).pipe(
+      map((response) => ({ ...response.progreso, fecha_reinicio: response.reinicio.fecha_reinicio })),
+      tap((progress) => this.progresses.update((items) => [
+        progress,
+        ...items.filter((item) => item.nivel !== progress.nivel),
+      ])),
+    );
+  }
+
+  finalizeLevelByNumber(levelNumber: number): Observable<FinalizeLevelResult> {
+    if (this.burned.has(levelNumber)) {
+      return defer(() => {
+        try {
+          return of(this.burnedFinalize(levelNumber));
+        } catch (error) {
+          return throwError(() => error);
+        }
+      });
+    }
+    const levelId = this.levelData(levelNumber)?.nivel_id;
+    if (!levelId) {
+      return throwError(() => new Error(`El nivel ${levelNumber} no está cargado desde el backend.`));
+    }
+    return this.http.post<FinalizeLevelResult>(`${this.apiUrl}/progress/levels/${levelId}/finalize/`, {}).pipe(
+      tap((record) => {
+        this.levelRecords.update((records) => [
+          record,
+          ...records.filter((item) => item.registro_id !== record.registro_id),
+        ]);
+        this.progresses.update((items) =>
+          items.map((item) => item.nivel === levelId ? { ...item, estado: 'COMPLETADO' } : item),
+        );
+      }),
+      switchMap((record) => this.http.get<BackendAvatar>(`${this.apiUrl}/avatars/me/`).pipe(
+        tap((avatar) => {
+          this.avatar.set(avatar);
+          this.syncAvatarToPlayer(avatar);
+        }),
+        map(() => record),
+      )),
+    );
+  }
+
   startLevel(): Observable<BackendProgress> {
     const levelId = this.requireLevelId();
     return this.http.post<BackendProgress>(`${this.apiUrl}/progress/levels/${levelId}/start/`, {}).pipe(
@@ -492,6 +778,15 @@ export class GameApiService {
   }
 
   submitAttempt(submission: AttemptSubmission): Observable<BackendAttempt> {
+    if (this.burned.findExercise(submission.ejercicio)) {
+      return defer(() => {
+        try {
+          return of(this.burnedSubmit(submission));
+        } catch (error) {
+          return throwError(() => error);
+        }
+      });
+    }
     return this.http.post<BackendAttempt>(`${this.apiUrl}/progress/attempts/submit/`, submission).pipe(
       tap((attempt) => {
         this.attempts.update((attempts) => [attempt, ...attempts]);
@@ -531,6 +826,35 @@ export class GameApiService {
         return throwError(() => error);
       }),
     );
+  }
+
+  /**
+   * Solo transcribe un audio WAV (`/speech/recognize/`); no registra ningún intento. Lo usa el speaking
+   * oral de los niveles 3-6: la frase se compara en el navegador y el intento se guarda después como
+   * el ejercicio de selección correspondiente (ver `HubSpeakingBase`).
+   */
+  recognizeSpeech(audio: Blob): Observable<SpeechRecognition> {
+    const formData = new FormData();
+    formData.append('audio', audio, 'speaking.wav');
+    return this.http.post<SpeechRecognition>(`${this.apiUrl}/speech/recognize/`, formData).pipe(
+      timeout({ first: 30_000 }),
+      catchError((error: unknown) => {
+        if (error instanceof TimeoutError) {
+          return throwError(() => new Error('El reconocimiento de voz tardó más de 30 segundos.'));
+        }
+        return throwError(() => error);
+      }),
+    );
+  }
+
+  /** Opción correcta de un ejercicio de selección incrustado (frase que el guía debe decir). */
+  burnedCorrectOption(exerciseId: string): BackendExercise['opciones'][number] | null {
+    const found = this.burned.findExercise(exerciseId);
+    if (!found || found.exercise.tipo !== 'SELECCION') {
+      return null;
+    }
+    const options = found.keys?.opciones ?? {};
+    return found.exercise.opciones.find((option) => options[option.opcion_id]?.es_correcta) ?? null;
   }
 
   finalizeLevelTwo(): Observable<FinalizeLevelResult> {
@@ -643,7 +967,8 @@ export class GameApiService {
   }
 
   private syncAvatarToPlayer(avatar: BackendAvatar): void {
-    this.playerService.setServerSoles(avatar.soles);
+    // Los soles ganados en los niveles 3-6 quemados se suman al saldo que devuelve el backend.
+    this.playerService.setServerSoles(avatar.soles + this.burned.state.soles);
     this.playerService.syncBackendAttributes(avatar.elementos);
   }
 
@@ -656,7 +981,7 @@ export class GameApiService {
       { type: ['BUSCAR_OBJETOS'], activityType: 'suitcase_search', title: 'Actividad 1: Búsqueda del Equipaje' },
       { type: ['SOPA_DE_LETRAS'], activityType: 'word_search', title: 'Actividad 2: Clima de Lima (Sopa de Letras)' },
       { type: ['UNIR_CON_LINEAS'], activityType: 'multiple_choice', title: 'Actividad 3: Familia y Ocupaciones' },
-      { type: ['ORAL'], activityType: 'listening_speaking', title: 'Actividad 4: Speaking' },
+      { type: ['ORAL', 'SELECCION'], activityType: 'listening_speaking', title: 'Actividad 4: Speaking' },
     ];
 
     return activityGroups.flatMap((group) => {
@@ -707,6 +1032,259 @@ export class GameApiService {
 
   private asArray<T>(response: ApiCollection<T> | T[]): T[] {
     return Array.isArray(response) ? response : response.results;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Niveles 3-6 con ejercicios "quemados": progreso, corrección y recompensas locales
+  // (se activa/desactiva en data/burned-levels.config.ts).
+  // ---------------------------------------------------------------------------
+
+  /** Añade los niveles quemados a la lista de niveles que devolvió el backend. */
+  private withBurnedLevels(levels: BackendLevel[]): BackendLevel[] {
+    const burned = this.burned.levelSummaries();
+    if (!burned.length) {
+      return levels;
+    }
+    const burnedNumbers = new Set(burned.map((level) => level.numero));
+    return [...levels.filter((level) => !burnedNumbers.has(level.numero)), ...burned];
+  }
+
+  private withBurnedProgresses(progresses: BackendProgress[]): BackendProgress[] {
+    const local = this.burned.state.progresses;
+    if (!local.length) {
+      return progresses;
+    }
+    const localLevelIds = new Set(local.map((item) => item.nivel));
+    return [...progresses.filter((item) => !localLevelIds.has(item.nivel)), ...local];
+  }
+
+  private burnedLevelNumberOf(levelId: string): number | null {
+    return this.withBurnedLevels([]).find((level) => level.nivel_id === levelId)?.numero ?? null;
+  }
+
+  private burnedSaveProgress(progress: BackendProgress): void {
+    this.burned.state.progresses = [
+      progress,
+      ...this.burned.state.progresses.filter((item) => item.nivel !== progress.nivel),
+    ];
+    this.burned.save();
+    this.progresses.update((items) => [progress, ...items.filter((item) => item.nivel !== progress.nivel)]);
+  }
+
+  private burnedProgressOf(levelNumber: number): BackendProgress | null {
+    const levelId = this.burned.detail(levelNumber)?.nivel_id;
+    return this.burned.state.progresses.find((item) => item.nivel === levelId) ?? null;
+  }
+
+  private burnedCompletedIds(levelNumber: number): Set<string> {
+    const level = this.burned.detail(levelNumber);
+    const progress = this.burnedProgressOf(levelNumber);
+    const resetAt = progress?.fecha_reinicio ? Date.parse(progress.fecha_reinicio) : 0;
+    const ids = new Set(level?.ejercicios.map((exercise) => exercise.ejercicio_id) ?? []);
+    return new Set(
+      this.burned.state.attempts
+        .filter((attempt) =>
+          attempt.completado && ids.has(attempt.ejercicio) &&
+          (!resetAt || Date.parse(attempt.fecha_hora) > resetAt),
+        )
+        .map((attempt) => attempt.ejercicio),
+    );
+  }
+
+  private burnedNewProgress(levelNumber: number, estado: BackendProgress['estado']): BackendProgress {
+    const level = this.burned.detail(levelNumber)!;
+    const previous = this.burnedProgressOf(levelNumber);
+    const now = new Date().toISOString();
+    return {
+      progreso_id: previous?.progreso_id ?? `burned-progress-${levelNumber}`,
+      nivel: level.nivel_id,
+      nivel_titulo: level.titulo,
+      estado,
+      fecha_inicio: previous?.fecha_inicio ?? now,
+      fecha_finalizacion: null,
+      fecha_reinicio: previous?.fecha_reinicio ?? null,
+      ejercicios_completados: previous?.ejercicios_completados ?? 0,
+      ejercicios_totales: level.ejercicios.filter((exercise) => exercise.obligatorio).length,
+    };
+  }
+
+  private burnedStart(levelNumber: number): BackendProgress {
+    const existing = this.burnedProgressOf(levelNumber);
+    if (existing && (existing.estado === 'EN_PROGRESO' || existing.estado === 'COMPLETADO')) {
+      this.progresses.update((items) => [existing, ...items.filter((item) => item.nivel !== existing.nivel)]);
+      return existing;
+    }
+    const progress = this.burnedNewProgress(levelNumber, 'EN_PROGRESO');
+    progress.fecha_inicio = new Date().toISOString();
+    this.burnedSaveProgress(progress);
+    return progress;
+  }
+
+  private burnedReset(levelNumber: number): BackendProgress {
+    const base = this.burnedNewProgress(levelNumber, 'DISPONIBLE');
+    const progress: BackendProgress = {
+      ...base,
+      fecha_inicio: null,
+      fecha_finalizacion: null,
+      fecha_reinicio: new Date().toISOString(),
+      ejercicios_completados: 0,
+    };
+    this.burnedSaveProgress(progress);
+    return progress;
+  }
+
+  private burnedFinalize(levelNumber: number): FinalizeLevelResult {
+    const level = this.burned.detail(levelNumber)!;
+    const progress = this.burnedProgressOf(levelNumber);
+    const previousRecord = this.burned.state.records
+      .filter((record) => record.nivel === level.nivel_id)
+      .sort((a, b) => Date.parse(b.fecha_finalizacion) - Date.parse(a.fecha_finalizacion))[0];
+    if (progress?.estado === 'COMPLETADO' && previousRecord) {
+      return { ...previousRecord, soles_ganados: 0 };
+    }
+    if (!progress || progress.estado === 'BLOQUEADO') {
+      throw new Error('Este nivel todavía está bloqueado.');
+    }
+
+    const required = level.ejercicios.filter((exercise) => exercise.obligatorio);
+    const completed = this.burnedCompletedIds(levelNumber);
+    const pending = required.filter((exercise) => !completed.has(exercise.ejercicio_id));
+    if (pending.length) {
+      throw new Error(
+        'Debes completar todos los ejercicios antes de finalizar el nivel. Pendientes: ' +
+        pending.map((exercise) => `${exercise.enunciado || exercise.tipo} (orden ${exercise.orden})`).join(', ') + '.',
+      );
+    }
+
+    const resetAt = progress.fecha_reinicio ? Date.parse(progress.fecha_reinicio) : 0;
+    const requiredIds = new Set(required.map((exercise) => exercise.ejercicio_id));
+    const attempts = this.burned.state.attempts.filter((attempt) =>
+      requiredIds.has(attempt.ejercicio) && (!resetAt || Date.parse(attempt.fecha_hora) > resetAt),
+    );
+    const bestScores = new Map<string, number>();
+    attempts.filter((attempt) => attempt.completado).forEach((attempt) => {
+      bestScores.set(attempt.ejercicio, Math.max(bestScores.get(attempt.ejercicio) ?? 0, Number(attempt.puntuacion)));
+    });
+    const reward = previousRecord ? 0 : 100;
+    const record: BackendLevelRecord & { soles_ganados: number } = {
+      registro_id: `burned-record-${levelNumber}-${Date.now()}`,
+      nivel: level.nivel_id,
+      nivel_titulo: level.titulo,
+      fecha_finalizacion: new Date().toISOString(),
+      puntaje_total: Array.from(bestScores.values()).reduce((sum, value) => sum + value, 0),
+      cantidad_aciertos: new Set(attempts.filter((attempt) => attempt.es_correcto).map((attempt) => attempt.ejercicio)).size,
+      cantidad_errores: attempts.filter((attempt) => !attempt.es_correcto).length,
+      soles_ganados: reward,
+    };
+    this.burned.state.records = [record, ...this.burned.state.records];
+    this.burned.state.soles += reward;
+    this.enqueueSync({
+      kind: 'finalize',
+      level: levelNumber,
+      fecha_hora: record.fecha_finalizacion,
+      soles: reward,
+      status: 'PENDIENTE',
+    });
+    this.burnedSaveProgress({
+      ...progress,
+      estado: 'COMPLETADO',
+      fecha_finalizacion: record.fecha_finalizacion,
+      ejercicios_completados: required.length,
+    });
+    this.levelRecords.update((records) => [record, ...records.filter((item) => item.registro_id !== record.registro_id)]);
+    const avatar = this.avatar();
+    if (avatar) {
+      this.syncAvatarToPlayer(avatar);
+    }
+    return record;
+  }
+
+  /** Registra un intento local, aplica la regla de ejercicios previos y entrega la recompensa una vez. */
+  private burnedRecordAttempt(
+    exerciseId: string,
+    levelNumber: number,
+    result: { puntuacion: number; es_correcto: boolean; completado: boolean; retroalimentacion: string | null },
+    type: ExerciseType,
+    submission?: AttemptSubmission,
+  ): BackendAttempt {
+    const level = this.burned.detail(levelNumber)!;
+    const exercise = level.ejercicios.find((item) => item.ejercicio_id === exerciseId)!;
+    let progress = this.burnedProgressOf(levelNumber);
+    if (!progress || progress.estado === 'DISPONIBLE') {
+      progress = this.burnedStart(levelNumber);
+    }
+
+    const completedIds = this.burnedCompletedIds(levelNumber);
+    const pendingPrevious = level.ejercicios
+      .filter((item) => item.obligatorio && item.orden < exercise.orden && !completedIds.has(item.ejercicio_id));
+    if (pendingPrevious.length) {
+      throw new Error(`Completa primero el ejercicio obligatorio anterior: ${pendingPrevious.map((item) => item.enunciado).join(', ')}.`);
+    }
+
+    let soles = 0;
+    if (result.completado && !this.burned.state.rewarded.includes(exerciseId)) {
+      soles = exercise.recompensa_soles;
+      this.burned.state.rewarded = [...this.burned.state.rewarded, exerciseId];
+      this.burned.state.soles += soles;
+    }
+    const attempt: BackendAttempt = {
+      intento_id: newAttemptId(),
+      ejercicio: exerciseId,
+      tipo_intento: type,
+      fecha_hora: new Date().toISOString(),
+      completado: result.completado,
+      es_correcto: result.es_correcto,
+      puntuacion: result.puntuacion,
+      estado_sincronizacion: 'LOCAL',
+      retroalimentaciones: result.es_correcto
+        ? []
+        : [{
+          retroalimentacion_id: `burned-feedback-${Date.now()}`,
+          tipo: 'INCORRECTA',
+          mensaje_es: result.retroalimentacion ?? 'La respuesta no es correcta. Revisa la explicación e inténtalo de nuevo.',
+          explicacion: '',
+        }],
+      created: true,
+      soles_ganados: soles,
+    };
+    this.burned.state.attempts = [attempt, ...this.burned.state.attempts];
+    if (submission) {
+      this.enqueueSync({
+        kind: 'attempt',
+        level: levelNumber,
+        intento_id: attempt.intento_id,
+        ejercicio: exerciseId,
+        submission,
+        fecha_hora: attempt.fecha_hora,
+        soles,
+        status: 'PENDIENTE',
+      });
+    }
+    const nowCompleted = this.burnedCompletedIds(levelNumber).size;
+    this.burnedSaveProgress({ ...progress, ejercicios_completados: nowCompleted });
+    this.attempts.update((attempts) => [attempt, ...attempts]);
+    const avatar = this.avatar();
+    if (avatar) {
+      this.syncAvatarToPlayer(avatar);
+    }
+    this.burned.save();
+    void this.syncBurned();
+    return attempt;
+  }
+
+  private burnedSubmit(submission: AttemptSubmission): BackendAttempt {
+    const found = this.burned.findExercise(submission.ejercicio)!;
+    if (found.exercise.tipo === 'ORAL') {
+      throw new Error('Los ejercicios orales no están disponibles en los niveles 3-6 (ahora son de selección).');
+    }
+    const result = evaluateBurnedSubmission(found.exercise, found.keys, submission);
+    return this.burnedRecordAttempt(
+      found.exercise.ejercicio_id,
+      found.level,
+      result,
+      found.exercise.tipo,
+      submission,
+    );
   }
 
   purchaseElement(elementId: string): Observable<{

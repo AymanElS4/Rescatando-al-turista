@@ -1,0 +1,107 @@
+<div class="lvl1-backdrop" *ngIf="open" role="dialog" aria-modal="true" aria-labelledby="l2-travelers-title">
+    <div class="lvl1-bg-blur" [style.background-image]="'url(' + bgUrl + ')'"></div>
+
+    <div class="lvl1-shell l2-shell animate-float">
+        <div class="lvl1-banner">
+            <div class="banner-title-group">
+                <span class="lvl1-banner-pill">ACTIVIDAD 2 • UNIR CON LÍNEAS</span>
+                <h3 id="l2-travelers-title">Viajeros del Grupo</h3>
+            </div>
+            <button type="button" class="lvl1-close-btn" (click)="close()" aria-label="Cerrar actividad">
+                ✕
+            </button>
+        </div>
+
+        <div class="lvl1-body l2-body">
+            <app-level-two-dialogue-panel *ngIf="phase() === 'intro_reception'" [lines]="dialogues.introReception"
+                finishLabel="Acercarse al grupo ▶" (completed)="advanceToGroupIntro()">
+            </app-level-two-dialogue-panel>
+
+            <ng-container *ngIf="phase() === 'intro_group'">
+                <div class="traveler-lineup">
+                    <img *ngFor="let traveler of travelerPortraits" [src]="traveler.image" [alt]="traveler.name">
+                </div>
+                <app-level-two-dialogue-panel [lines]="dialogues.introGroup" finishLabel="Relacionar viajeros ▶"
+                    (completed)="phase.set('matching')">
+                </app-level-two-dialogue-panel>
+            </ng-container>
+
+            <ng-container *ngIf="phase() === 'matching'">
+                <p class="l2-prompt" *ngIf="exercise() as ex">{{ ex.instruccion || ex.enunciado }}</p>
+                <p class="l2-empty" *ngIf="!exercise()">
+                    No se encontró la actividad de viajeros en el Nivel 2 del backend.
+                </p>
+
+                <div class="matching-board" *ngIf="exercise() as ex">
+                    <div class="match-col lane-person" role="group" aria-label="Viajeros">
+                        <div class="col-pill col-blue">👤 1. Viajero</div>
+                        <button *ngFor="let traveler of travelers(ex)" type="button" class="match-node node-person"
+                            [class.selected]="selectedTravelerId() === traveler.elemento_id"
+                            [class.completed]="!!pairings()[traveler.elemento_id]"
+                            (click)="selectTraveler(traveler.elemento_id)">
+                            <span class="node-badge badge-person">
+                                <img class="traveler-avatar" [src]="travelerImage(traveler.contenido)" alt=""
+                                    aria-hidden="true">
+                            </span>
+                            <div class="node-copy">
+                                <span class="node-kind kind-person">VIAJERO</span>
+                                <span class="node-label">{{ traveler.contenido }}</span>
+                                <small class="paired-country-tag"
+                                    *ngIf="pairedCountryName(ex, traveler.elemento_id) as country">
+                                    → {{ country }}
+                                </small>
+                            </div>
+                            <span class="anchor-dot dot-right" aria-hidden="true"></span>
+                            <span *ngIf="pairings()[traveler.elemento_id]" class="node-check">✔</span>
+                        </button>
+                    </div>
+
+                    <div class="match-col lane-place" role="group" aria-label="Países y nacionalidades">
+                        <div class="col-pill col-green">🌍 2. País / Nacionalidad</div>
+                        <button *ngFor="let country of countries(ex)" type="button" class="match-node node-place"
+                            [class.completed]="isCountryAssigned(country.elemento_id)"
+                            [disabled]="!selectedTravelerId()" (click)="assignCountry(country.elemento_id)">
+                            <span class="anchor-dot dot-left" aria-hidden="true"></span>
+                            <span class="node-badge badge-place" aria-hidden="true">🌍</span>
+                            <div class="node-copy">
+                                <span class="node-kind kind-place">ORIGEN</span>
+                                <span class="node-label">{{ country.contenido }}</span>
+                            </div>
+                            <span *ngIf="isCountryAssigned(country.elemento_id)" class="node-check">✔</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="l2-feedback l2-feedback-error" *ngIf="feedbackMessage()" role="alert">
+                    <div>{{ feedbackMessage() }}</div>
+                    <small class="l2-tip" *ngIf="tipMessage()">💡 {{ tipMessage() }}</small>
+                </div>
+
+                <div class="bottom-bar" *ngIf="exercise() as ex">
+                    <div class="bar-text">
+                        <strong>Uniones:</strong>
+                        <span>{{ pairedCount() }} / {{ travelers(ex).length }} viajeros</span>
+                    </div>
+
+                    <div class="bar-actions">
+                        <button type="button" class="reset-path-btn" [disabled]="isSubmitting() || pairedCount() === 0"
+                            (click)="clearPairings()">
+                            ↺ Reiniciar
+                        </button>
+                        <button type="button" class="cartoon-verify-btn"
+                            [disabled]="isSubmitting() || pairedCount() < travelers(ex).length"
+                            (click)="submitMatchings(ex)">
+                            {{ isSubmitting() ? 'Verificando…' : 'Verificar ▶' }}
+                        </button>
+                    </div>
+                </div>
+            </ng-container>
+
+            <ng-container *ngIf="phase() === 'completed'">
+                <app-level-two-dialogue-panel [lines]="[dialogues.completed]" finishLabel="Finalizar actividad ✔"
+                    [allowSkip]="false" (completed)="finishActivity()">
+                </app-level-two-dialogue-panel>
+            </ng-container>
+        </div>
+    </div>
+</div>

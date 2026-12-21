@@ -1,0 +1,101 @@
+<div class="lvl1-backdrop" *ngIf="activeModal() === 'word_search'">
+    <div class="lvl1-bg-blur" [style.background-image]="'url(' + bgUrl + ')'"></div>
+
+    <div class="lvl1-shell ws-shell animate-float">
+        <!-- Warm Orange Cartoon Banner Header -->
+        <div class="lvl1-banner">
+          <div class="banner-title-group">
+            <span class="lvl1-banner-pill">ACTIVIDAD 2 • CLIMA DE LIMA</span>
+            <h3>Sopa de Letras</h3>
+          </div>
+          <button type="button" class="lvl1-close-btn" (click)="close()" title="Cerrar">✕</button>
+        </div>
+
+        <!-- Clean White/Ivory Centered Content -->
+        <div class="lvl1-body">
+          <div class="ws-layout">
+            <!-- 9x9 Letter Grid -->
+            <div class="grid-col">
+              <div
+                class="word-grid"
+                (pointerdown)="onPointerDown($event)"
+                (pointermove)="onPointerMove($event)">
+                <ng-container *ngFor="let row of grid; let rIdx = index">
+                  <button
+                    *ngFor="let letter of row; let cIdx = index"
+                    type="button"
+                    class="grid-cell"
+                    [attr.data-row]="rIdx"
+                    [attr.data-col]="cIdx"
+                    [class.found]="isCoordFound(rIdx, cIdx)"
+                    [class.selected]="isCoordSelected(rIdx, cIdx)"
+                    [class.error]="selectionIsIncorrect && isCoordSelected(rIdx, cIdx)">
+                    {{ letter }}
+                  </button>
+                </ng-container>
+              </div>
+
+              <div class="selection-bar">
+                <div class="selection-display">
+                  <span *ngIf="selectedCoords.length > 0" class="selection-word">
+                    Selección: <strong>{{ currentFormedWord }}</strong>
+                  </span>
+                  <span *ngIf="selectedCoords.length === 0" class="placeholder">
+                    Desliza en línea recta sobre las letras
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  class="clear-pill-btn"
+                  [disabled]="selectedCoords.length === 0"
+                  (click)="clearSelection()"
+                  title="Limpiar selección">
+                  ↺
+                </button>
+              </div>
+            </div>
+
+            <!-- Target Words Checklist -->
+            <div class="targets-col">
+              <div class="targets-header">
+                <span class="targets-title">Palabras a encontrar</span>
+                <span class="progress-chip">{{ foundWords.length }} / {{ targets.length }}</span>
+              </div>
+
+              <div class="targets-grid">
+                <div
+                  *ngFor="let target of targets"
+                  class="target-card"
+                  [class.completed]="isWordFound(target.word)">
+                  <div class="target-icon-wrap">{{ target.icon }}</div>
+                  <div class="target-text">
+                    <span class="word-en" [class.crossed]="isWordFound(target.word)">{{ target.word }}</span>
+                    <span class="word-es">{{ target.translation }}</span>
+                  </div>
+                  <button
+                    type="button"
+                    class="audio-pill-btn"
+                    (click)="speak(target.word)"
+                    title="Escuchar pronunciación">
+                    🔊
+                  </button>
+                </div>
+              </div>
+
+              <div class="tip-pill">
+                {{ selectionErrorTip || '💡 Desliza sobre las palabras ocultas de la cuadrícula.' }}
+              </div>
+              <p *ngIf="submissionError" class="tip-pill" role="alert">{{ submissionError }}</p>
+              <button
+                *ngIf="foundWords.length === targets.length && submissionError"
+                type="button"
+                class="clear-pill-btn"
+                [disabled]="isSubmitting"
+                (click)="submitCompletedPuzzle()">
+                {{ isSubmitting ? 'Guardando…' : 'Reintentar guardado' }}
+              </button>
+            </div>
+          </div>
+        </div>
+    </div>
+</div>

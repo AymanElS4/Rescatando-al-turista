@@ -69,3 +69,89 @@ export const LEVEL_TWO_ASSETS = {
     mateo: '/assets/characters/tourist_mateo.png',
   },
 };
+
+/*
+ * Niveles 3 a 6.
+ * Las rutas de fondos, objetos y personajes nuevos son PROVISIONALES: apuntan a las carpetas donde
+ * se colocarán los recursos visuales. Mientras el archivo no exista, las escenas dibujan un
+ * marcador de posición (color + título) y el juego sigue funcionando.
+ */
+export const LEVEL_THREE_ASSETS = {
+  backgrounds: {
+    bedroom: '/assets/nivel 3 fondos/habitacion_hotel.png',
+    livingRoom: '/assets/nivel 3 fondos/sala_hotel.png',
+    transportStop: '/assets/nivel 3 fondos/parada_transporte.png',
+    viewpoint: '/assets/nivel 3 fondos/mirador.png',
+  },
+  objects: {
+    camera: '/assets/nivel 3 fondos/camara.png',
+  },
+  sprites: {
+    receptionist: LEVEL_TWO_ASSETS.sprites.receptionistHotel,
+  },
+  tourists: {
+    leo: '/assets/characters/tourist_leo.png',
+    emma: '/assets/characters/tourist_ema.png',
+    daniel: '/assets/characters/tourist_daniel.png',
+    sophie: '/assets/characters/tourist_sophie.png',
+    mateo: '/assets/characters/tourist_mateo.png',
+  },
+};
+
+export const LEVEL_FOUR_ASSETS = {
+  backgrounds: {
+    lounge: '/assets/nivel 4 fondo/lounge_hotel.png',
+  },
+  objects: {
+    souvenirPhoto: '/assets/nivel 4 fondo/foto_souvenirs.png',
+  },
+  tourists: {
+    leo: '/assets/characters/tourist_leo.png',
+    emma: '/assets/characters/tourist_ema.png',
+    daniel: '/assets/characters/tourist_daniel.png',
+    sophie: '/assets/characters/tourist_sophie.png',
+    mateo: '/assets/characters/tourist_mateo.png',
+  },
+};
+
+export const LEVEL_FIVE_ASSETS = {
+  backgrounds: {
+    mainSquare: '/assets/nivel 5 fondo/plaza_principal.png',
+    tourismOffice: '/assets/nivel 5 fondo/oficina_turismo.png',
+    exhibition: '/assets/nivel 5 fondo/exposicion.png',
+  },
+  objects: {
+    brochure: '/assets/nivel 5 fondo/folleto.png',
+  },
+  sprites: {
+    consultant: '/assets/nivel 5 fondo/consultora.png',
+  },
+  tourists: {
+    leo: '/assets/characters/tourist_leo.png',
+    emma: '/assets/characters/tourist_ema.png',
+    daniel: '/assets/characters/tourist_daniel.png',
+    sophie: '/assets/characters/tourist_sophie.png',
+    mateo: '/assets/characters/tourist_mateo.png',
+  },
+};
+
+export const LEVEL_SIX_ASSETS = {
+  backgrounds: {
+    trail: '/assets/nivel 6 fondo/sendero.png',
+    restaurant: '/assets/nivel 6 fondo/restaurante.png',
+    citadel: '/assets/nivel 6 fondo/ciudadela.png',
+  },
+  objects: {
+    chullo: '/assets/nivel 6 fondo/chullo.png',
+  },
+  sprites: {
+    waitress: '/assets/nivel 6 fondo/mesera.png',
+  },
+  tourists: {
+    leo: '/assets/characters/tourist_leo.png',
+    emma: '/assets/characters/tourist_ema.png',
+    daniel: '/assets/characters/tourist_daniel.png',
+    sophie: '/assets/characters/tourist_sophie.png',
+    mateo: '/assets/characters/tourist_mateo.png',
+  },
+};

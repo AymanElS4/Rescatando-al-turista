@@ -1,0 +1,393 @@
+{
+  "nivel": {
+    "numero": 5,
+    "titulo": "Inti Raymi en Cusco",
+    "descripcion": "El grupo llega a Cusco durante el Inti Raymi: encuentra el folleto del turista, elige actividades, descubre animales típicos y cuenta sobre tu país."
+  },
+  "ejercicios": [
+    {
+      "orden": 1,
+      "tipo": "BUSCAR_OBJETOS",
+      "enunciado": "Find the tourist's brochure: it is about Inti Raymi, it has colourful costumes on the cover and a picture of the sun.",
+      "instruccion": "Observa los folletos y selecciona el que trata sobre el Inti Raymi, tiene trajes coloridos en la portada y un dibujo del sol.",
+      "idioma": "en",
+      "obligatorio": true,
+      "contenido": {
+        "actividad": "plaza_folleto",
+        "escena": {
+          "titulo": "Plaza principal de Cusco",
+          "fondo_recurso": "level-5/main-square"
+        },
+        "senuelos": [
+          {
+            "nombre": "Folleto sobre otro festival",
+            "x": 0.12,
+            "y": 0.55,
+            "ancho": 0.12,
+            "alto": 0.16,
+            "mensaje_error": "That's not my brochure. Mine is about Inti Raymi.",
+            "recurso_visual": ""
+          },
+          {
+            "nombre": "Folleto sin trajes coloridos",
+            "x": 0.4,
+            "y": 0.66,
+            "ancho": 0.12,
+            "alto": 0.16,
+            "mensaje_error": "This brochure doesn't have colourful costumes on the cover. Mine does.",
+            "recurso_visual": ""
+          },
+          {
+            "nombre": "Folleto sin dibujo del sol",
+            "x": 0.28,
+            "y": 0.4,
+            "ancho": 0.12,
+            "alto": 0.16,
+            "mensaje_error": "No, this isn't it. My brochure has a picture of the sun, let's keep looking…",
+            "recurso_visual": ""
+          }
+        ],
+        "mensajes_error": [
+          "That's not my brochure. Mine is about Inti Raymi.",
+          "This brochure doesn't have colourful costumes on the cover. Mine does.",
+          "No, this isn't it. My brochure has a picture of the sun, let's keep looking…"
+        ]
+      },
+      "objetivo_aprendizaje": "Identificar un objeto por nombre, portada y dibujo (Inti Raymi, colourful costumes, the sun).",
+      "busqueda": {
+        "escena_recurso": "level-5/main-square",
+        "objeto": {
+          "orden": 1,
+          "nombre": "Folleto del Inti Raymi",
+          "pista": "Yes! This is my brochure: Inti Raymi, colourful costumes and the sun! Thank you!",
+          "recurso_visual": "",
+          "x": "0.70000",
+          "y": "0.58000",
+          "ancho": "0.12000",
+          "alto": "0.16000"
+        }
+      }
+    },
+    {
+      "orden": 2,
+      "tipo": "UNIR_CON_LINEAS",
+      "enunciado": "Match each traveller with the activity they would like to do in Cusco.",
+      "instruccion": "Une a cada viajero con la actividad que le gusta.",
+      "idioma": "en",
+      "obligatorio": true,
+      "objetivo_aprendizaje": "Proponer y elegir actividades (Would you like to...? How about...?).",
+      "contenido": {
+        "actividad": "viajeros_actividades",
+        "etiqueta_izquierda": "Viajero",
+        "etiqueta_derecha": "Actividad",
+        "tipo_derecha": "imagen"
+      },
+      "union": {
+        "mezclar_elementos": true,
+        "pares": [
+          {
+            "orden": 1,
+            "izquierda": {
+              "contenido": "Leo",
+              "traduccion": "",
+              "recurso_visual": ""
+            },
+            "derecha": {
+              "contenido": "Go rafting",
+              "traduccion": "",
+              "recurso_visual": ""
+            },
+            "enunciado": "I want to travel down a river in an inflatable boat.",
+            "explicacion_es": "Hmm, I don't think they want to do that activity…"
+          },
+          {
+            "orden": 2,
+            "izquierda": {
+              "contenido": "Emma",
+              "traduccion": "",
+              "recurso_visual": ""
+            },
+            "derecha": {
+              "contenido": "Go hiking",
+              "traduccion": "",
+              "recurso_visual": ""
+            },
+            "enunciado": "I like long walks in the mountains.",
+            "explicacion_es": "Are you sure that's the right activity for them?"
+          },
+          {
+            "orden": 3,
+            "izquierda": {
+              "contenido": "Daniel",
+              "traduccion": "",
+              "recurso_visual": ""
+            },
+            "derecha": {
+              "contenido": "Attend a show",
+              "traduccion": "",
+              "recurso_visual": ""
+            },
+            "enunciado": "I want to see a performance with music and colourful costumes.",
+            "explicacion_es": "Hmm, I don't think they want to do that activity…"
+          },
+          {
+            "orden": 4,
+            "izquierda": {
+              "contenido": "Sophie",
+              "traduccion": "",
+              "recurso_visual": ""
+            },
+            "derecha": {
+              "contenido": "Go on a horse ride",
+              "traduccion": "",
+              "recurso_visual": ""
+            },
+            "enunciado": "I love animals. I'd like to travel on horseback.",
+            "explicacion_es": "Are you sure that's the right activity for them?"
+          },
+          {
+            "orden": 5,
+            "izquierda": {
+              "contenido": "Mateo",
+              "traduccion": "",
+              "recurso_visual": ""
+            },
+            "derecha": {
+              "contenido": "Do a zip line",
+              "traduccion": "",
+              "recurso_visual": ""
+            },
+            "enunciado": "I'm adventurous! I want to travel along a suspended cable!",
+            "explicacion_es": "Hmm, I don't think they want to do that activity…"
+          }
+        ]
+      }
+    },
+    {
+      "orden": 3,
+      "tipo": "SOPA_DE_LETRAS",
+      "enunciado": "Find the typical animals of Peru mentioned by the travellers.",
+      "instruccion": "Encuentra en la sopa de letras los animales típicos del Perú.",
+      "idioma": "en",
+      "obligatorio": true,
+      "objetivo_aprendizaje": "Vocabulario de animales típicos del Perú.",
+      "contenido": {
+        "actividad": "animales_sopa",
+        "etiquetas": {
+          "VICUNA": "vicuña",
+          "SEALION": "sea lion",
+          "GUINEAPIG": "guinea pig"
+        }
+      },
+      "sopa": {
+        "filas": 12,
+        "columnas": 12,
+        "semilla": "animales_sopa",
+        "palabras": [
+          {
+            "palabra": "LLAMA",
+            "traduccion": "Llama",
+            "pista": "Tiene mucha lana.",
+            "recurso_visual": ""
+          },
+          {
+            "palabra": "ALPACA",
+            "traduccion": "Alpaca",
+            "pista": "Tiene mucha lana, igual que la llama.",
+            "recurso_visual": ""
+          },
+          {
+            "palabra": "VICUNA",
+            "traduccion": "Vicuña",
+            "pista": "Animal salvaje que vive en los Andes.",
+            "recurso_visual": ""
+          },
+          {
+            "palabra": "PELICAN",
+            "traduccion": "Pelícano",
+            "pista": "Atrapa peces con su gran pico.",
+            "recurso_visual": ""
+          },
+          {
+            "palabra": "SEALION",
+            "traduccion": "Lobo marino",
+            "pista": "Se ve cerca de la costa.",
+            "recurso_visual": ""
+          },
+          {
+            "palabra": "TOUCAN",
+            "traduccion": "Tucán",
+            "pista": "Ave tropical de pico muy colorido.",
+            "recurso_visual": ""
+          },
+          {
+            "palabra": "GUINEAPIG",
+            "traduccion": "Cuy",
+            "pista": "No tiene cola; en Perú también se llama cuy.",
+            "recurso_visual": ""
+          }
+        ]
+      }
+    },
+    {
+      "orden": 4,
+      "tipo": "SELECCION",
+      "enunciado": "Excuse me, where is your country?",
+      "instruccion": "Escucha al turista y elige la respuesta correcta como guía: Excuse me, where is your country?",
+      "idioma": "en",
+      "obligatorio": true,
+      "contenido": {
+        "actividad": "plaza_speaking",
+        "viajero": "Leo",
+        "pregunta": "Excuse me, where is your country?",
+        "indicacion": "Dile a Leo dónde queda tu país.",
+        "pregunta_es": "Disculpe, ¿dónde queda su país?"
+      },
+      "opciones": [
+        {
+          "texto": "It are in South America.",
+          "es_correcta": false,
+          "explicacion_es": "Tiene un error gramatical: con 'it' se usa 'is' ('It's')."
+        },
+        {
+          "texto": "It's in South America.",
+          "es_correcta": true,
+          "explicacion_es": "¡Correcto! Es la respuesta natural y bien formada a la pregunta del turista."
+        },
+        {
+          "texto": "It's a big town with a market.",
+          "es_correcta": false,
+          "explicacion_es": "No responde a lo que pregunta el turista: el turista pregunta dónde queda tu país, no cómo es un pueblo."
+        }
+      ]
+    },
+    {
+      "orden": 5,
+      "tipo": "SELECCION",
+      "enunciado": "And what language do you speak?",
+      "instruccion": "Escucha al turista y elige la respuesta correcta como guía: And what language do you speak?",
+      "idioma": "en",
+      "obligatorio": true,
+      "contenido": {
+        "actividad": "plaza_speaking",
+        "viajero": "Emma",
+        "pregunta": "And what language do you speak?",
+        "indicacion": "Cuéntale a Emma qué idiomas se hablan.",
+        "pregunta_es": "¿Y qué idioma habla usted?"
+      },
+      "opciones": [
+        {
+          "texto": "We speaks Spanish, but Quechua are a native language, too.",
+          "es_correcta": false,
+          "explicacion_es": "Tiene un error gramatical: 'we speak' y 'Quechua is'."
+        },
+        {
+          "texto": "We eat rice and chicken every Sunday.",
+          "es_correcta": false,
+          "explicacion_es": "No responde a lo que pregunta el turista: habla de comida, no de idiomas."
+        },
+        {
+          "texto": "We speak Spanish, but Quechua is a native language, too.",
+          "es_correcta": true,
+          "explicacion_es": "¡Correcto! Es la respuesta natural y bien formada a la pregunta del turista."
+        }
+      ]
+    },
+    {
+      "orden": 6,
+      "tipo": "SELECCION",
+      "enunciado": "Are there any natural wonders in your country?",
+      "instruccion": "Escucha al turista y elige la respuesta correcta como guía: Are there any natural wonders in your country?",
+      "idioma": "en",
+      "obligatorio": true,
+      "contenido": {
+        "actividad": "plaza_speaking",
+        "viajero": "Daniel",
+        "pregunta": "Are there any natural wonders in your country?",
+        "indicacion": "Responde a Daniel sobre las maravillas naturales.",
+        "pregunta_es": "¿Hay maravillas naturales en su país?"
+      },
+      "opciones": [
+        {
+          "texto": "Yes, there are! Machu Picchu is a world wonder and Colca Canyon is a natural wonder.",
+          "es_correcta": true,
+          "explicacion_es": "¡Correcto! Es la respuesta natural y bien formada a la pregunta del turista."
+        },
+        {
+          "texto": "Yes, there is! Machu Picchu are a world wonder and Colca Canyon is a natural wonder.",
+          "es_correcta": false,
+          "explicacion_es": "Tiene un error gramatical: 'there are' (plural) y 'Machu Picchu is'."
+        },
+        {
+          "texto": "Yes, there are! I had breakfast at seven o'clock.",
+          "es_correcta": false,
+          "explicacion_es": "No responde a lo que pregunta el turista: no menciona ninguna maravilla natural."
+        }
+      ]
+    },
+    {
+      "orden": 7,
+      "tipo": "SELECCION",
+      "enunciado": "What festival is celebrated in Cusco?",
+      "instruccion": "Escucha al turista y elige la respuesta correcta como guía: What festival is celebrated in Cusco?",
+      "idioma": "en",
+      "obligatorio": true,
+      "contenido": {
+        "actividad": "plaza_speaking",
+        "viajero": "Sophie",
+        "pregunta": "What festival is celebrated in Cusco?",
+        "indicacion": "Dile a Sophie qué festival se celebra en Cusco.",
+        "pregunta_es": "¿Qué festival se celebra en Cusco?"
+      },
+      "opciones": [
+        {
+          "texto": "It calls Inti Raymi. It take place on 24 June.",
+          "es_correcta": false,
+          "explicacion_es": "Tiene un error gramatical: debe ser 'It's called' y 'It takes place'."
+        },
+        {
+          "texto": "It's called Inti Raymi. It takes place on 24 June.",
+          "es_correcta": true,
+          "explicacion_es": "¡Correcto! Es la respuesta natural y bien formada a la pregunta del turista."
+        },
+        {
+          "texto": "It's called Carnival. It takes place in February.",
+          "es_correcta": false,
+          "explicacion_es": "No responde a lo que pregunta el turista: el festival famoso de Cusco en junio es el Inti Raymi."
+        }
+      ]
+    },
+    {
+      "orden": 8,
+      "tipo": "SELECCION",
+      "enunciado": "And what's your job?",
+      "instruccion": "Escucha al turista y elige la respuesta correcta como guía: And what's your job?",
+      "idioma": "en",
+      "obligatorio": true,
+      "contenido": {
+        "actividad": "plaza_speaking",
+        "viajero": "Mateo",
+        "pregunta": "And what's your job?",
+        "indicacion": "Cuéntale a Mateo cuál es tu trabajo.",
+        "pregunta_es": "¿Y cuál es su trabajo?"
+      },
+      "opciones": [
+        {
+          "texto": "I'm tour guide. I guides tourists and gives information about places.",
+          "es_correcta": false,
+          "explicacion_es": "Tiene un error gramatical: falta 'a' ('a tour guide') y con I se usa 'guide' y 'give'."
+        },
+        {
+          "texto": "I'm a student. I study English at school.",
+          "es_correcta": false,
+          "explicacion_es": "No responde a lo que pregunta el turista: tú eres el guía turístico, no un estudiante."
+        },
+        {
+          "texto": "I'm a tour guide. I guide tourists and give information about places.",
+          "es_correcta": true,
+          "explicacion_es": "¡Correcto! Es la respuesta natural y bien formada a la pregunta del turista."
+        }
+      ]
+    }
+  ]
+}

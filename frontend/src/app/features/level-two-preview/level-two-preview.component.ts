@@ -2,9 +2,9 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { GameApiService } from '../../services/game-api.service';
 import { LevelTwoPassportModalComponent } from '../../activities/level-two/level-two-passport.component';
-import { LevelTwoTravelersMatchingModalComponent } from '../../activities/level-two/level-two-travelers-matching.component';
-import { LevelTwoWordSearchModalComponent } from '../../activities/level-two/level-two-word-search.component';
-import { LevelTwoSpeakingModalComponent } from '../../activities/level-two/level-two-speaking.component';
+import { LevelTwoTravelersMatchingModalComponent } from '../../activities/sentence-matching/nivel-2/level-two-travelers-matching.component';
+import { LevelTwoWordSearchModalComponent } from '../../activities/word-search/nivel-2/level-two-word-search.component';
+import { LevelTwoSpeakingModalComponent } from '../../activities/speaking/nivel-2/level-two-speaking.component';
 
 type PreviewActivity = 'none' | 'passport' | 'travelers' | 'word_search' | 'speaking';
 

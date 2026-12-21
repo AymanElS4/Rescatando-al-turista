@@ -22,6 +22,12 @@ import { ModuleCompleteModalComponent } from "../../activities/module-complete/m
 import { HistoryModalComponent } from "../../layout/history-modal/history-modal.component";
 import { LevelTwoSequenceComponent } from "../../activities/level-two/level-two-sequence.component";
 import { LevelTwoScene } from "../../game/scenes/level-two.scene";
+import { LevelHubSequenceComponent } from "../../activities/shared/level-hub-sequence.component";
+import { LevelHubScene } from "../../game/scenes/shared/level-hub.scene";
+import { LevelThreeScene } from "../../game/scenes/level-three/level-three.scene";
+import { LevelFourScene } from "../../game/scenes/level-four/level-four.scene";
+import { LevelFiveScene } from "../../game/scenes/level-five/level-five.scene";
+import { LevelSixScene } from "../../game/scenes/level-six/level-six.scene";
 
 type DirectionKey = "up" | "down" | "left" | "right";
 
@@ -39,6 +45,7 @@ type DirectionKey = "up" | "down" | "left" | "right";
     ModuleCompleteModalComponent,
     HistoryModalComponent,
     LevelTwoSequenceComponent,
+    LevelHubSequenceComponent,
   ],
   templateUrl: "./game.html",
   styleUrl: "./game.scss",
@@ -58,11 +65,15 @@ export class PhaserGameComponent implements AfterViewInit, OnDestroy {
   private game?: Phaser.Game;
   private airportScene?: AirportScene;
   private levelTwoScene?: LevelTwoScene;
+  /** Escenas de los niveles 3-6 (comparten la misma lógica en LevelHubScene). */
+  private hubScenes: LevelHubScene[] = [];
 
   protected readonly inAirportGameplay = this.questService.inAirportGameplay;
   protected readonly nearbyInteractTarget = this.questService.nearbyInteractTarget;
   protected readonly activeActivityModal = this.questService.activeActivityModal;
   protected readonly levelTwoStartActivity = this.questService.levelTwoStartActivity;
+  protected readonly levelHubLevel = this.questService.levelHubLevel;
+  protected readonly levelHubStartActivity = this.questService.levelHubStartActivity;
   protected readonly isAnyModalOpen = computed(
     () =>
       this.questService.activeDialogueNpcId() !== null ||
@@ -113,6 +124,7 @@ export class PhaserGameComponent implements AfterViewInit, OnDestroy {
     if (this.levelTwoScene) {
       this.levelTwoScene.virtualInput[dir] = active;
     }
+    this.hubScenes.forEach((scene) => (scene.virtualInput[dir] = active));
   }
 
   releaseAllDirections(): void {
@@ -124,6 +136,7 @@ export class PhaserGameComponent implements AfterViewInit, OnDestroy {
       if (this.levelTwoScene) {
         this.levelTwoScene.virtualInput[dir] = false;
       }
+      this.hubScenes.forEach((scene) => (scene.virtualInput[dir] = false));
     });
   }
 
@@ -131,6 +144,11 @@ export class PhaserGameComponent implements AfterViewInit, OnDestroy {
     event?.preventDefault();
     if (this.game?.scene?.isActive?.('LevelTwoScene')) {
       this.levelTwoScene?.triggerMobileInteract();
+      return;
+    }
+    const activeHub = this.hubScenes.find((scene) => this.game?.scene?.isActive?.(scene.scene.key));
+    if (activeHub) {
+      activeHub.triggerMobileInteract();
       return;
     }
     this.airportScene?.triggerMobileInteract();
@@ -169,6 +187,12 @@ export class PhaserGameComponent implements AfterViewInit, OnDestroy {
       this.gameApi,
       this.playerService,
     );
+    this.hubScenes = [
+      new LevelThreeScene(this.questService, this.gameService, this.gameApi, this.playerService),
+      new LevelFourScene(this.questService, this.gameService, this.gameApi, this.playerService),
+      new LevelFiveScene(this.questService, this.gameService, this.gameApi, this.playerService),
+      new LevelSixScene(this.questService, this.gameService, this.gameApi, this.playerService),
+    ];
     this.game = new Phaser.Game({
       type: Phaser.AUTO,
       width: 960,
@@ -196,6 +220,7 @@ export class PhaserGameComponent implements AfterViewInit, OnDestroy {
         LoadingScene,
         this.airportScene,
         this.levelTwoScene,
+        ...this.hubScenes,
       ],
     });
     this.game.events.once("ready", () => this.applyAudioSettings());
@@ -219,6 +244,10 @@ export class PhaserGameComponent implements AfterViewInit, OnDestroy {
   }
 
   protected closeLevelTwoSequence(): void {
+    this.questService.activeActivityModal.set('none');
+  }
+
+  protected closeLevelHubSequence(): void {
     this.questService.activeActivityModal.set('none');
   }
 }

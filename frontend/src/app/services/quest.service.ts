@@ -7,6 +7,8 @@ export interface LevelTwoOverlayDialogue {
   allowSkip?: boolean;
   finishLabel?: string;
   stage?: LevelTwoStage;
+  /** Etapa (fondo/NPCs) para los niveles 3-6; se interpreta por cada escena. */
+  hubStage?: string;
   cameraShot?: CameraShot;
   onComplete?: () => void;
 }
@@ -22,12 +24,16 @@ export type ActivityModalType =
   | 'listening_speaking_cusco'
   | 'level_two_activities'
   | 'level_two_complete'
+  | 'level_hub_activities'
+  | 'level_hub_complete'
   | 'module_complete';
 
 export type AirportZone = 'interior' | 'exterior_doors' | 'exterior_taxi';
 export type CameraShot = 'general' | 'medium';
 export type LevelTwoActivityStart = 'passport' | 'travelers' | 'word_search' | 'speaking';
 export type LevelTwoStage = 'reception' | 'group';
+export type LevelHubLevel = 3 | 4 | 5 | 6;
+export type LevelHubActivity = 'search' | 'matching' | 'word_search' | 'speaking';
 
 const INITIAL_QUEST: Quest = {
   id: 'rescue_johns_bag',
@@ -112,6 +118,15 @@ export class QuestService {
   public pendingLevelTwoSelectReturn = signal<boolean>(false);
   public pendingLevelTwoReplay = signal<boolean>(false);
 
+  // Niveles 3-6 (escena base compartida "level hub")
+  public levelHubLevel = signal<LevelHubLevel>(3);
+  public levelHubStartActivity = signal<LevelHubActivity>('matching');
+  public levelHubStage = signal<string>('');
+  public levelHubSearchActive = signal<boolean>(false);
+  public levelHubSearchFound = signal<boolean>(false);
+  public pendingLevelHubSelectReturn = signal<boolean>(false);
+  public pendingLevelHubReplay = signal<boolean>(false);
+
   // Airport Level 1 Zone & Camera State
   public airportZone = signal<AirportZone>('interior');
   public cameraShot = signal<CameraShot>('general');
@@ -127,7 +142,7 @@ export class QuestService {
     effect(() => {
       try {
         localStorage.setItem('rpg_quest', JSON.stringify(this.quest()));
-      } catch {}
+      } catch { }
     });
   }
 
@@ -175,6 +190,22 @@ export class QuestService {
     this.pendingLevelTwoReplay.set(false);
   }
 
+  public requestLevelHubSelectReturn(): void {
+    this.pendingLevelHubSelectReturn.set(true);
+  }
+
+  public clearLevelHubSelectReturn(): void {
+    this.pendingLevelHubSelectReturn.set(false);
+  }
+
+  public requestLevelHubReplay(): void {
+    this.pendingLevelHubReplay.set(true);
+  }
+
+  public clearLevelHubReplay(): void {
+    this.pendingLevelHubReplay.set(false);
+  }
+
   private loadQuest(): Quest {
     try {
       const saved = localStorage.getItem('rpg_quest');
@@ -184,7 +215,7 @@ export class QuestService {
           return parsed;
         }
       }
-    } catch {}
+    } catch { }
     return INITIAL_QUEST;
   }
 
@@ -203,7 +234,7 @@ export class QuestService {
     this.taxiParked.set(false);
     try {
       localStorage.removeItem('rpg_quest');
-    } catch {}
+    } catch { }
   }
 
   public replaySuitcaseActivity(): void {
@@ -225,6 +256,18 @@ export class QuestService {
   public resetLevelTwoPassportState(completed: boolean = false): void {
     this.hasFoundLevelTwoPassport.set(completed);
     this.levelTwoPassportsVisible.set(false);
+  }
+
+  public startLevelHubSearch(): void {
+    this.levelHubSearchFound.set(false);
+    this.levelHubSearchActive.set(true);
+    this.levelTwoCameraShot.set('general');
+    this.activeActivityModal.set('none');
+  }
+
+  public resetLevelHubSearchState(completed: boolean = false): void {
+    this.levelHubSearchFound.set(completed);
+    this.levelHubSearchActive.set(false);
   }
 
   public openDialogue(npcId: string, nodeId?: string): void {
@@ -265,6 +308,9 @@ export class QuestService {
     this.activeDialogueNodeId.set(null);
     if (config.stage) {
       this.levelTwoStage.set(config.stage);
+    }
+    if (config.hubStage) {
+      this.levelHubStage.set(config.hubStage);
     }
     if (config.cameraShot) {
       this.levelTwoCameraShot.set(config.cameraShot);

@@ -1,0 +1,556 @@
+{
+  "nivel": {
+    "numero": 6,
+    "titulo": "Machu Picchu",
+    "descripcion": "En Machu Picchu, encuentra el chullo del turista, aprende vocabulario de comida en el restaurante y cierra la aventura contando el itinerario y tus favoritos."
+  },
+  "ejercicios": [
+    {
+      "orden": 1,
+      "tipo": "BUSCAR_OBJETOS",
+      "enunciado": "Find the tourist's chullo: it is made of alpaca wool, it looks traditional and it has a red pom-pom.",
+      "instruccion": "Busca en el sendero el chullo de lana de alpaca, de aspecto tradicional y con pompón rojo.",
+      "idioma": "en",
+      "obligatorio": true,
+      "contenido": {
+        "actividad": "sendero_chullo",
+        "escena": {
+          "titulo": "Sendero de Machu Picchu",
+          "fondo_recurso": "level-6/foggy-trail"
+        },
+        "senuelos": [
+          {
+            "nombre": "Chullo sin pompón rojo",
+            "x": 0.12,
+            "y": 0.58,
+            "ancho": 0.1,
+            "alto": 0.12,
+            "mensaje_error": "That's not it. My chullo has a red pom-pom on top…",
+            "recurso_visual": ""
+          },
+          {
+            "nombre": "Chullo de algodón",
+            "x": 0.74,
+            "y": 0.5,
+            "ancho": 0.1,
+            "alto": 0.12,
+            "mensaje_error": "No, this isn't mine. It's made of cotton, not alpaca wool.",
+            "recurso_visual": ""
+          },
+          {
+            "nombre": "Gorro moderno",
+            "x": 0.3,
+            "y": 0.34,
+            "ancho": 0.1,
+            "alto": 0.12,
+            "mensaje_error": "That isn't my chullo. It doesn't look traditional, let's keep searching…",
+            "recurso_visual": ""
+          }
+        ],
+        "mensajes_error": [
+          "That's not it. My chullo has a red pom-pom on top…",
+          "No, this isn't mine. It's made of cotton, not alpaca wool.",
+          "That isn't my chullo. It doesn't look traditional, let's keep searching…"
+        ]
+      },
+      "objetivo_aprendizaje": "Describir un objeto por material y aspecto (made of alpaca wool, traditional).",
+      "busqueda": {
+        "escena_recurso": "level-6/foggy-trail",
+        "objeto": {
+          "orden": 1,
+          "nombre": "Chullo del turista",
+          "pista": "Yes! That's my chullo! It's made of alpaca wool and it looks traditional! Thank you!",
+          "recurso_visual": "",
+          "x": "0.46000",
+          "y": "0.60000",
+          "ancho": "0.10000",
+          "alto": "0.12000"
+        }
+      }
+    },
+    {
+      "orden": 2,
+      "tipo": "SOPA_DE_LETRAS",
+      "enunciado": "Find the food vocabulary mentioned by the travellers.",
+      "instruccion": "Encuentra en la sopa de letras el vocabulario de comida.",
+      "idioma": "en",
+      "obligatorio": true,
+      "objetivo_aprendizaje": "Vocabulario de comida y pedidos en un restaurante.",
+      "contenido": {
+        "actividad": "comida_sopa",
+        "etiquetas": {
+          "ICECREAM": "ice cream",
+          "BAKEDPOTATOES": "baked potatoes"
+        }
+      },
+      "sopa": {
+        "filas": 14,
+        "columnas": 14,
+        "semilla": "comida_sopa",
+        "palabras": [
+          {
+            "palabra": "GRILLED",
+            "traduccion": "A la parrilla",
+            "pista": "Leo pide atún ... (grilled tuna).",
+            "recurso_visual": ""
+          },
+          {
+            "palabra": "SPICY",
+            "traduccion": "Picante",
+            "pista": "Emma pide una sopa ... .",
+            "recurso_visual": ""
+          },
+          {
+            "palabra": "FRESH",
+            "traduccion": "Fresco",
+            "pista": "Daniel pregunta si el pescado es ... .",
+            "recurso_visual": ""
+          },
+          {
+            "palabra": "SWEET",
+            "traduccion": "Dulce",
+            "pista": "Sophie pide un postre ... .",
+            "recurso_visual": ""
+          },
+          {
+            "palabra": "ICECREAM",
+            "traduccion": "Helado",
+            "pista": "Postre dulce y frío.",
+            "recurso_visual": ""
+          },
+          {
+            "palabra": "BAKEDPOTATOES",
+            "traduccion": "Papas al horno",
+            "pista": "Mateo pide el plato típico con ... .",
+            "recurso_visual": ""
+          }
+        ]
+      }
+    },
+    {
+      "orden": 3,
+      "tipo": "UNIR_CON_LINEAS",
+      "enunciado": "Match each traveller with the right dish.",
+      "instruccion": "Une a cada viajero con el plato correcto.",
+      "idioma": "en",
+      "obligatorio": true,
+      "objetivo_aprendizaje": "Relacionar descripciones de comida con platos.",
+      "contenido": {
+        "actividad": "viajeros_platos",
+        "etiqueta_izquierda": "Viajero",
+        "etiqueta_derecha": "Plato",
+        "tipo_derecha": "imagen"
+      },
+      "union": {
+        "mezclar_elementos": true,
+        "pares": [
+          {
+            "orden": 1,
+            "izquierda": {
+              "contenido": "Leo",
+              "traduccion": "",
+              "recurso_visual": ""
+            },
+            "derecha": {
+              "contenido": "Grilled tuna",
+              "traduccion": "",
+              "recurso_visual": ""
+            },
+            "enunciado": "I'm hungry! I want something grilled.",
+            "explicacion_es": "Hmm, that's not the right dish for them. Let's try again."
+          },
+          {
+            "orden": 2,
+            "izquierda": {
+              "contenido": "Emma",
+              "traduccion": "",
+              "recurso_visual": ""
+            },
+            "derecha": {
+              "contenido": "Spicy soup",
+              "traduccion": "",
+              "recurso_visual": ""
+            },
+            "enunciado": "I love hot and spicy food!",
+            "explicacion_es": "That doesn't match their order. Think again!"
+          },
+          {
+            "orden": 3,
+            "izquierda": {
+              "contenido": "Daniel",
+              "traduccion": "",
+              "recurso_visual": ""
+            },
+            "derecha": {
+              "contenido": "Fresh fish",
+              "traduccion": "",
+              "recurso_visual": ""
+            },
+            "enunciado": "I want something fresh from the lake.",
+            "explicacion_es": "Hmm, that's not the right dish for them. Let's try again."
+          },
+          {
+            "orden": 4,
+            "izquierda": {
+              "contenido": "Sophie",
+              "traduccion": "",
+              "recurso_visual": ""
+            },
+            "derecha": {
+              "contenido": "Ice cream",
+              "traduccion": "",
+              "recurso_visual": ""
+            },
+            "enunciado": "I want something sweet and cold.",
+            "explicacion_es": "That doesn't match their order. Think again!"
+          },
+          {
+            "orden": 5,
+            "izquierda": {
+              "contenido": "Mateo",
+              "traduccion": "",
+              "recurso_visual": ""
+            },
+            "derecha": {
+              "contenido": "Baked potatoes",
+              "traduccion": "",
+              "recurso_visual": ""
+            },
+            "enunciado": "I want a typical dish with potatoes.",
+            "explicacion_es": "Hmm, that's not the right dish for them. Let's try again."
+          }
+        ]
+      }
+    },
+    {
+      "orden": 4,
+      "tipo": "SELECCION",
+      "enunciado": "What are we visiting first?",
+      "instruccion": "Escucha al turista y elige la respuesta correcta como guía: What are we visiting first?",
+      "idioma": "en",
+      "obligatorio": true,
+      "contenido": {
+        "actividad": "ciudadela_speaking",
+        "viajero": "Turista",
+        "pregunta": "What are we visiting first?",
+        "indicacion": "Parte 1 - Itinerario: cuenta cuál es la primera visita.",
+        "parte": 1,
+        "pregunta_es": "¿Qué vamos a visitar primero?"
+      },
+      "opciones": [
+        {
+          "texto": "First, we're visiting the ruins of the old palace.",
+          "es_correcta": true,
+          "explicacion_es": "¡Correcto! Es la respuesta natural y bien formada a la pregunta del turista."
+        },
+        {
+          "texto": "First, we visiting the ruins of the old palace.",
+          "es_correcta": false,
+          "explicacion_es": "Tiene un error gramatical: falta el verbo 'are': 'we're visiting'."
+        },
+        {
+          "texto": "The van will pick you up at six o'clock.",
+          "es_correcta": false,
+          "explicacion_es": "No responde a lo que pregunta el turista: habla de la hora de recogida, no de la primera visita."
+        }
+      ]
+    },
+    {
+      "orden": 5,
+      "tipo": "SELECCION",
+      "enunciado": "What else does the tour include?",
+      "instruccion": "Escucha al turista y elige la respuesta correcta como guía: What else does the tour include?",
+      "idioma": "en",
+      "obligatorio": true,
+      "contenido": {
+        "actividad": "ciudadela_speaking",
+        "viajero": "Turista",
+        "pregunta": "What else does the tour include?",
+        "indicacion": "Parte 1 - Itinerario: explica qué incluye el tour.",
+        "parte": 1,
+        "pregunta_es": "¿Qué más incluye el tour?"
+      },
+      "opciones": [
+        {
+          "texto": "The tour is include lunch and a visit to the craft market.",
+          "es_correcta": false,
+          "explicacion_es": "Tiene un error gramatical: se dice 'The tour includes', sin 'is'."
+        },
+        {
+          "texto": "The tour includes lunch and a visit to the craft market.",
+          "es_correcta": true,
+          "explicacion_es": "¡Correcto! Es la respuesta natural y bien formada a la pregunta del turista."
+        },
+        {
+          "texto": "It's very sunny in Machu Picchu today.",
+          "es_correcta": false,
+          "explicacion_es": "No responde a lo que pregunta el turista: habla del clima, no de lo que incluye el tour."
+        }
+      ]
+    },
+    {
+      "orden": 6,
+      "tipo": "SELECCION",
+      "enunciado": "What time will the van pick us up?",
+      "instruccion": "Escucha al turista y elige la respuesta correcta como guía: What time will the van pick us up?",
+      "idioma": "en",
+      "obligatorio": true,
+      "contenido": {
+        "actividad": "ciudadela_speaking",
+        "viajero": "Turista",
+        "pregunta": "What time will the van pick us up?",
+        "indicacion": "Parte 1 - Itinerario: di a qué hora los recogerán.",
+        "parte": 1,
+        "pregunta_es": "¿A qué hora nos recogerá la camioneta?"
+      },
+      "opciones": [
+        {
+          "texto": "The van will picks you up at six o'clock.",
+          "es_correcta": false,
+          "explicacion_es": "Tiene un error gramatical: después de 'will' el verbo va sin 's': 'will pick'."
+        },
+        {
+          "texto": "The van will pick you up in the city centre.",
+          "es_correcta": false,
+          "explicacion_es": "No responde a lo que pregunta el turista: 'What time' pregunta la hora, no el lugar."
+        },
+        {
+          "texto": "The van will pick you up at six o'clock.",
+          "es_correcta": true,
+          "explicacion_es": "¡Correcto! Es la respuesta natural y bien formada a la pregunta del turista."
+        }
+      ]
+    },
+    {
+      "orden": 7,
+      "tipo": "SELECCION",
+      "enunciado": "What kind of tour is this?",
+      "instruccion": "Escucha al turista y elige la respuesta correcta como guía: What kind of tour is this?",
+      "idioma": "en",
+      "obligatorio": true,
+      "contenido": {
+        "actividad": "ciudadela_speaking",
+        "viajero": "Turista",
+        "pregunta": "What kind of tour is this?",
+        "indicacion": "Parte 1 - Itinerario: describe la duración del tour.",
+        "parte": 1,
+        "pregunta_es": "¿Qué tipo de tour es este?"
+      },
+      "opciones": [
+        {
+          "texto": "It's a full-day sightseeing tour.",
+          "es_correcta": true,
+          "explicacion_es": "¡Correcto! Es la respuesta natural y bien formada a la pregunta del turista."
+        },
+        {
+          "texto": "It's a sightseeing full-day tours.",
+          "es_correcta": false,
+          "explicacion_es": "Tiene un error gramatical: el orden correcto es 'a full-day sightseeing tour' (singular)."
+        },
+        {
+          "texto": "It's six o'clock in the morning.",
+          "es_correcta": false,
+          "explicacion_es": "No responde a lo que pregunta el turista: 'What kind' pregunta el tipo de tour, no la hora."
+        }
+      ]
+    },
+    {
+      "orden": 8,
+      "tipo": "SELECCION",
+      "enunciado": "Is everything included in the price?",
+      "instruccion": "Escucha al turista y elige la respuesta correcta como guía: Is everything included in the price?",
+      "idioma": "en",
+      "obligatorio": true,
+      "contenido": {
+        "actividad": "ciudadela_speaking",
+        "viajero": "Turista",
+        "pregunta": "Is everything included in the price?",
+        "indicacion": "Parte 1 - Itinerario: aclara qué está incluido y qué no.",
+        "parte": 1,
+        "pregunta_es": "¿Todo está incluido en el precio?"
+      },
+      "opciones": [
+        {
+          "texto": "Breakfast is include, but the tip not included.",
+          "es_correcta": false,
+          "explicacion_es": "Tiene un error gramatical: 'is included' y 'the tip is not included'."
+        },
+        {
+          "texto": "Breakfast is included, but the tip is not included.",
+          "es_correcta": true,
+          "explicacion_es": "¡Correcto! Es la respuesta natural y bien formada a la pregunta del turista."
+        },
+        {
+          "texto": "It's a full-day sightseeing tour.",
+          "es_correcta": false,
+          "explicacion_es": "No responde a lo que pregunta el turista: describe el tour pero no dice qué está incluido."
+        }
+      ]
+    },
+    {
+      "orden": 9,
+      "tipo": "SELECCION",
+      "enunciado": "What's your favourite season in Peru, and why?",
+      "instruccion": "Escucha al turista y elige la respuesta correcta como guía: What's your favourite season in Peru, and why?",
+      "idioma": "en",
+      "obligatorio": true,
+      "contenido": {
+        "actividad": "ciudadela_speaking",
+        "viajero": "Turista",
+        "pregunta": "What's your favourite season in Peru, and why?",
+        "indicacion": "Parte 2 - Favoritos: cuenta cuál es tu estación favorita y por qué.",
+        "parte": 2,
+        "pregunta_es": "¿Cuál es tu estación favorita en Perú y por qué?"
+      },
+      "opciones": [
+        {
+          "texto": "My favourite season is autumn because it sunny and the sky clear.",
+          "es_correcta": false,
+          "explicacion_es": "Tiene un error gramatical: faltan los verbos 'is': 'it's sunny' y 'the sky is clear'."
+        },
+        {
+          "texto": "My favourite food is ceviche because it's fresh.",
+          "es_correcta": false,
+          "explicacion_es": "No responde a lo que pregunta el turista: habla de comida, no de estaciones."
+        },
+        {
+          "texto": "My favourite season is autumn because it's sunny and the sky is clear.",
+          "es_correcta": true,
+          "explicacion_es": "¡Correcto! Es la respuesta natural y bien formada a la pregunta del turista."
+        }
+      ]
+    },
+    {
+      "orden": 10,
+      "tipo": "SELECCION",
+      "enunciado": "What do people usually do on sunny days?",
+      "instruccion": "Escucha al turista y elige la respuesta correcta como guía: What do people usually do on sunny days?",
+      "idioma": "en",
+      "obligatorio": true,
+      "contenido": {
+        "actividad": "ciudadela_speaking",
+        "viajero": "Turista",
+        "pregunta": "What do people usually do on sunny days?",
+        "indicacion": "Parte 2 - Favoritos: cuenta qué hace la gente en días soleados.",
+        "parte": 2,
+        "pregunta_es": "¿Qué suele hacer la gente en días soleados?"
+      },
+      "opciones": [
+        {
+          "texto": "People usually have a picnic by the river on sunny days.",
+          "es_correcta": true,
+          "explicacion_es": "¡Correcto! Es la respuesta natural y bien formada a la pregunta del turista."
+        },
+        {
+          "texto": "People usually has a picnic by the river on sunny days.",
+          "es_correcta": false,
+          "explicacion_es": "Tiene un error gramatical: 'people' es plural: 'have'."
+        },
+        {
+          "texto": "It's sunny and the sky is clear today.",
+          "es_correcta": false,
+          "explicacion_es": "No responde a lo que pregunta el turista: describe el clima, no lo que hace la gente."
+        }
+      ]
+    },
+    {
+      "orden": 11,
+      "tipo": "SELECCION",
+      "enunciado": "What's your favourite place in Peru?",
+      "instruccion": "Escucha al turista y elige la respuesta correcta como guía: What's your favourite place in Peru?",
+      "idioma": "en",
+      "obligatorio": true,
+      "contenido": {
+        "actividad": "ciudadela_speaking",
+        "viajero": "Turista",
+        "pregunta": "What's your favourite place in Peru?",
+        "indicacion": "Parte 2 - Favoritos: di cuál es tu lugar favorito.",
+        "parte": 2,
+        "pregunta_es": "¿Cuál es tu lugar favorito en Perú?"
+      },
+      "opciones": [
+        {
+          "texto": "My favourite place are Machu Picchu. It's one of the highest and most peaceful place in Peru.",
+          "es_correcta": false,
+          "explicacion_es": "Tiene un error gramatical: 'place is' y 'places' en plural después de 'one of'."
+        },
+        {
+          "texto": "My favourite place is Machu Picchu. It's one of the highest and most peaceful places in Peru.",
+          "es_correcta": true,
+          "explicacion_es": "¡Correcto! Es la respuesta natural y bien formada a la pregunta del turista."
+        },
+        {
+          "texto": "My favourite season is autumn because it's sunny.",
+          "es_correcta": false,
+          "explicacion_es": "No responde a lo que pregunta el turista: habla de estaciones, no de lugares."
+        }
+      ]
+    },
+    {
+      "orden": 12,
+      "tipo": "SELECCION",
+      "enunciado": "What happens on special occasions?",
+      "instruccion": "Escucha al turista y elige la respuesta correcta como guía: What happens on special occasions?",
+      "idioma": "en",
+      "obligatorio": true,
+      "contenido": {
+        "actividad": "ciudadela_speaking",
+        "viajero": "Turista",
+        "pregunta": "What happens on special occasions?",
+        "indicacion": "Parte 2 - Favoritos: cuenta qué pasa en ocasiones especiales.",
+        "parte": 2,
+        "pregunta_es": "¿Qué pasa en ocasiones especiales?"
+      },
+      "opciones": [
+        {
+          "texto": "On special occasions, there is fireworks at twelve o'clock.",
+          "es_correcta": false,
+          "explicacion_es": "Tiene un error gramatical: 'fireworks' es plural: 'there are fireworks'."
+        },
+        {
+          "texto": "I work as a tourist guide in Cusco.",
+          "es_correcta": false,
+          "explicacion_es": "No responde a lo que pregunta el turista: habla de tu trabajo, no de las ocasiones especiales."
+        },
+        {
+          "texto": "On special occasions, there are fireworks at twelve o'clock.",
+          "es_correcta": true,
+          "explicacion_es": "¡Correcto! Es la respuesta natural y bien formada a la pregunta del turista."
+        }
+      ]
+    },
+    {
+      "orden": 13,
+      "tipo": "SELECCION",
+      "enunciado": "And what do you do for a living?",
+      "instruccion": "Escucha al turista y elige la respuesta correcta como guía: And what do you do for a living?",
+      "idioma": "en",
+      "obligatorio": true,
+      "contenido": {
+        "actividad": "ciudadela_speaking",
+        "viajero": "Turista",
+        "pregunta": "And what do you do for a living?",
+        "indicacion": "Parte 2 - Favoritos: di a qué te dedicas.",
+        "parte": 2,
+        "pregunta_es": "¿Y a qué te dedicas?"
+      },
+      "opciones": [
+        {
+          "texto": "I work as a tourist guide, and I love my job!",
+          "es_correcta": true,
+          "explicacion_es": "¡Correcto! Es la respuesta natural y bien formada a la pregunta del turista."
+        },
+        {
+          "texto": "I works as a tourist guide, and I loves my job!",
+          "es_correcta": false,
+          "explicacion_es": "Tiene un error gramatical: con I se usa 'work' y 'love'."
+        },
+        {
+          "texto": "My favourite place is Machu Picchu.",
+          "es_correcta": false,
+          "explicacion_es": "No responde a lo que pregunta el turista: habla de tu lugar favorito, no de tu trabajo."
+        }
+      ]
+    }
+  ]
+}

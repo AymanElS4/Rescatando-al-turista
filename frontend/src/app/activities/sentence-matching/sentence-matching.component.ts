@@ -161,11 +161,11 @@ export class SentenceMatchingModalComponent implements OnInit, OnDestroy {
   get currentIntroStep() {
     return this.introSteps[this.introStepIndex];
   }
-
+  //para que se hable el intro
   public speakCurrentIntro(): void {
     this.speech.speakWithOwner(this, this.currentIntroStep.text);
   }
-
+  //siguiente audio
   public nextIntroStep(): void {
     this.audio.playClick();
     if (this.introStepIndex < this.introSteps.length - 1) {

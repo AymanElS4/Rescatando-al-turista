@@ -1,0 +1,30 @@
+<div class="phaser-container" #gameContainer>
+    <!-- On-screen Virtual D-Pad & Controls for Mobile / Touch / Quick Click -->
+    <div class="virtual-controls">
+        <div class="dpad">
+            <button type="button" class="dpad-btn up" (pointerdown)="setDir('up', true)"
+                (pointerup)="setDir('up', false)" (pointerleave)="setDir('up', false)">
+                ▲
+            </button>
+            <button type="button" class="dpad-btn left" (pointerdown)="setDir('left', true)"
+                (pointerup)="setDir('left', false)" (pointerleave)="setDir('left', false)">
+                ◀
+            </button>
+            <button type="button" class="dpad-btn right" (pointerdown)="setDir('right', true)"
+                (pointerup)="setDir('right', false)" (pointerleave)="setDir('right', false)">
+                ▶
+            </button>
+            <button type="button" class="dpad-btn down" (pointerdown)="setDir('down', true)"
+                (pointerup)="setDir('down', false)" (pointerleave)="setDir('down', false)">
+                ▼
+            </button>
+        </div>
+
+        <div class="action-buttons">
+            <button type="button" class="action-btn interact-btn" (click)="triggerInteract()">
+                <span class="icon">💬</span>
+                <span class="label">HABLAR</span>
+            </button>
+        </div>
+    </div>
+</div>

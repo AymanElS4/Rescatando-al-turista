@@ -120,6 +120,12 @@
         [useSceneDialogues]="true"
         (closed)="closeLevelTwoSequence()"
       />
+      <app-level-hub-sequence
+        [open]="activeActivityModal() === 'level_hub_activities'"
+        [level]="levelHubLevel()"
+        [startAt]="levelHubStartActivity()"
+        (closed)="closeLevelHubSequence()"
+      />
       <app-history-modal />
     </div>
   </section>

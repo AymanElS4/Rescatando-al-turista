@@ -1,0 +1,383 @@
+{
+  "nivel": {
+    "numero": 4,
+    "titulo": "Recuerdos del día",
+    "descripcion": "En el lounge del hotel, repasa las fotos del día: encuentra la foto favorita del turista, aprende verbos irregulares en pasado y cuenta qué hiciste."
+  },
+  "ejercicios": [
+    {
+      "orden": 1,
+      "tipo": "BUSCAR_OBJETOS",
+      "enunciado": "Find the photo taken at the souvenir shop: two women selling ponchos, a boy carried a bag and a man bought a key ring.",
+      "instruccion": "Revisa las fotos y selecciona la que muestra la tienda de souvenirs: dos mujeres vendiendo ponchos, un niño cargando una bolsa y un hombre comprando un llavero.",
+      "idioma": "en",
+      "obligatorio": true,
+      "contenido": {
+        "actividad": "lounge_foto",
+        "escena": {
+          "titulo": "Lounge del hotel",
+          "fondo_recurso": "level-4/lounge-photos"
+        },
+        "senuelos": [
+          {
+            "nombre": "Foto del restaurante",
+            "x": 0.08,
+            "y": 0.28,
+            "ancho": 0.22,
+            "alto": 0.25,
+            "mensaje_error": "No, that's not the photo I took at the souvenir shop…",
+            "recurso_visual": ""
+          },
+          {
+            "nombre": "Foto de la iglesia",
+            "x": 0.68,
+            "y": 0.3,
+            "ancho": 0.22,
+            "alto": 0.25,
+            "mensaje_error": "Hmm, I didn't take that one today. Let's look again.",
+            "recurso_visual": ""
+          },
+          {
+            "nombre": "Foto de otra tienda",
+            "x": 0.38,
+            "y": 0.62,
+            "ancho": 0.22,
+            "alto": 0.25,
+            "mensaje_error": "In my photo, a man bought a key ring… this one is different.",
+            "recurso_visual": ""
+          }
+        ],
+        "mensajes_error": [
+          "No, that's not the photo I took at the souvenir shop…",
+          "Hmm, I didn't take that one today. Let's look again.",
+          "In my photo, a man bought a key ring… this one is different."
+        ]
+      },
+      "objetivo_aprendizaje": "Comprender descripciones en pasado simple (carried, bought).",
+      "busqueda": {
+        "escena_recurso": "level-4/lounge-photos",
+        "objeto": {
+          "orden": 1,
+          "nombre": "Foto de la tienda de souvenirs",
+          "pista": "Yes! That's the photo! I took it just before I bought a chullo.",
+          "recurso_visual": "",
+          "x": "0.38000",
+          "y": "0.30000",
+          "ancho": "0.22000",
+          "alto": "0.25000"
+        }
+      }
+    },
+    {
+      "orden": 2,
+      "tipo": "SOPA_DE_LETRAS",
+      "enunciado": "Find the irregular past tense verbs mentioned by the travellers.",
+      "instruccion": "Encuentra en la sopa de letras los verbos irregulares en pasado.",
+      "idioma": "en",
+      "obligatorio": true,
+      "objetivo_aprendizaje": "Reconocer verbos irregulares en pasado simple.",
+      "contenido": {
+        "actividad": "verbos_irregulares_sopa",
+        "etiquetas": {}
+      },
+      "sopa": {
+        "filas": 10,
+        "columnas": 10,
+        "semilla": "verbos_irregulares_sopa",
+        "palabras": [
+          {
+            "palabra": "WENT",
+            "traduccion": "Fue / fueron (pasado de go)",
+            "pista": "Leo y Mateo lo usan: I ... to the church.",
+            "recurso_visual": ""
+          },
+          {
+            "palabra": "SAW",
+            "traduccion": "Vio / vi (pasado de see)",
+            "pista": "Leo ... a beautiful retablo.",
+            "recurso_visual": ""
+          },
+          {
+            "palabra": "BOUGHT",
+            "traduccion": "Compró / compré (pasado de buy)",
+            "pista": "Emma ... a poncho and a key ring.",
+            "recurso_visual": ""
+          },
+          {
+            "palabra": "ATE",
+            "traduccion": "Comió / comí (pasado de eat)",
+            "pista": "Mateo ... a delicious main course.",
+            "recurso_visual": ""
+          },
+          {
+            "palabra": "TOOK",
+            "traduccion": "Tomó / tomé (pasado de take)",
+            "pista": "Daniel ... many photos.",
+            "recurso_visual": ""
+          },
+          {
+            "palabra": "MET",
+            "traduccion": "Conoció / conocí (pasado de meet)",
+            "pista": "Sophie ... a friendly taxi driver.",
+            "recurso_visual": ""
+          }
+        ]
+      }
+    },
+    {
+      "orden": 3,
+      "tipo": "UNIR_CON_LINEAS",
+      "enunciado": "Match each traveller with the photo of what they did.",
+      "instruccion": "Une a cada viajero con la foto de lo que hizo.",
+      "idioma": "en",
+      "obligatorio": true,
+      "objetivo_aprendizaje": "Relacionar verbos regulares en pasado (visited, walked, climbed, carried, watched) con acciones.",
+      "contenido": {
+        "actividad": "viajeros_fotos",
+        "etiqueta_izquierda": "Viajero",
+        "etiqueta_derecha": "Foto",
+        "tipo_derecha": "imagen"
+      },
+      "union": {
+        "mezclar_elementos": true,
+        "pares": [
+          {
+            "orden": 1,
+            "izquierda": {
+              "contenido": "Leo",
+              "traduccion": "",
+              "recurso_visual": ""
+            },
+            "derecha": {
+              "contenido": "Cathedral",
+              "traduccion": "",
+              "recurso_visual": ""
+            },
+            "enunciado": "I visited the cathedral in the city centre.",
+            "explicacion_es": "Hmm, I don't think that's the photo they're talking about…"
+          },
+          {
+            "orden": 2,
+            "izquierda": {
+              "contenido": "Emma",
+              "traduccion": "",
+              "recurso_visual": ""
+            },
+            "derecha": {
+              "contenido": "Alpaca wool ponchos",
+              "traduccion": "",
+              "recurso_visual": ""
+            },
+            "enunciado": "I walked around the city centre and I looked at the alpaca wool ponchos.",
+            "explicacion_es": "Are you sure that's the right photo?"
+          },
+          {
+            "orden": 3,
+            "izquierda": {
+              "contenido": "Daniel",
+              "traduccion": "",
+              "recurso_visual": ""
+            },
+            "derecha": {
+              "contenido": "Town hall steps",
+              "traduccion": "",
+              "recurso_visual": ""
+            },
+            "enunciado": "I climbed the steps to the top of the town hall.",
+            "explicacion_es": "Hmm, I don't think that's the photo they're talking about…"
+          },
+          {
+            "orden": 4,
+            "izquierda": {
+              "contenido": "Sophie",
+              "traduccion": "",
+              "recurso_visual": ""
+            },
+            "derecha": {
+              "contenido": "Bag of souvenirs",
+              "traduccion": "",
+              "recurso_visual": ""
+            },
+            "enunciado": "I carried a big bag of souvenirs for the taxi driver.",
+            "explicacion_es": "Are you sure that's the right photo?"
+          },
+          {
+            "orden": 5,
+            "izquierda": {
+              "contenido": "Mateo",
+              "traduccion": "",
+              "recurso_visual": ""
+            },
+            "derecha": {
+              "contenido": "Sunset from the hotel pool",
+              "traduccion": "",
+              "recurso_visual": ""
+            },
+            "enunciado": "I watched the sunset from the hotel pool.",
+            "explicacion_es": "Hmm, I don't think that's the photo they're talking about…"
+          }
+        ]
+      }
+    },
+    {
+      "orden": 4,
+      "tipo": "SELECCION",
+      "enunciado": "What did you do at the cathedral?",
+      "instruccion": "Escucha al turista y elige la respuesta correcta como guía: What did you do at the cathedral?",
+      "idioma": "en",
+      "obligatorio": true,
+      "contenido": {
+        "actividad": "lounge_speaking",
+        "viajero": "Leo",
+        "pregunta": "What did you do at the cathedral?",
+        "indicacion": "Cuéntale a Leo qué hiciste en la catedral.",
+        "pregunta_es": "¿Qué hiciste en la catedral?"
+      },
+      "opciones": [
+        {
+          "texto": "I climb the stairs and I taken photos of the city centre.",
+          "es_correcta": false,
+          "explicacion_es": "Tiene un error gramatical: en pasado: 'climbed' y 'took'."
+        },
+        {
+          "texto": "I bought a ceramic key ring.",
+          "es_correcta": false,
+          "explicacion_es": "No responde a lo que pregunta el turista: eso es lo que hiciste en la tienda de souvenirs, no en la catedral."
+        },
+        {
+          "texto": "I climbed the stairs and I took photos of the city centre.",
+          "es_correcta": true,
+          "explicacion_es": "¡Correcto! Es la respuesta natural y bien formada a la pregunta del turista."
+        }
+      ]
+    },
+    {
+      "orden": 5,
+      "tipo": "SELECCION",
+      "enunciado": "What did you do at the souvenir shop?",
+      "instruccion": "Escucha al turista y elige la respuesta correcta como guía: What did you do at the souvenir shop?",
+      "idioma": "en",
+      "obligatorio": true,
+      "contenido": {
+        "actividad": "lounge_speaking",
+        "viajero": "Emma",
+        "pregunta": "What did you do at the souvenir shop?",
+        "indicacion": "Dile a Emma qué hiciste en la tienda de souvenirs.",
+        "pregunta_es": "¿Qué hiciste en la tienda de souvenirs?"
+      },
+      "opciones": [
+        {
+          "texto": "I bought a ceramic key ring and I talked to the seller.",
+          "es_correcta": true,
+          "explicacion_es": "¡Correcto! Es la respuesta natural y bien formada a la pregunta del turista."
+        },
+        {
+          "texto": "I buyed a ceramic key ring and I talked to the seller.",
+          "es_correcta": false,
+          "explicacion_es": "Tiene un error gramatical: 'buy' es irregular: el pasado es 'bought'."
+        },
+        {
+          "texto": "I looked at the menu and I asked for the bill.",
+          "es_correcta": false,
+          "explicacion_es": "No responde a lo que pregunta el turista: eso ocurre en un restaurante, no en una tienda de souvenirs."
+        }
+      ]
+    },
+    {
+      "orden": 6,
+      "tipo": "SELECCION",
+      "enunciado": "And what did you do at the restaurant?",
+      "instruccion": "Escucha al turista y elige la respuesta correcta como guía: And what did you do at the restaurant?",
+      "idioma": "en",
+      "obligatorio": true,
+      "contenido": {
+        "actividad": "lounge_speaking",
+        "viajero": "Daniel",
+        "pregunta": "And what did you do at the restaurant?",
+        "indicacion": "Cuéntale a Daniel qué hiciste en el restaurante.",
+        "pregunta_es": "¿Y qué hiciste en el restaurante?"
+      },
+      "opciones": [
+        {
+          "texto": "I looked at the menu and I asking for the bill.",
+          "es_correcta": false,
+          "explicacion_es": "Tiene un error gramatical: en pasado se dice 'I asked', no 'I asking'."
+        },
+        {
+          "texto": "I looked at the menu and I asked for the bill.",
+          "es_correcta": true,
+          "explicacion_es": "¡Correcto! Es la respuesta natural y bien formada a la pregunta del turista."
+        },
+        {
+          "texto": "I climbed the stairs and I took photos.",
+          "es_correcta": false,
+          "explicacion_es": "No responde a lo que pregunta el turista: eso se hace en la catedral, no en el restaurante."
+        }
+      ]
+    },
+    {
+      "orden": 7,
+      "tipo": "SELECCION",
+      "enunciado": "What did you eat today?",
+      "instruccion": "Escucha al turista y elige la respuesta correcta como guía: What did you eat today?",
+      "idioma": "en",
+      "obligatorio": true,
+      "contenido": {
+        "actividad": "lounge_speaking",
+        "viajero": "Sophie",
+        "pregunta": "What did you eat today?",
+        "indicacion": "Dile a Sophie qué comiste hoy.",
+        "pregunta_es": "¿Qué comiste hoy?"
+      },
+      "opciones": [
+        {
+          "texto": "I eated a starter and a main course and I drinked a fruit juice.",
+          "es_correcta": false,
+          "explicacion_es": "Tiene un error gramatical: 'eat' y 'drink' son irregulares: 'ate' y 'drank'."
+        },
+        {
+          "texto": "I will eat a pizza tomorrow evening.",
+          "es_correcta": false,
+          "explicacion_es": "No responde a lo que pregunta el turista: el turista pregunta por hoy (pasado), no por mañana (futuro)."
+        },
+        {
+          "texto": "I ate a starter and a main course and I drank a fruit juice.",
+          "es_correcta": true,
+          "explicacion_es": "¡Correcto! Es la respuesta natural y bien formada a la pregunta del turista."
+        }
+      ]
+    },
+    {
+      "orden": 8,
+      "tipo": "SELECCION",
+      "enunciado": "Did you like the trip?",
+      "instruccion": "Escucha al turista y elige la respuesta correcta como guía: Did you like the trip?",
+      "idioma": "en",
+      "obligatorio": true,
+      "contenido": {
+        "actividad": "lounge_speaking",
+        "viajero": "Mateo",
+        "pregunta": "Did you like the trip?",
+        "indicacion": "Responde a Mateo si te gustó el viaje.",
+        "pregunta_es": "¿Te gustó el viaje?"
+      },
+      "opciones": [
+        {
+          "texto": "Yes, I did! I enjoyed every minute.",
+          "es_correcta": true,
+          "explicacion_es": "¡Correcto! Es la respuesta natural y bien formada a la pregunta del turista."
+        },
+        {
+          "texto": "Yes, I was! I enjoyed every minute.",
+          "es_correcta": false,
+          "explicacion_es": "Tiene un error gramatical: a 'Did you...?' se responde 'Yes, I did!'."
+        },
+        {
+          "texto": "I'm going to the airport at six.",
+          "es_correcta": false,
+          "explicacion_es": "No responde a lo que pregunta el turista: no responde si te gustó el viaje."
+        }
+      ]
+    }
+  ]
+}

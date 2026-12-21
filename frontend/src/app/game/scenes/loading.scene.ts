@@ -1,6 +1,8 @@
 import * as Phaser from 'phaser';
 import { EXTERIOR_ASSETS, GAME_HUD_ASSETS, LEVEL_TWO_ASSETS } from '../../utils/assets.constants';
 import { queueTopDownAvatarLayers } from '../../utils/avatar-renderer';
+import { hubAssetEntries } from './shared/level-hub.assets';
+import { hubConfigForScene } from './shared/level-hub.registry';
 
 export interface LoadingSceneData {
   targetScene?: string;
@@ -125,11 +127,15 @@ export class LoadingScene extends Phaser.Scene {
       ['act_3', GAME_HUD_ASSETS.activity3],
       ['act_4', GAME_HUD_ASSETS.activity4],
     ];
+    // Niveles 3-6: la lista de recursos sale de la configuración de la escena hub.
+    const hubConfig = hubConfigForScene(this.targetScene);
     const assets = this.targetScene === 'AirportScene'
       ? levelOneAssets
       : this.targetScene === 'LevelTwoScene'
         ? levelTwoAssets
-        : [];
+        : hubConfig
+          ? hubAssetEntries(hubConfig)
+          : [];
 
     let count = 0;
     for (const [key, url] of assets) {
@@ -138,9 +144,10 @@ export class LoadingScene extends Phaser.Scene {
         count++;
       }
     }
-    if (this.targetScene === 'AirportScene' || this.targetScene === 'LevelTwoScene') {
+    if (this.targetScene === 'AirportScene' || this.targetScene === 'LevelTwoScene' || hubConfig) {
       count += queueTopDownAvatarLayers(this);
     }
     return count;
   }
 }
+

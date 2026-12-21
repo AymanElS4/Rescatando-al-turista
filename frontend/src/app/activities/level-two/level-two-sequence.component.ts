@@ -5,9 +5,9 @@ import { GameService } from '../../services/game.service';
 import { completeLevelTwoActivityDialogue } from '../../features/game/dialogues/level-two-flow';
 import confetti from 'canvas-confetti';
 import { LevelTwoPassportModalComponent } from './level-two-passport.component';
-import { LevelTwoTravelersMatchingModalComponent } from './level-two-travelers-matching.component';
-import { LevelTwoWordSearchModalComponent } from './level-two-word-search.component';
-import { LevelTwoSpeakingModalComponent } from './level-two-speaking.component';
+import { LevelTwoTravelersMatchingModalComponent } from '../sentence-matching/nivel-2/level-two-travelers-matching.component';
+import { LevelTwoWordSearchModalComponent } from '../word-search/nivel-2/level-two-word-search.component';
+import { LevelTwoSpeakingModalComponent } from '../speaking/nivel-2/level-two-speaking.component';
 
 type LevelTwoActivity = 'none' | 'passport' | 'travelers' | 'word_search' | 'speaking';
 

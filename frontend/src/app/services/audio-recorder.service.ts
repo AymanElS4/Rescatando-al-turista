@@ -10,6 +10,13 @@ export class AudioRecorderService {
   private startInProgress = false;
   private startRequestId = 0;
 
+  /** Indica si el navegador permite grabar audio (micrófono + MediaRecorder). */
+  isSupported(): boolean {
+    return typeof navigator !== 'undefined' &&
+      !!navigator.mediaDevices?.getUserMedia &&
+      typeof MediaRecorder !== 'undefined';
+  }
+
   async start(): Promise<void> {
     if (this.startInProgress || this.stream || this.recorder) {
       throw new Error('Ya hay una grabación activa.');

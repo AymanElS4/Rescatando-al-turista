@@ -1,0 +1,87 @@
+<div class="modal-backdrop" *ngIf="activeModal() === 'module_complete' || activeModal() === 'level_two_complete' || activeModal() === 'level_hub_complete'">
+    <div class="mc-shell animate-float">
+        <div class="mc-banner">
+            <div class="trophy-crest">🏆</div>
+            <div>
+                <h2 class="title">{{ hubSummary ? hubSummary.title : (isLevelTwo ? '¡NIVEL 2 COMPLETADO!' : '¡NIVEL 1 COMPLETADO!') }}</h2>
+                <span class="subtitle">
+                    {{ hubSummary ? hubSummary.subtitle : (isLevelTwo ? 'Hotel Familiar • Guía Anfitrión' : 'Aeropuerto Jorge Chávez • Guía Certificado') }}
+                </span>
+            </div>
+        </div>
+
+        <div class="mc-body">
+            <div class="rewards-card" *ngIf="!isLevelTwo && !hubSummary">
+                <div class="reward-item">
+                    <span class="reward-icon">🗝️</span>
+                    <div>
+                        <strong>Llave Dorada de San Pedro</strong>
+                        <p>Desbloquea los siguientes valles y rutas turísticas.</p>
+                    </div>
+                </div>
+                <div class="reward-item">
+                    <span class="reward-icon">👑</span>
+                    <div>
+                        <strong>Chullo Sagrado de Guía Experto</strong>
+                        <p>Prenda cosmética distintiva añadida a tu avatar.</p>
+                    </div>
+                </div>
+                <div class="stats-row">
+                    <span class="stat-pill xp-pill">+250 XP ⭐</span>
+                    <span class="stat-pill soles-pill" *ngIf="!alreadyClaimedSoles">+100 Soles 🪙</span>
+                    <span class="stat-pill claimed-pill" *ngIf="alreadyClaimedSoles">100 Soles ya cobrados ✓</span>
+                </div>
+            </div>
+
+            <div class="rewards-card" *ngIf="hubSummary as summary">
+                <div class="reward-item" *ngFor="let reward of summary.rewards">
+                    <span class="reward-icon">{{ reward.icon }}</span>
+                    <div>
+                        <strong>{{ reward.name }}</strong>
+                        <p>{{ reward.text }}</p>
+                    </div>
+                </div>
+                <div class="stats-row">
+                    <span class="stat-pill xp-pill">+250 XP ⭐</span>
+                    <span class="stat-pill soles-pill" *ngIf="!alreadyClaimedHubSoles">+100 Soles 🪙</span>
+                    <span class="stat-pill claimed-pill" *ngIf="alreadyClaimedHubSoles">100 Soles ya cobrados ✓</span>
+                </div>
+            </div>
+
+            <div class="rewards-card" *ngIf="isLevelTwo && !hubSummary">
+                <div class="reward-item">
+                    <span class="reward-icon">🏨</span>
+                    <div>
+                        <strong>Llave del Hotel Familiar</strong>
+                        <p>Completaste el check-in, presentaste al grupo y armaste el itinerario.</p>
+                    </div>
+                </div>
+                <div class="reward-item">
+                    <span class="reward-icon">🧭</span>
+                    <div>
+                        <strong>Insignia de Guía Anfitrión</strong>
+                        <p>Reconocimiento por coordinar los intereses de los cinco viajeros.</p>
+                    </div>
+                </div>
+                <div class="stats-row">
+                    <span class="stat-pill xp-pill">+250 XP ⭐</span>
+                    <span class="stat-pill soles-pill" *ngIf="!alreadyClaimedLevelTwoSoles">+100 Soles 🪙</span>
+                    <span class="stat-pill claimed-pill" *ngIf="alreadyClaimedLevelTwoSoles">100 Soles ya cobrados
+                        ✓</span>
+                </div>
+            </div>
+
+            <div class="actions-col">
+                <button type="button" class="cartoon-btn cartoon-btn-orange" [disabled]="isSubmitting"
+                    (click)="finishModule()">
+                    {{ isSubmitting ? 'GUARDANDO…' : 'CONTINUAR AL MAPA ▶' }}
+                </button>
+                <button type="button" class="cartoon-btn cartoon-btn-teal" [disabled]="isSubmitting"
+                    (click)="replayCurrentLevel()">
+                    {{ hubLevel ? '🔄 VOLVER A JUGAR NIVEL ' + hubLevel : (isLevelTwo ? '🔄 VOLVER A JUGAR NIVEL 2' : '🔄 VOLVER A JUGAR NIVEL 1') }}
+                </button>
+                <p *ngIf="submissionError" role="alert">{{ submissionError }}</p>
+            </div>
+        </div>
+    </div>
+</div>

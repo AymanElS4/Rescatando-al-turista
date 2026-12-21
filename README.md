@@ -92,6 +92,36 @@ Variables de entorno:
 - `SPEECH_RECOGNITION_BACKEND` (`vosk` por defecto)
 - `VOSK_MODEL_PATH`
 
+### Niveles 3 a 6: contenido en archivos JSON
+
+El contenido de los niveles 3 a 6 (ejercicios de búsqueda, unir, sopa de letras y Speaking) vive en
+archivos independientes de la lógica: `backend/apps/content/content_data/level_3.json` … `level_6.json`.
+Para cambiar o subir ejercicios basta con editar (o reemplazar) el archivo y volver a importarlo;
+el frontend lee todo del backend, así que no necesita cambios.
+
+```powershell
+cd backend
+python manage.py migrate
+python manage.py import_level_content --level 3            # usa content_data/level_3.json
+python manage.py import_level_content --level 4 --dry-run  # valida sin escribir
+python manage.py import_level_content --file ruta/mi_nivel.json --file otra.json
+python manage.py seed_level_three   # atajos equivalentes: seed_level_four, seed_level_five, seed_level_six
+```
+
+La importación es idempotente (clave: número de nivel + `orden` del ejercicio) y valida cada ejercicio
+antes de escribir. Estructura de un archivo:
+
+- `nivel`: `numero`, `titulo`, `descripcion`.
+- `ejercicios[]`: `orden`, `tipo` (`BUSCAR`, `UNIR`, `SOPA`, `ORAL`), `enunciado`, `instruccion`, `idioma`,
+  `obligatorio`, `recompensa_soles`, `frases_objetivo`, `objetivo_aprendizaje` y `contenido` (JSON libre que el
+  frontend interpreta) más un bloque según el tipo:
+  - `busqueda`: `escena_recurso` y un único `objeto` correcto (`x`, `y`, `ancho`, `alto` normalizados 0-1,
+    esquina superior izquierda). Los señuelos y sus mensajes de error van en `contenido.senuelos`.
+  - `union`: `pares[]` con `izquierda` (personaje/hora) y `derecha` (país/actividad), `enunciado` y `explicacion_es`.
+  - `sopa`: `filas`, `columnas`, `semilla` (o `matriz`) y `palabras[]` solo con letras A-Z; el texto visible
+    (p. ej. "tuk tuk") se define en `contenido.etiquetas`.
+- Los recursos visuales se referencian por nombre (`recurso_visual`); se pueden añadir después sin tocar el código.
+
 ### Desplegar el backend en Railway
 
 No hace falta Docker para este backend. Crea un servicio desde el repositorio y
@@ -224,3 +254,25 @@ sincronizan con el servidor. La posición del jugador, XP, género, colores libr
 y preferencias siguen siendo locales porque no tienen endpoints equivalentes.
 
 El reinicio se realiza en el backend para mantener consistentes los intentos y el desbloqueo de niveles. Reinicia el nivel indicado si está disponible, en progreso o completado: conserva intentos y registros anteriores, guarda cuántos ejercicios estaban completados y reinicia el contador del ciclo actual. No modifica la cuenta, los soles, las insignias ni los elementos del jugador.
+
+## Modo híbrido de los niveles 3 a 6 (frontend)
+
+Los niveles 3-6 (8/8/8/13 ejercicios) se juegan siempre con el contenido incrustado en el frontend, por lo que funcionan sin conexión (PWA). Cuando hay red y sesión, el progreso se sincroniza con el backend sin cambiar ningún modelo del servidor.
+
+Ejercicios de habla (actividad 4, Speaking): en estos niveles son de **selección**. El turista dice una frase (con botón "Escuchar", voz sintetizada del navegador) y el guía elige entre 3 respuestas escritas. No usa micrófono. Los niveles 1 y 2 conservan el ejercicio oral. En backend el tipo es `SELECCION` (`contenido.pregunta`, `pregunta_es`, `indicacion`, `viajero`, opciones con `explicacion_es`).
+
+Archivos (`frontend/src/app/`):
+- `data/burned-levels.data.ts`: contenido de los 4 niveles (generado desde `backend/apps/content/content_data/level_{3..6}.json`) con la forma de la API y las claves de corrección.
+- `data/burned-levels.config.ts`: banderas.
+  - `BURNED_LEVELS_ENABLED = true`: usa el contenido local. Con `false` vuelve a consumir la API (requiere `python manage.py import_level_content --level N`).
+  - `BURNED_LEVELS_UNLOCK_ALL = false`: poner `true` para desbloquear los niveles 3-6 sin completar los anteriores.
+  - `BURNED_LEVELS_SYNC_ENABLED = true`: activa la sincronización con el backend.
+  - `BURNED_STORAGE_KEY = 'rat_burned_levels_state_v2'`: clave de localStorage del progreso local y de la cola de sincronización.
+- `services/burned-levels.engine.ts`: calificación local (selección, sopa de letras, unir, búsqueda) con las mismas reglas del backend.
+- `services/burned-levels.store.ts`: progreso, intentos, soles, registros y cola `pending` en localStorage.
+- `services/burned-levels.sync.ts`: cola persistente y `BurnedSyncRunner`. Con red, repite en orden `progress/levels/<id>/start/` -> `progress/attempts/submit/` (con `intento_id` idempotente) -> `progress/levels/<id>/finalize/`, traduciendo los IDs locales a los del backend por tipo y orden. Si falla la red, la cola se conserva. Requiere que los niveles 3-6 estén importados en el backend (`import_level_content --level N`); si no, quedan en cola.
+- `services/game-api.service.ts`: desvía a la lógica local solo para los niveles/ejercicios quemados y expone `pendingSync`, `isOnline`, `syncMessage` y `syncBurned()`; los niveles 1 y 2 siguen usando el backend.
+
+Para reiniciar el progreso local: borrar la clave `rat_burned_levels_state_v2` de localStorage.
+Limitaciones: la fecha de los intentos en el backend es la de sincronización; los soles se acreditan al sincronizar; las compras en la tienda se validan solo contra el saldo del backend; el reinicio local no se replica.
+

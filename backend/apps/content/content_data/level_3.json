@@ -1,0 +1,397 @@
+{
+  "nivel": {
+    "numero": 3,
+    "titulo": "Un día de tour",
+    "descripcion": "Ayuda al turista a encontrar su cámara, aprende las horas del programa, descubre los medios de transporte y conversa sobre tiempo libre y celebraciones."
+  },
+  "ejercicios": [
+    {
+      "orden": 1,
+      "tipo": "BUSCAR_OBJETOS",
+      "enunciado": "Find the tourist's small black camera in the guest bedroom, on the second floor, on the nightstand.",
+      "instruccion": "Busca en la habitación la cámara pequeña y negra que está sobre la mesita de noche.",
+      "idioma": "en",
+      "obligatorio": true,
+      "contenido": {
+        "actividad": "habitacion_camara",
+        "escena": {
+          "titulo": "Habitación del hotel",
+          "fondo_recurso": "level-3/guest-bedroom"
+        },
+        "senuelos": [
+          {
+            "nombre": "Cámara blanca",
+            "x": 0.15,
+            "y": 0.62,
+            "ancho": 0.1,
+            "alto": 0.1,
+            "mensaje_error": "Hmm, that's not my camera. Mine is black.",
+            "recurso_visual": ""
+          },
+          {
+            "nombre": "Cámara en el otro cuarto",
+            "x": 0.82,
+            "y": 0.3,
+            "ancho": 0.1,
+            "alto": 0.1,
+            "mensaje_error": "That's not the right room. My camera is on the second floor, in the guest bedroom.",
+            "recurso_visual": ""
+          },
+          {
+            "nombre": "Cámara sobre el escritorio",
+            "x": 0.38,
+            "y": 0.42,
+            "ancho": 0.1,
+            "alto": 0.1,
+            "mensaje_error": "No, that's not it. It's in the guest bedroom, on the nightstand.",
+            "recurso_visual": ""
+          }
+        ],
+        "mensajes_error": [
+          "Hmm, that's not my camera. Mine is black.",
+          "That's not the right room. My camera is on the second floor, in the guest bedroom.",
+          "No, that's not it. It's in the guest bedroom, on the nightstand."
+        ]
+      },
+      "objetivo_aprendizaje": "Describir ubicaciones (in, on) y rasgos de objetos (small, black).",
+      "busqueda": {
+        "escena_recurso": "level-3/guest-bedroom",
+        "objeto": {
+          "orden": 1,
+          "nombre": "Cámara negra del turista",
+          "pista": "Yes! That's my camera!",
+          "recurso_visual": "",
+          "x": "0.62000",
+          "y": "0.52000",
+          "ancho": "0.10000",
+          "alto": "0.10000"
+        }
+      }
+    },
+    {
+      "orden": 2,
+      "tipo": "UNIR_CON_LINEAS",
+      "enunciado": "Match each time with the activity of the schedule.",
+      "instruccion": "Escucha a la recepcionista y une cada hora con la actividad del programa.",
+      "idioma": "en",
+      "obligatorio": true,
+      "objetivo_aprendizaje": "Decir y reconocer la hora (o'clock, half past, quarter past/to, five to).",
+      "contenido": {
+        "actividad": "horario_actividades",
+        "etiqueta_izquierda": "Hora",
+        "etiqueta_derecha": "Actividad",
+        "tipo_derecha": "texto_imagen"
+      },
+      "union": {
+        "mezclar_elementos": true,
+        "pares": [
+          {
+            "orden": 1,
+            "izquierda": {
+              "contenido": "Ten o'clock",
+              "traduccion": "10:00",
+              "recurso_visual": ""
+            },
+            "derecha": {
+              "contenido": "Tour",
+              "traduccion": "",
+              "recurso_visual": ""
+            },
+            "enunciado": "The tour starts at ten o'clock.",
+            "explicacion_es": "Oh, not quite! Let me show you again"
+          },
+          {
+            "orden": 2,
+            "izquierda": {
+              "contenido": "Half past eleven",
+              "traduccion": "11:30",
+              "recurso_visual": ""
+            },
+            "derecha": {
+              "contenido": "Walk",
+              "traduccion": "",
+              "recurso_visual": ""
+            },
+            "enunciado": "We go for a walk at half past eleven.",
+            "explicacion_es": "Hmm, that's not right, look again"
+          },
+          {
+            "orden": 3,
+            "izquierda": {
+              "contenido": "Quarter past four",
+              "traduccion": "4:15",
+              "recurso_visual": ""
+            },
+            "derecha": {
+              "contenido": "Viewpoint",
+              "traduccion": "",
+              "recurso_visual": ""
+            },
+            "enunciado": "We go to the viewpoint at quarter past four.",
+            "explicacion_es": "Oh, not quite! Let me show you again"
+          },
+          {
+            "orden": 4,
+            "izquierda": {
+              "contenido": "Quarter to six",
+              "traduccion": "5:45",
+              "recurso_visual": ""
+            },
+            "derecha": {
+              "contenido": "Sunset",
+              "traduccion": "",
+              "recurso_visual": ""
+            },
+            "enunciado": "We see the sunset at quarter to six.",
+            "explicacion_es": "Hmm, that's not right, look again"
+          },
+          {
+            "orden": 5,
+            "izquierda": {
+              "contenido": "Five to seven",
+              "traduccion": "6:55",
+              "recurso_visual": ""
+            },
+            "derecha": {
+              "contenido": "Ceremony",
+              "traduccion": "",
+              "recurso_visual": ""
+            },
+            "enunciado": "Finally, the ceremony starts at five to seven.",
+            "explicacion_es": "Oh, not quite! Let me show you again"
+          }
+        ]
+      }
+    },
+    {
+      "orden": 3,
+      "tipo": "SOPA_DE_LETRAS",
+      "enunciado": "Find the means of transport mentioned by the travellers.",
+      "instruccion": "Encuentra en la sopa de letras los medios de transporte.",
+      "idioma": "en",
+      "obligatorio": true,
+      "objetivo_aprendizaje": "Vocabulario de medios de transporte.",
+      "contenido": {
+        "actividad": "transporte_sopa",
+        "etiquetas": {
+          "TUKTUK": "tuk tuk"
+        }
+      },
+      "sopa": {
+        "filas": 12,
+        "columnas": 12,
+        "semilla": "transporte_sopa",
+        "palabras": [
+          {
+            "palabra": "BUS",
+            "traduccion": "Autobús",
+            "pista": "Medio de transporte del hotel al mirador.",
+            "recurso_visual": ""
+          },
+          {
+            "palabra": "TUKTUK",
+            "traduccion": "Mototaxi",
+            "pista": "Pequeño vehículo de tres ruedas.",
+            "recurso_visual": ""
+          },
+          {
+            "palabra": "BOAT",
+            "traduccion": "Bote",
+            "pista": "Se usa para ir del mirador al lago.",
+            "recurso_visual": ""
+          },
+          {
+            "palabra": "HORSE",
+            "traduccion": "Caballo",
+            "pista": "Se monta para ir del mirador al lago.",
+            "recurso_visual": ""
+          },
+          {
+            "palabra": "TRAIN",
+            "traduccion": "Tren",
+            "pista": "Sirve para distancias largas.",
+            "recurso_visual": ""
+          },
+          {
+            "palabra": "AEROPLANE",
+            "traduccion": "Avión",
+            "pista": "Transporte para distancias largas por aire.",
+            "recurso_visual": ""
+          },
+          {
+            "palabra": "MULE",
+            "traduccion": "Mula",
+            "pista": "Se monta en las montañas.",
+            "recurso_visual": ""
+          },
+          {
+            "palabra": "LORRY",
+            "traduccion": "Camión",
+            "pista": "También se usa en las montañas.",
+            "recurso_visual": ""
+          }
+        ]
+      }
+    },
+    {
+      "orden": 4,
+      "tipo": "SELECCION",
+      "enunciado": "What do you like doing in your free time?",
+      "instruccion": "Escucha al turista y elige la respuesta correcta como guía: What do you like doing in your free time?",
+      "idioma": "en",
+      "obligatorio": true,
+      "contenido": {
+        "actividad": "mirador_speaking",
+        "viajero": "Leo",
+        "pregunta": "What do you like doing in your free time?",
+        "indicacion": "Cuéntale a Leo qué te gusta hacer en tu tiempo libre.",
+        "pregunta_es": "¿Qué te gusta hacer en tu tiempo libre?"
+      },
+      "opciones": [
+        {
+          "texto": "I like going hiking and taking photos.",
+          "es_correcta": true,
+          "explicacion_es": "¡Correcto! Es la respuesta natural y bien formada a la pregunta del turista."
+        },
+        {
+          "texto": "I likes go hiking and take photos.",
+          "es_correcta": false,
+          "explicacion_es": "Tiene un error gramatical: con I se usa 'like' y después 'going/taking' (like + -ing)."
+        },
+        {
+          "texto": "I usually go to work by bus.",
+          "es_correcta": false,
+          "explicacion_es": "No responde a lo que pregunta el turista: el turista pregunta por tu tiempo libre, no por tu trabajo."
+        }
+      ]
+    },
+    {
+      "orden": 5,
+      "tipo": "SELECCION",
+      "enunciado": "Really? Me too! How often do you go hiking?",
+      "instruccion": "Escucha al turista y elige la respuesta correcta como guía: Really? Me too! How often do you go hiking?",
+      "idioma": "en",
+      "obligatorio": true,
+      "contenido": {
+        "actividad": "mirador_speaking",
+        "viajero": "Emma",
+        "pregunta": "Really? Me too! How often do you go hiking?",
+        "indicacion": "Dile a Emma con qué frecuencia haces senderismo.",
+        "pregunta_es": "¿Con qué frecuencia haces senderismo?"
+      },
+      "opciones": [
+        {
+          "texto": "I usually goes hiking at weekends.",
+          "es_correcta": false,
+          "explicacion_es": "Tiene un error gramatical: con I se usa 'go', no 'goes'."
+        },
+        {
+          "texto": "I usually go hiking at weekends.",
+          "es_correcta": true,
+          "explicacion_es": "¡Correcto! Es la respuesta natural y bien formada a la pregunta del turista."
+        },
+        {
+          "texto": "It's in the north of the city.",
+          "es_correcta": false,
+          "explicacion_es": "No responde a lo que pregunta el turista: 'How often' pregunta la frecuencia, no el lugar."
+        }
+      ]
+    },
+    {
+      "orden": 6,
+      "tipo": "SELECCION",
+      "enunciado": "That's amazing! What do you do on special occasions?",
+      "instruccion": "Escucha al turista y elige la respuesta correcta como guía: That's amazing! What do you do on special occasions?",
+      "idioma": "en",
+      "obligatorio": true,
+      "contenido": {
+        "actividad": "mirador_speaking",
+        "viajero": "Daniel",
+        "pregunta": "That's amazing! What do you do on special occasions?",
+        "indicacion": "Cuéntale a Daniel qué haces en ocasiones especiales.",
+        "pregunta_es": "¿Qué haces en ocasiones especiales?"
+      },
+      "opciones": [
+        {
+          "texto": "On New Year, I seeing fireworks and get together my family.",
+          "es_correcta": false,
+          "explicacion_es": "Tiene un error gramatical: debe ser 'I see fireworks' y 'get together with my family'."
+        },
+        {
+          "texto": "I usually go to bed at ten o'clock.",
+          "es_correcta": false,
+          "explicacion_es": "No responde a lo que pregunta el turista: pregunta por ocasiones especiales, no por tu rutina de dormir."
+        },
+        {
+          "texto": "On New Year, I see fireworks and get together with my family.",
+          "es_correcta": true,
+          "explicacion_es": "¡Correcto! Es la respuesta natural y bien formada a la pregunta del turista."
+        }
+      ]
+    },
+    {
+      "orden": 7,
+      "tipo": "SELECCION",
+      "enunciado": "What do people usually do at Carnival?",
+      "instruccion": "Escucha al turista y elige la respuesta correcta como guía: What do people usually do at Carnival?",
+      "idioma": "en",
+      "obligatorio": true,
+      "contenido": {
+        "actividad": "mirador_speaking",
+        "viajero": "Sophie",
+        "pregunta": "What do people usually do at Carnival?",
+        "indicacion": "Explícale a Sophie qué hace la gente en Carnaval.",
+        "pregunta_es": "¿Qué hace la gente normalmente en Carnaval?"
+      },
+      "opciones": [
+        {
+          "texto": "People usually wear special clothes and eat special food.",
+          "es_correcta": true,
+          "explicacion_es": "¡Correcto! Es la respuesta natural y bien formada a la pregunta del turista."
+        },
+        {
+          "texto": "People usually wears special clothes and eats special food.",
+          "es_correcta": false,
+          "explicacion_es": "Tiene un error gramatical: 'people' es plural: 'wear' y 'eat'."
+        },
+        {
+          "texto": "The weather is cold and cloudy today.",
+          "es_correcta": false,
+          "explicacion_es": "No responde a lo que pregunta el turista: habla del clima, no de lo que hace la gente en Carnaval."
+        }
+      ]
+    },
+    {
+      "orden": 8,
+      "tipo": "SELECCION",
+      "enunciado": "How cool! What time does the ceremony start?",
+      "instruccion": "Escucha al turista y elige la respuesta correcta como guía: How cool! What time does the ceremony start?",
+      "idioma": "en",
+      "obligatorio": true,
+      "contenido": {
+        "actividad": "mirador_speaking",
+        "viajero": "Mateo",
+        "pregunta": "How cool! What time does the ceremony start?",
+        "indicacion": "Dile a Mateo a qué hora empieza la ceremonia.",
+        "pregunta_es": "¿A qué hora empieza la ceremonia?"
+      },
+      "opciones": [
+        {
+          "texto": "The ceremony start at seven to five.",
+          "es_correcta": false,
+          "explicacion_es": "Tiene un error gramatical: 'ceremony' es singular ('starts') y la hora correcta se dice 'five to seven'."
+        },
+        {
+          "texto": "The ceremony starts at five to seven.",
+          "es_correcta": true,
+          "explicacion_es": "¡Correcto! Es la respuesta natural y bien formada a la pregunta del turista."
+        },
+        {
+          "texto": "The ceremony is in the main square.",
+          "es_correcta": false,
+          "explicacion_es": "No responde a lo que pregunta el turista: 'What time' pregunta la hora, no el lugar."
+        }
+      ]
+    }
+  ]
+}

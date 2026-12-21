@@ -1,0 +1,121 @@
+<div class="lvl1-backdrop" *ngIf="open" role="dialog" aria-modal="true" aria-labelledby="l2-speaking-title">
+    <div class="lvl1-bg-blur" [style.background-image]="'url(' + bgUrl + ')'"></div>
+
+    <div class="lvl1-shell sp-shell animate-float">
+        <div class="lvl1-banner">
+            <div class="banner-left">
+                <div class="guide-portrait-frame">
+                    <img [src]="guiaPortrait" alt="Guía" class="guide-mini-avatar" />
+                </div>
+                <div class="banner-titles">
+                    <span class="lvl1-banner-pill">ACTIVIDAD 4 • ITINERARIO DEL GRUPO</span>
+                    <h3 id="l2-speaking-title">Speaking • Tú eres el Guía</h3>
+                </div>
+            </div>
+            <button type="button" class="lvl1-close-btn" [disabled]="isSubmitting() || isStartingRecording()"
+                (click)="close()" aria-label="Cerrar actividad">
+                ✕
+            </button>
+        </div>
+
+        <div class="lvl1-body sp-body">
+            <app-level-two-dialogue-panel *ngIf="phase() === 'before'" [lines]="dialogues.beforeStart"
+                finishLabel="Comenzar turnos ▶" (completed)="startTurns()">
+            </app-level-two-dialogue-panel>
+
+            <ng-container *ngIf="phase() === 'turns'">
+                <p class="l2-empty" *ngIf="oralExercises().length === 0">
+                    No se encontraron los ejercicios orales del Nivel 2 en el backend.
+                </p>
+
+                <ng-container *ngIf="currentExercise() as ex">
+                    <div class="progress-header">
+                        <span class="step-counter">Frase {{ currentIndex() + 1 }} de {{ oralExercises().length }}</span>
+                        <div class="steps-row" *ngIf="oralExercises().length > 0">
+                            <span *ngFor="let item of oralExercises(); let i = index" class="step-pill"
+                                [class.active]="currentIndex() === i" [class.done]="i < currentIndex()">
+                            </span>
+                        </div>
+                        <span class="traveler-pill">{{ currentTravelerName(ex) }}</span>
+                    </div>
+
+                    <div class="traveler-card">
+                        <div class="traveler-portrait-frame">
+                            <img class="traveler-portrait" [src]="currentTravelerImage(ex)"
+                                [alt]="currentTravelerName(ex)">
+                        </div>
+                        <div>
+                            <span class="shot-badge">{{ currentTravelerName(ex) }} pregunta</span>
+                            <p>“{{ currentTravelerPreference(ex) }}”</p>
+                        </div>
+                    </div>
+
+                    <div class="phrase-card">
+                        <span class="phrase-context">Tu recomendación como guía</span>
+                        <h2 class="phrase-en">“{{ currentTargetPhrase(ex) }}”</h2>
+                        <div class="phrase-meta">
+                            <span class="phrase-phonetic">[{{ currentTargetPhonetic(ex) }}]</span>
+                            <span class="phrase-es">{{ currentTargetSpanish(ex) }}</span>
+                        </div>
+                        <button type="button" class="listen-pill-btn"
+                            [disabled]="isRecording() || isStartingRecording() || isSubmitting()"
+                            (click)="listen(currentTargetPhrase(ex))">
+                            <span>🔊 Escuchar Modelo</span>
+                        </button>
+                    </div>
+
+                    <div class="speaking-area">
+                        <button *ngIf="!isRecording()" type="button" class="mic-cartoon-btn"
+                            [disabled]="isSubmitting() || isStartingRecording()" (click)="startRecording()">
+                            <span class="mic-icon">🎤</span>
+                            <span class="mic-label">
+                                {{
+                                isSubmitting()
+                                ? 'Evaluando tu pronunciación…'
+                                : (isStartingRecording() ? 'Preparando el micrófono…' : 'Tocar para Hablar (Guía)')
+                                }}
+                            </span>
+                        </button>
+                        <button *ngIf="isRecording()" type="button" class="mic-cartoon-btn recording"
+                            (click)="stopRecording()">
+                            <span class="mic-icon">⏹️</span>
+                            <span class="mic-label">Terminar grabación y evaluar</span>
+                            <span class="wave-bars" aria-hidden="true">
+                                <i></i><i></i><i></i><i></i>
+                            </span>
+                        </button>
+                        <span class="recording-hint" *ngIf="isRecording()">
+                            Pronuncia claramente en inglés tu recomendación para {{ currentTravelerName(ex) }}.
+                        </span>
+                    </div>
+
+                    <div class="evaluation-result" *ngIf="evaluationResult() as result" [class.passed]="result.passed"
+                        [class.failed]="!result.passed" role="status">
+                        <strong>
+                            {{ result.passed ? '¡Aprobado!' : 'Aún no alcanza el mínimo' }}
+                            • Coincidencia: {{ result.similarity | number:'1.0-2' }}%
+                        </strong>
+                        <span *ngIf="result.transcription">Se transcribió: “{{ result.transcription }}”</span>
+                        <span *ngIf="!result.passed">💡 Consejo: Escucha el audio modelo con "🔊 Escuchar Modelo" y
+                            pronuncia la frase completa con claridad.</span>
+                        <div *ngIf="result.passed" class="next-turn-wrap">
+                            <button type="button" class="listen-pill-btn next-turn-btn" (click)="advanceTurn()">
+                                {{ isLastTurn() ? 'Ver cierre del nivel ▶' : 'Siguiente viajero ▶' }}
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="l2-feedback l2-feedback-error" *ngIf="submissionError()" role="alert">
+                        {{ submissionError() }}
+                    </div>
+                </ng-container>
+            </ng-container>
+
+            <ng-container *ngIf="phase() === 'completed'">
+                <app-level-two-dialogue-panel [lines]="dialogues.completed" finishLabel="Finalizar actividad ✔"
+                    [allowSkip]="false" (completed)="finishActivity()">
+                </app-level-two-dialogue-panel>
+            </ng-container>
+        </div>
+    </div>
+</div>

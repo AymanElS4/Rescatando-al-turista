@@ -1,0 +1,83 @@
+<div class="lvl1-backdrop" *ngIf="open" role="dialog" aria-modal="true" aria-labelledby="hub-ws-title">
+    <div class="lvl1-bg-blur" [style.background-image]="'url(' + bgUrl + ')'"></div>
+
+    <div class="lvl1-shell ws-shell animate-float">
+        <div class="lvl1-banner">
+            <div class="banner-title-group">
+                <span class="lvl1-banner-pill">{{ pill }}</span>
+                <h3 id="hub-ws-title">{{ config.wordSearch.title }}</h3>
+            </div>
+            <button type="button" class="lvl1-close-btn" (click)="close()" aria-label="Cerrar actividad">
+                ✕
+            </button>
+        </div>
+
+        <div class="lvl1-body l2-body">
+            <p class="l2-empty" *ngIf="!exercise()?.sopa_letras">
+                No se encontró la sopa de letras del Nivel 6 en el backend. Importa el documento de ejercicios del nivel.
+            </p>
+
+            <div class="ws-layout" *ngIf="exercise()?.sopa_letras as soup">
+                <div class="grid-col">
+                    <div class="word-grid" [style.grid-template-columns]="'repeat(' + soup.columnas + ', 1fr)'"
+                        (pointerdown)="onPointerDown($event)" (pointermove)="onPointerMove($event)">
+                        <ng-container *ngFor="let row of activeMatrix(); let rIdx = index">
+                            <button *ngFor="let letter of row; let cIdx = index" type="button" class="grid-cell"
+                                [attr.data-row]="rIdx" [attr.data-col]="cIdx"
+                                [class.found]="isCoordFound(rIdx, cIdx)"
+                                [class.selected]="isCoordSelected(rIdx, cIdx)" (click)="onCellClick(rIdx, cIdx)">
+                                {{ letter }}
+                            </button>
+                        </ng-container>
+                    </div>
+
+                    <div class="selection-bar">
+                        <div class="selection-display">
+                            <span *ngIf="selectedCoords().length > 0" class="selection-word">
+                                Selección: <strong>{{ currentFormedWord() }}</strong>
+                            </span>
+                            <span *ngIf="selectedCoords().length === 0" class="placeholder">
+                                Desliza o toca inicio y fin de cada palabra
+                            </span>
+                        </div>
+                        <button type="button" class="clear-pill-btn" [disabled]="selectedCoords().length === 0"
+                            (click)="clearSelection()" title="Limpiar selección">
+                            ↺
+                        </button>
+                    </div>
+                </div>
+
+                <div class="targets-col">
+                    <div class="targets-header">
+                        <span class="targets-title">Palabras a encontrar</span>
+                        <span class="progress-chip">{{ foundWords().length }} / {{ soup.palabras.length }}</span>
+                    </div>
+                    <div class="targets-grid">
+                        <div *ngFor="let word of soup.palabras" class="target-card"
+                            [class.completed]="isWordFound(word.palabra)">
+                            <div class="target-icon-wrap">{{ config.wordSearch.icon }}</div>
+                            <div class="target-text">
+                                <span class="word-en" [class.crossed]="isWordFound(word.palabra)">{{
+                                    displayLabel(word.palabra) }}</span>
+                                <span class="word-es">{{ word.traduccion }}</span>
+                            </div>
+                            <button type="button" class="audio-pill-btn" (click)="speak(word.palabra)"
+                                title="Escuchar pronunciación">
+                                🔊
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="tip-pill" *ngIf="!feedbackMessage()">
+                        💡 Desliza sobre las palabras ocultas ({{ config.wordSearch.subject }}) en línea recta.
+                    </div>
+                    <div class="l2-feedback l2-feedback-error" *ngIf="feedbackMessage()" role="alert">
+                        <div>{{ feedbackMessage() }}</div>
+                        <small class="l2-tip">💡 Consejo: busca las palabras de la lista en línea recta, en cualquier
+                            dirección.</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

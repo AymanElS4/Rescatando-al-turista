@@ -1,0 +1,98 @@
+<div class="lvl1-backdrop" *ngIf="open" role="dialog" aria-modal="true" aria-labelledby="hub-match-title">
+    <div class="lvl1-bg-blur" [style.background-image]="'url(' + bgUrl + ')'"></div>
+
+    <div class="lvl1-shell l2-shell animate-float">
+        <div class="lvl1-banner">
+            <div class="banner-title-group">
+                <span class="lvl1-banner-pill">{{ pill }}</span>
+                <h3 id="hub-match-title">{{ config.matching.title }}</h3>
+            </div>
+            <button type="button" class="lvl1-close-btn" (click)="close()" aria-label="Cerrar actividad">
+                ✕
+            </button>
+        </div>
+
+        <div class="lvl1-body l2-body">
+            <p class="l2-prompt" *ngIf="exercise() as ex">{{ ex.instruccion || ex.enunciado }}</p>
+            <p class="l2-empty" *ngIf="!exercise()">
+                No se encontró la actividad de unir del Nivel 6 en el backend. Importa el documento de ejercicios del nivel.
+            </p>
+
+            <div class="matching-board" *ngIf="exercise() as ex">
+                <div class="match-col lane-person" role="group" [attr.aria-label]="leftLabel()">
+                    <div class="col-pill col-blue">{{ config.matching.leftIcon }} 1. {{ leftLabel() }}</div>
+                    <div class="match-row" *ngFor="let item of leftItems(ex)">
+                        <button type="button" class="match-node node-person"
+                            [class.selected]="selectedLeftId() === item.elemento_id"
+                            [class.completed]="!!pairings()[item.elemento_id]" (click)="selectLeft(item.elemento_id)">
+                            <span class="node-badge badge-person">
+                                <img *ngIf="leftImage(item) as src" class="traveler-avatar" [src]="src" alt=""
+                                    aria-hidden="true">
+                                <span *ngIf="!leftImage(item)" aria-hidden="true">{{ config.matching.leftIcon }}</span>
+                            </span>
+                            <div class="node-copy">
+                                <span class="node-kind kind-person">{{ leftLabel().toUpperCase() }}</span>
+                                <span class="node-label">{{ item.contenido }}<small *ngIf="item.traduccion"> ({{
+                                        item.traduccion }})</small></span>
+                                <small class="node-sentence"
+                                    *ngIf="!config.matching.hideSentenceText && sentenceFor(ex, item.elemento_id)">
+                                    “{{ sentenceFor(ex, item.elemento_id) }}”
+                                </small>
+                                <small class="paired-country-tag" *ngIf="pairedRightName(ex, item.elemento_id) as right">
+                                    → {{ right }}
+                                </small>
+                            </div>
+                            <span class="anchor-dot dot-right" aria-hidden="true"></span>
+                            <span *ngIf="pairings()[item.elemento_id]" class="node-check">✔</span>
+                        </button>
+                        <button type="button" class="listen-mini-btn" title="Escuchar la frase"
+                            [disabled]="!sentenceFor(ex, item.elemento_id)"
+                            (click)="listen(sentenceFor(ex, item.elemento_id))">🔊</button>
+                    </div>
+                </div>
+
+                <div class="match-col lane-place" role="group" [attr.aria-label]="rightLabel()">
+                    <div class="col-pill col-green">{{ config.matching.rightIcon }} 2. {{ rightLabel() }}</div>
+                    <button *ngFor="let item of rightItems(ex)" type="button" class="match-node node-place"
+                        [class.completed]="isRightAssigned(item.elemento_id)" [disabled]="!selectedLeftId()"
+                        (click)="assignRight(item.elemento_id)">
+                        <span class="anchor-dot dot-left" aria-hidden="true"></span>
+                        <span class="node-badge badge-place" aria-hidden="true">
+                            <img *ngIf="rightImage(item) as src" class="traveler-avatar" [src]="src" alt="">
+                            <span *ngIf="!rightImage(item)">{{ config.matching.rightIcon }}</span>
+                        </span>
+                        <div class="node-copy">
+                            <span class="node-kind kind-place">{{ rightLabel().toUpperCase() }}</span>
+                            <span class="node-label">{{ item.contenido }}</span>
+                        </div>
+                        <span *ngIf="isRightAssigned(item.elemento_id)" class="node-check">✔</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="l2-feedback l2-feedback-error" *ngIf="feedbackMessage()" role="alert">
+                <div>{{ feedbackMessage() }}</div>
+                <small class="l2-tip" *ngIf="tipMessage()">💡 {{ tipMessage() }}</small>
+            </div>
+
+            <div class="bottom-bar" *ngIf="exercise() as ex">
+                <div class="bar-text">
+                    <strong>Uniones:</strong>
+                    <span>{{ pairedCount() }} / {{ leftItems(ex).length }}</span>
+                </div>
+
+                <div class="bar-actions">
+                    <button type="button" class="reset-path-btn" [disabled]="isSubmitting() || pairedCount() === 0"
+                        (click)="clearPairings()">
+                        ↺ Reiniciar
+                    </button>
+                    <button type="button" class="cartoon-verify-btn"
+                        [disabled]="isSubmitting() || pairedCount() < leftItems(ex).length"
+                        (click)="submitMatchings(ex)">
+                        {{ isSubmitting() ? 'Verificando…' : 'Verificar ▶' }}
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
