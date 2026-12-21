@@ -6,8 +6,7 @@ import { GameApiService } from '../../services/game-api.service';
 import type { LevelHubLevel } from '../../services/quest.service';
 import { LEVEL_HUB_SCENE_CONFIGS } from './shared/level-hub.registry';
 import { BURNED_LEVELS_ENABLED, BURNED_LEVELS_UNLOCK_ALL } from '../../data/burned-levels.config';
-
-type LevelNumber = 1 | 2 | LevelHubLevel;
+import { computeMapUnlockState, type LevelNumber } from './level-select.utils';
 
 interface LevelButtonDef {
   level: LevelNumber;
@@ -80,19 +79,20 @@ export class LevelSelectScene extends Phaser.Scene {
       .setInteractive({ useHandCursor: true });
     backBtn.on('pointerdown', () => this.scene.start('MainMenuScene'));
 
-    // Estado por nivel: completado y desbloqueado (cada nivel se abre al completar el anterior).
+    // Estado por nivel: completado y desbloqueado (cada nivel se abre al completar el anterior,
+    // y no vuelve a bloquearse si se reinicia un nivel anterior ya completado).
     const done = new Map<LevelNumber, boolean>();
-    const unlocked = new Map<LevelNumber, boolean>();
-    LEVEL_BUTTONS.forEach(({ level }, index) => {
+    LEVEL_BUTTONS.forEach(({ level }) => {
       done.set(level, this.isLevelComplete(level));
-      unlocked.set(
-        level,
-        index === 0 ||
-          done.get(LEVEL_BUTTONS[index - 1].level) === true ||
-          (BURNED_LEVELS_ENABLED && BURNED_LEVELS_UNLOCK_ALL && level >= 3),
-      );
     });
-    const isLevel1Done = done.get(1) === true;
+    const unlocked = computeMapUnlockState(
+      LEVEL_BUTTONS.map((item) => item.level),
+      (level) => done.get(level) === true,
+      (level) => this.gameApi?.hasCompletedLevelRecord(level) ?? false,
+      (level) => this.isLevelUnlockedInProgress(level),
+      BURNED_LEVELS_ENABLED && BURNED_LEVELS_UNLOCK_ALL,
+    );
+    const hasUnlockedAfterOne = LEVEL_BUTTONS.some(({ level }) => level > 1 && unlocked.get(level) === true);
 
     let selectedLevel: LevelNumber = 1;
     const images = new Map<LevelNumber, Phaser.GameObjects.Image>();
@@ -112,11 +112,12 @@ export class LevelSelectScene extends Phaser.Scene {
         }
       });
       const def = buttonOf(selectedLevel);
-      const playX = isLevel1Done ? width * def.xRatio : width / 2;
+      const playX = hasUnlockedAfterOne ? width * def.xRatio : width / 2;
       playBtn.setX(playX);
       levelHint.setX(playX).setText(`Iniciando Nivel ${selectedLevel}…`);
       if (replayContainer && replayText) {
         replayContainer.setVisible(done.get(selectedLevel) === true);
+        replayContainer.setX(def.xRatio >= 0.55 ? width * 0.25 : width * 0.75);
         replayText.setText(`🔄 VOLVER A JUGAR NIVEL ${selectedLevel}`);
       }
     };
@@ -159,7 +160,27 @@ export class LevelSelectScene extends Phaser.Scene {
       }
     });
 
-    playBtn = this.add.image(isLevel1Done ? width * 0.22 : width / 2, height - 54, 'ls_btn_play')
+    const bitacoraContainer = this.add.container(width - 84, 42);
+    const bitacoraGfx = this.add.graphics();
+    bitacoraGfx.fillStyle(0xfef3c7, 1);
+    bitacoraGfx.fillRoundedRect(-62, -19, 124, 38, 16);
+    bitacoraGfx.fillStyle(0xf97316, 1);
+    bitacoraGfx.fillRoundedRect(-59, -16, 118, 32, 13);
+    const bitacoraLabel = this.add.text(0, 0, '📖 BITÁCORA', {
+      fontFamily: 'Outfit, sans-serif',
+      fontSize: '13px',
+      fontStyle: 'bold',
+      color: '#ffffff',
+      stroke: '#9a3412',
+      strokeThickness: 3,
+    }).setOrigin(0.5);
+    const bitacoraHit = this.add.rectangle(0, 0, 124, 38, 0x000000, 0).setInteractive({ useHandCursor: true });
+    bitacoraHit.on('pointerover', () => bitacoraContainer.setScale(1.05));
+    bitacoraHit.on('pointerout', () => bitacoraContainer.setScale(1));
+    bitacoraHit.on('pointerdown', () => this.gameService?.isHistoryOpen.set(true));
+    bitacoraContainer.add([bitacoraGfx, bitacoraLabel, bitacoraHit]).setDepth(15);
+
+    playBtn = this.add.image(hasUnlockedAfterOne ? width * 0.22 : width / 2, height - 54, 'ls_btn_play')
       .setDisplaySize(170, 56)
       .setInteractive({ useHandCursor: true });
     levelHint = this.add.text(width * 0.38, height - 96, 'Iniciando Nivel 2…', {
@@ -181,7 +202,7 @@ export class LevelSelectScene extends Phaser.Scene {
     });
 
     if (LEVEL_BUTTONS.some(({ level }) => done.get(level))) {
-      replayContainer = this.add.container(width * 0.72, height - 54);
+      replayContainer = this.add.container(width * 0.75, height - 54);
       const replayGfx = this.add.graphics();
       replayGfx.fillStyle(0x0f766e, 1);
       replayGfx.fillRoundedRect(-115, -26, 230, 52, 18);
@@ -264,14 +285,28 @@ export class LevelSelectScene extends Phaser.Scene {
     if (level === 1) {
       return this.isLevelOneComplete();
     }
-    const levelId = (level === 2 ? this.gameApi?.levelTwo() : this.gameApi?.levelData(level))?.nivel_id ??
-      this.gameApi?.levels().find((item) => item.numero === level)?.nivel_id;
+    const levelId = this.levelIdFor(level);
     if (!levelId) {
       return false;
     }
     return this.gameApi?.progresses().some(
       (item) => item.nivel === levelId && item.estado === 'COMPLETADO',
     ) ?? false;
+  }
+
+  private isLevelUnlockedInProgress(level: LevelNumber): boolean {
+    const levelId = this.levelIdFor(level);
+    if (!levelId) {
+      return false;
+    }
+    return this.gameApi?.progresses().some(
+      (item) => item.nivel === levelId && item.estado !== 'BLOQUEADO',
+    ) ?? false;
+  }
+
+  private levelIdFor(level: LevelNumber): string | undefined {
+    return (level === 2 ? this.gameApi?.levelTwo() : this.gameApi?.levelData(level))?.nivel_id ??
+      this.gameApi?.levels().find((item) => item.numero === level)?.nivel_id;
   }
 
   private startLevelTwo(

@@ -339,6 +339,7 @@ export class GameApiService {
 
   private levelTwoDataRequest?: Observable<BackendLevelDetail>;
   private readonly levelDataRequests = new Map<number, Observable<BackendLevelDetail>>();
+  private readonly knownLevelNumbers = new Map<string, number>();
 
   loadGameData(): Observable<void> {
     this.loading.set(true);
@@ -347,6 +348,7 @@ export class GameApiService {
     return this.http.get<ApiCollection<BackendLevel> | BackendLevel[]>(`${this.apiUrl}/content/levels/`).pipe(
       map((response) => this.asArray(response)),
       switchMap((levels) => {
+        this.registerLevelNumbers(levels);
         const levelOne = levels.find((level) => level.numero === 1);
         if (!levelOne) {
           return throwError(() => new Error('El backend no tiene contenido para el nivel 1.'));
@@ -369,6 +371,7 @@ export class GameApiService {
           })),
           tap((data) => {
             this.level.set(data.level);
+            this.registerLevelNumbers([data.level, ...this.burned.levelSummaries()]);
             const progress = data.progressList.find((item) => item.nivel === levelOne.nivel_id) ?? null;
             this.levels.set(this.withBurnedLevels(levels));
             this.progress.set(progress);
@@ -378,11 +381,16 @@ export class GameApiService {
               ...data.attempts.filter((attempt) => !localAttemptIds.has(attempt.intento_id)),
               ...this.burned.state.attempts,
             ]);
-            this.levelRecords.set(data.records.filter((record) => record.nivel === levelOne.nivel_id));
+            const localRecordIds = new Set(this.burned.state.records.map((record) => record.registro_id));
+            this.levelRecords.set([
+              ...data.records.filter((record) => !localRecordIds.has(record.registro_id)),
+              ...this.burned.state.records,
+            ]);
             this.avatar.set(data.avatar);
             this.shop.set(data.shop);
             this.syncAvatarToPlayer(data.avatar);
             this.syncFrontendState(true);
+            this.prefetchUnlockedDetails(levels, data.progressList, data.records);
             void this.syncBurned();
           }),
           map(() => undefined),
@@ -441,7 +449,11 @@ export class GameApiService {
           return throwError(() => new Error('El backend no tiene contenido para el nivel 2.'));
         }
         return this.http.get<BackendLevelDetail>(`${this.apiUrl}/content/levels/${levelTwo.nivel_id}/`).pipe(
-          tap((detail) => this.levelTwo.set(detail)),
+          tap((detail) => {
+            this.registerLevelNumbers([detail]);
+            this.levelTwo.set(detail);
+            this.syncFrontendState();
+          }),
         );
       }),
       finalize(() => {
@@ -557,11 +569,13 @@ export class GameApiService {
         }
         return this.http.get<BackendLevelDetail>(`${this.apiUrl}/content/levels/${target.nivel_id}/`).pipe(
           tap((detail) => {
+            this.registerLevelNumbers([detail]);
             if (levelNumber === 2) {
               this.levelTwo.set(detail);
             } else {
               this.levelDetails.update((items) => ({ ...items, [levelNumber]: detail }));
             }
+            this.syncFrontendState();
           }),
         );
       }),
@@ -646,10 +660,13 @@ export class GameApiService {
       return of(existingProgress);
     }
     return this.http.post<BackendProgress>(`${this.apiUrl}/progress/levels/${levelId}/start/`, {}).pipe(
-      tap((progress) => this.progresses.update((items) => [
-        progress,
-        ...items.filter((item) => item.nivel !== progress.nivel),
-      ])),
+      tap((progress) => {
+        this.progresses.update((items) => [
+          progress,
+          ...items.filter((item) => item.nivel !== progress.nivel),
+        ]);
+        this.syncFrontendState();
+      }),
     );
   }
 
@@ -666,10 +683,13 @@ export class GameApiService {
       progreso: BackendProgress;
     }>(`${this.apiUrl}/progress/levels/${levelId}/reset/`, {}).pipe(
       map((response) => ({ ...response.progreso, fecha_reinicio: response.reinicio.fecha_reinicio })),
-      tap((progress) => this.progresses.update((items) => [
-        progress,
-        ...items.filter((item) => item.nivel !== progress.nivel),
-      ])),
+      tap((progress) => {
+        this.progresses.update((items) => [
+          progress,
+          ...items.filter((item) => item.nivel !== progress.nivel),
+        ]);
+        this.syncFrontendState();
+      }),
     );
   }
 
@@ -696,6 +716,7 @@ export class GameApiService {
         this.progresses.update((items) =>
           items.map((item) => item.nivel === levelId ? { ...item, estado: 'COMPLETADO' } : item),
         );
+        this.syncFrontendState();
       }),
       switchMap((record) => this.http.get<BackendAvatar>(`${this.apiUrl}/avatars/me/`).pipe(
         tap((avatar) => {
@@ -733,10 +754,13 @@ export class GameApiService {
     }
 
     return this.http.post<BackendProgress>(`${this.apiUrl}/progress/levels/${levelId}/start/`, {}).pipe(
-      tap((progress) => this.progresses.update((items) => [
-        progress,
-        ...items.filter((item) => item.nivel !== progress.nivel),
-      ])),
+      tap((progress) => {
+        this.progresses.update((items) => [
+          progress,
+          ...items.filter((item) => item.nivel !== progress.nivel),
+        ]);
+        this.syncFrontendState();
+      }),
     );
   }
 
@@ -751,10 +775,13 @@ export class GameApiService {
       progreso: BackendProgress;
     }>(`${this.apiUrl}/progress/levels/${levelId}/reset/`, {}).pipe(
       map((response) => ({ ...response.progreso, fecha_reinicio: response.reinicio.fecha_reinicio })),
-      tap((progress) => this.progresses.update((items) => [
-        progress,
-        ...items.filter((item) => item.nivel !== progress.nivel),
-      ])),
+      tap((progress) => {
+        this.progresses.update((items) => [
+          progress,
+          ...items.filter((item) => item.nivel !== progress.nivel),
+        ]);
+        this.syncFrontendState();
+      }),
     );
   }
 
@@ -790,6 +817,11 @@ export class GameApiService {
     return this.http.post<BackendAttempt>(`${this.apiUrl}/progress/attempts/submit/`, submission).pipe(
       tap((attempt) => {
         this.attempts.update((attempts) => [attempt, ...attempts]);
+        if (attempt.soles_ganados) {
+          this.avatar.update((avatar) =>
+            avatar ? { ...avatar, soles: avatar.soles + (attempt.soles_ganados ?? 0) } : avatar,
+          );
+        }
         this.syncFrontendState();
       }),
     );
@@ -815,6 +847,11 @@ export class GameApiService {
           soles_ganados: result.soles_ganados,
           created: result.creado,
         }, ...attempts]);
+        if (result.soles_ganados) {
+          this.avatar.update((avatar) =>
+            avatar ? { ...avatar, soles: avatar.soles + result.soles_ganados } : avatar,
+          );
+        }
         this.syncFrontendState();
       }),
       catchError((error: unknown) => {
@@ -871,7 +908,15 @@ export class GameApiService {
         this.progresses.update((items) =>
           items.map((item) => item.nivel === levelId ? { ...item, estado: 'COMPLETADO' } : item),
         );
+        this.syncFrontendState();
       }),
+      switchMap((record) => this.http.get<BackendAvatar>(`${this.apiUrl}/avatars/me/`).pipe(
+        tap((avatar) => {
+          this.avatar.set(avatar);
+          this.syncAvatarToPlayer(avatar);
+        }),
+        map(() => record),
+      )),
     );
   }
 
@@ -899,66 +944,140 @@ export class GameApiService {
     );
   }
 
-  private syncFrontendState(syncZone: boolean = false): void {
-    const level = this.level();
-    if (!level) {
-      return;
+  /** Devuelve el detalle cargado de un nivel (1-6) si está disponible en memoria. */
+  levelDetailFor(levelNumber: number): BackendLevelDetail | null {
+    if (levelNumber === 1) {
+      return this.level();
     }
+    if (levelNumber === 2) {
+      return this.levelTwo();
+    }
+    return this.levelData(levelNumber);
+  }
 
-    const progress = this.progress();
-    const resetAt = progress?.fecha_reinicio ? Date.parse(progress.fecha_reinicio) : 0;
-    const levelExerciseIds = new Set(level.ejercicios.map((exercise) => exercise.ejercicio_id));
-    const currentAttempts = this.attempts().filter((attempt) =>
-      levelExerciseIds.has(attempt.ejercicio) &&
-      (!resetAt || Date.parse(attempt.fecha_hora) > resetAt),
-    );
-    const completedExerciseIds = new Set(
-      currentAttempts.filter((attempt) => attempt.completado).map((attempt) => attempt.ejercicio),
-    );
+  /** Indica si existe al menos un registro de finalización para el nivel indicado. */
+  hasCompletedLevelRecord(levelNumber: number): boolean {
+    return this.levelRecords().some((record) => this.recordLevelNumber(record) === levelNumber);
+  }
 
-    const bagExercise = level.ejercicios.find((exercise) => exercise.tipo === 'BUSCAR_OBJETOS');
-    const matchingExercise = level.ejercicios.find((exercise) => exercise.tipo === 'UNIR_CON_LINEAS');
-    const wordSearchExercise = level.ejercicios.find((exercise) => exercise.tipo === 'SOPA_DE_LETRAS');
-    const oralExercises = level.ejercicios.filter((exercise) =>
-      exercise.tipo === 'ORAL' && exercise.obligatorio,
-    );
-    let questStep = 0;
-    const bagCompleted = !!bagExercise && completedExerciseIds.has(bagExercise.ejercicio_id);
-    const wordSearchCompleted = !!wordSearchExercise &&
-      completedExerciseIds.has(wordSearchExercise.ejercicio_id);
-    const matchingCompleted = !!matchingExercise &&
-      completedExerciseIds.has(matchingExercise.ejercicio_id);
-    if (bagCompleted) {
-      questStep = 2;
-      if (wordSearchCompleted) {
-        questStep = 3;
-        if (matchingCompleted) {
-          questStep = 4;
-          if (oralExercises.length > 0 && oralExercises.every((exercise) =>
-            completedExerciseIds.has(exercise.ejercicio_id),
-          )) {
-            questStep = 5;
+  private registerLevelNumbers(levels: ReadonlyArray<Pick<BackendLevel, 'nivel_id' | 'numero'>>): void {
+    levels.forEach((item) => {
+      if (item.nivel_id && item.numero) {
+        this.knownLevelNumbers.set(item.nivel_id, item.numero);
+      }
+    });
+  }
+
+  private recordLevelNumber(record: BackendLevelRecord): number | null {
+    const known = this.knownLevelNumbers.get(record.nivel);
+    if (known !== undefined) {
+      return known;
+    }
+    const byCurrent = this.levels().find((item) => item.nivel_id === record.nivel)?.numero;
+    if (byCurrent !== undefined) {
+      return byCurrent;
+    }
+    const normalizedTitle = record.nivel_titulo.trim().toLowerCase();
+    return this.levels().find((item) => item.titulo.trim().toLowerCase() === normalizedTitle)?.numero ?? null;
+  }
+
+  private prefetchUnlockedDetails(
+    levels: BackendLevel[],
+    progressList: BackendProgress[],
+    records: BackendLevelRecord[],
+  ): void {
+    const unlockedOrRecorded = new Set<number>();
+    progressList.forEach((item) => {
+      if (item.estado !== 'BLOQUEADO') {
+        const num = this.knownLevelNumbers.get(item.nivel);
+        if (num && num >= 2) unlockedOrRecorded.add(num);
+      }
+    });
+    records.forEach((record) => {
+      const num = this.recordLevelNumber(record);
+      if (num && num >= 2) unlockedOrRecorded.add(num);
+    });
+
+    levels.forEach((item) => {
+      if (item.numero === 2 && unlockedOrRecorded.has(2) && !this.levelTwo()) {
+        this.loadLevelTwoData().subscribe({ error: () => undefined });
+      } else if (item.numero >= 3 && !this.burned.has(item.numero) && unlockedOrRecorded.has(item.numero)) {
+        this.loadLevelData(item.numero).subscribe({ error: () => undefined });
+      }
+    });
+  }
+
+  private syncFrontendState(syncZone: boolean = false): void {
+    const levelOne = this.level();
+    if (levelOne) {
+      const progress = this.progress();
+      const resetAt = progress?.fecha_reinicio ? Date.parse(progress.fecha_reinicio) : 0;
+      const levelExerciseIds = new Set(levelOne.ejercicios.map((exercise) => exercise.ejercicio_id));
+      const currentAttempts = this.attempts().filter((attempt) =>
+        levelExerciseIds.has(attempt.ejercicio) &&
+        (!resetAt || Date.parse(attempt.fecha_hora) > resetAt),
+      );
+      const completedExerciseIds = new Set(
+        currentAttempts.filter((attempt) => attempt.completado).map((attempt) => attempt.ejercicio),
+      );
+
+      const bagExercise = levelOne.ejercicios.find((exercise) => exercise.tipo === 'BUSCAR_OBJETOS');
+      const matchingExercise = levelOne.ejercicios.find((exercise) => exercise.tipo === 'UNIR_CON_LINEAS');
+      const wordSearchExercise = levelOne.ejercicios.find((exercise) => exercise.tipo === 'SOPA_DE_LETRAS');
+      const oralExercises = levelOne.ejercicios.filter((exercise) =>
+        exercise.tipo === 'ORAL' && exercise.obligatorio,
+      );
+      let questStep = 0;
+      const bagCompleted = !!bagExercise && completedExerciseIds.has(bagExercise.ejercicio_id);
+      const wordSearchCompleted = !!wordSearchExercise &&
+        completedExerciseIds.has(wordSearchExercise.ejercicio_id);
+      const matchingCompleted = !!matchingExercise &&
+        completedExerciseIds.has(matchingExercise.ejercicio_id);
+      if (bagCompleted) {
+        questStep = 2;
+        if (wordSearchCompleted) {
+          questStep = 3;
+          if (matchingCompleted) {
+            questStep = 4;
+            if (oralExercises.length > 0 && oralExercises.every((exercise) =>
+              completedExerciseIds.has(exercise.ejercicio_id),
+            )) {
+              questStep = 5;
+            }
           }
         }
       }
+
+      const completedLevel = progress?.estado === 'COMPLETADO';
+      const started = !!progress && progress.estado !== 'DISPONIBLE' && progress.estado !== 'BLOQUEADO';
+      this.questService.syncProgressFromBackend(questStep, completedLevel, started, syncZone);
     }
 
-    const completedLevel = progress?.estado === 'COMPLETADO';
-    const started = !!progress && progress.estado !== 'DISPONIBLE' && progress.estado !== 'BLOQUEADO';
-    this.questService.syncProgressFromBackend(questStep, completedLevel, started, syncZone);
+    const completedLevels = this.toCompletedLevels(this.levelRecords());
+    const unlockedSet = new Set<number>([1]);
+    this.progresses().forEach((item) => {
+      if (item.estado !== 'BLOQUEADO') {
+        const num = this.knownLevelNumbers.get(item.nivel) ?? this.levels().find((lvl) => lvl.nivel_id === item.nivel)?.numero;
+        if (num !== undefined) {
+          unlockedSet.add(num);
+        }
+      }
+    });
+    completedLevels.forEach((record) => {
+      unlockedSet.add(record.levelId);
+      if (record.levelId < 6) {
+        unlockedSet.add(record.levelId + 1);
+      }
+    });
+    const maxUnlocked = Math.max(...unlockedSet);
+    for (let lvl = 1; lvl <= maxUnlocked; lvl++) {
+      unlockedSet.add(lvl);
+    }
 
-    const levelNumbers = new Map(this.levels().map((item) => [item.nivel_id, item.numero]));
-    const unlockedIds = this.progresses()
-      .filter((item) => item.estado !== 'BLOQUEADO')
-      .map((item) => levelNumbers.get(item.nivel))
-      .filter((number): number is number => number !== undefined);
     this.gameService.syncBackendRecords(
-      this.toHistory(currentAttempts, level.ejercicios, completedExerciseIds),
-      this.toCompletedLevels(
-        this.levelRecords(),
-        level.ejercicios.filter((exercise) => exercise.obligatorio).length,
-      ),
-      unlockedIds,
+      this.toAllLevelsHistory(),
+      completedLevels,
+      Array.from(unlockedSet),
     );
     const avatar = this.avatar();
     if (avatar) {
@@ -972,62 +1091,192 @@ export class GameApiService {
     this.playerService.syncBackendAttributes(avatar.elementos);
   }
 
-  private toHistory(
-    attempts: BackendAttempt[],
-    exercises: BackendExercise[],
-    completedIds: Set<string>,
-  ): ActivityHistoryItem[] {
-    const activityGroups: Array<{ type: ExerciseType[]; activityType: ActivityType; title: string }> = [
-      { type: ['BUSCAR_OBJETOS'], activityType: 'suitcase_search', title: 'Actividad 1: Búsqueda del Equipaje' },
-      { type: ['SOPA_DE_LETRAS'], activityType: 'word_search', title: 'Actividad 2: Clima de Lima (Sopa de Letras)' },
-      { type: ['UNIR_CON_LINEAS'], activityType: 'multiple_choice', title: 'Actividad 3: Familia y Ocupaciones' },
-      { type: ['ORAL', 'SELECCION'], activityType: 'listening_speaking', title: 'Actividad 4: Speaking' },
+  private toAllLevelsHistory(): ActivityHistoryItem[] {
+    const levels: BackendLevelDetail[] = [];
+    for (const num of [1, 2, 3, 4, 5, 6]) {
+      const detail = this.levelDetailFor(num);
+      if (detail) {
+        levels.push(detail);
+      }
+    }
+    const items = levels.flatMap((detail) => this.toLevelHistory(detail));
+    return items.sort((a, b) => (b.levelId ?? 1) - (a.levelId ?? 1));
+  }
+
+  private toLevelHistory(levelDetail: BackendLevelDetail): ActivityHistoryItem[] {
+    const levelNumber = levelDetail.numero;
+    const progress = this.progresses().find((item) => item.nivel === levelDetail.nivel_id) ??
+      (levelNumber === 1 ? this.progress() : null);
+    const resetAt = progress?.fecha_reinicio ? Date.parse(progress.fecha_reinicio) : 0;
+    const levelExerciseIds = new Set(levelDetail.ejercicios.map((exercise) => exercise.ejercicio_id));
+    const currentAttempts = this.attempts().filter((attempt) =>
+      levelExerciseIds.has(attempt.ejercicio) &&
+      (!resetAt || Date.parse(attempt.fecha_hora) > resetAt),
+    );
+    const completedIds = new Set(
+      currentAttempts.filter((attempt) => attempt.completado).map((attempt) => attempt.ejercicio),
+    );
+
+    const groupDefs: Array<{
+      key: 'search' | 'word_search' | 'matching' | 'speaking';
+      types: ExerciseType[];
+      activityType: ActivityType;
+      fallbackLabel: string;
+    }> = [
+      { key: 'search', types: ['BUSCAR_OBJETOS'], activityType: 'suitcase_search', fallbackLabel: 'Búsqueda' },
+      { key: 'word_search', types: ['SOPA_DE_LETRAS'], activityType: 'word_search', fallbackLabel: 'Sopa de Letras' },
+      { key: 'matching', types: ['UNIR_CON_LINEAS'], activityType: 'multiple_choice', fallbackLabel: 'Unir con Líneas' },
+      { key: 'speaking', types: ['ORAL', 'SELECCION'], activityType: 'listening_speaking', fallbackLabel: 'Speaking' },
     ];
 
-    return activityGroups.flatMap((group) => {
-      const groupExercises = exercises.filter((exercise) =>
-        exercise.obligatorio && group.type.includes(exercise.tipo),
-      );
-      if (!groupExercises.length || !groupExercises.every((exercise) => completedIds.has(exercise.ejercicio_id))) {
+    const activityTitlesByLevel: Record<number, Partial<Record<'search' | 'word_search' | 'matching' | 'speaking', string>>> = {
+      1: {
+        search: 'Búsqueda del Equipaje',
+        word_search: 'Clima de Lima (Sopa de Letras)',
+        matching: 'Familia y Ocupaciones',
+        speaking: 'Speaking',
+      },
+      2: {
+        search: 'Búsqueda del Pasaporte',
+        matching: 'Viajeros y Países',
+        word_search: 'Pasatiempos (Sopa de Letras)',
+        speaking: 'Speaking — Itinerario',
+      },
+      3: {
+        search: 'Búsqueda de la Cámara',
+        matching: 'Horario del Tour',
+        word_search: 'Transportes (Sopa de Letras)',
+        speaking: 'Speaking — Tiempo Libre',
+      },
+      4: {
+        search: 'Álbum de Recuerdos',
+        word_search: 'Pasado Simple (Sopa de Letras)',
+        matching: 'Fotos del Día',
+        speaking: 'Speaking — Recuerdos del Día',
+      },
+      5: {
+        search: 'Folleto del Inti Raymi',
+        matching: 'Actividades del Inti Raymi',
+        word_search: 'Animales (Sopa de Letras)',
+        speaking: 'Speaking — Sobre tu País',
+      },
+      6: {
+        search: 'Chullo de Machu Picchu',
+        word_search: 'Comida (Sopa de Letras)',
+        matching: 'Platos del Restaurante',
+        speaking: 'Speaking — Machu Picchu',
+      },
+    };
+
+    const orderedGroups = groupDefs
+      .map((def) => {
+        const groupExercises = levelDetail.ejercicios.filter(
+          (exercise) => exercise.obligatorio && def.types.includes(exercise.tipo),
+        );
+        const minOrder = groupExercises.length
+          ? Math.min(...groupExercises.map((exercise) => exercise.orden))
+          : Number.MAX_SAFE_INTEGER;
+        return { ...def, groupExercises, minOrder };
+      })
+      .filter((group) => group.groupExercises.length > 0)
+      .sort((a, b) => a.minOrder - b.minOrder);
+
+    return orderedGroups.flatMap((group, index) => {
+      if (!group.groupExercises.every((exercise) => completedIds.has(exercise.ejercicio_id))) {
         return [];
       }
 
-      const exerciseIds = new Set(groupExercises.map((exercise) => exercise.ejercicio_id));
-      const groupAttempts = attempts.filter((attempt) => exerciseIds.has(attempt.ejercicio));
+      const exerciseIds = new Set(group.groupExercises.map((exercise) => exercise.ejercicio_id));
+      const groupAttempts = currentAttempts.filter((attempt) => exerciseIds.has(attempt.ejercicio));
       const completedAttempts = groupAttempts.filter((attempt) => attempt.completado);
-      const score = Math.round(
-        completedAttempts.reduce((best, attempt) => Math.max(best, Number(attempt.puntuacion)), 0) /
-          Math.max(1, groupExercises.length) / 5,
+      const bestPerExercise = group.groupExercises.map((exercise) =>
+        completedAttempts
+          .filter((attempt) => attempt.ejercicio === exercise.ejercicio_id)
+          .reduce((best, attempt) => Math.max(best, Number(attempt.puntuacion)), 0),
       );
+      const averagePercent = bestPerExercise.reduce((sum, val) => sum + val, 0) / Math.max(1, group.groupExercises.length);
+      const rawScore = Math.round(averagePercent / 5);
       const attemptsCount = groupAttempts.length;
       const grade = this.gameService.calculateGradeFromAttempts(attemptsCount);
-      const latestAttempt = groupAttempts[0];
+      const score = rawScore || grade.score;
+      const latestAttempt = groupAttempts.reduce<BackendAttempt | undefined>(
+        (latest, attempt) =>
+          !latest || Date.parse(attempt.fecha_hora) > Date.parse(latest.fecha_hora) ? attempt : latest,
+        undefined,
+      );
+      const label = activityTitlesByLevel[levelNumber]?.[group.key] ?? group.fallbackLabel;
+      const syncNote = latestAttempt?.estado_sincronizacion === 'LOCAL'
+        ? 'Guardado localmente (pendiente de sincronización).'
+        : 'Resultado sincronizado con el backend.';
+
       return [{
-        id: `backend_${group.activityType}`,
-        levelId: 1,
+        id: `backend_${levelNumber}_${group.activityType}`,
+        levelId: levelNumber,
         activityType: group.activityType,
-        title: group.title,
-        score: score || grade.score,
+        title: `Actividad ${index + 1}: ${label}`,
+        score,
         maxScore: 20,
         attempts: attemptsCount,
         gradeLabel: score >= 18 ? 'Excelente' : score >= 15 ? 'Muy bien' : score >= 12 ? 'Bien' : 'Aprobado',
         mistakesCount: Math.max(0, attemptsCount - completedAttempts.length),
         completed: true,
-        notes: 'Resultado sincronizado con el backend.',
-        timestamp: latestAttempt ? new Date(latestAttempt.fecha_hora).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '',
+        notes: `${levelDetail.titulo} • ${syncNote}`,
+        timestamp: latestAttempt
+          ? new Date(latestAttempt.fecha_hora).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+          : '',
       }];
     });
   }
 
-  private toCompletedLevels(records: BackendLevelRecord[], exerciseCount: number): CompletedLevelRecord[] {
-    return records.map((record) => ({
-      levelId: 1,
-      levelName: record.nivel_titulo,
-      completedAt: new Date(record.fecha_finalizacion).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      solesAwarded: record.soles_ganados ?? 0,
-      averageScore: Math.round(Number(record.puntaje_total) / Math.max(1, exerciseCount) / 5 * 10) / 10,
-      maxScore: 20,
-    }));
+  private toCompletedLevels(records: BackendLevelRecord[]): CompletedLevelRecord[] {
+    const grouped = new Map<number, {
+      latest: BackendLevelRecord;
+      solesAwarded: number;
+    }>();
+
+    records.forEach((record) => {
+      const levelNumber = this.recordLevelNumber(record);
+      if (levelNumber === null) {
+        return;
+      }
+      const existing = grouped.get(levelNumber);
+      if (!existing) {
+        grouped.set(levelNumber, {
+          latest: record,
+          solesAwarded: record.soles_ganados ?? 0,
+        });
+        return;
+      }
+      const isNewer = Date.parse(record.fecha_finalizacion) >= Date.parse(existing.latest.fecha_finalizacion);
+      grouped.set(levelNumber, {
+        latest: isNewer ? record : existing.latest,
+        solesAwarded: Math.max(existing.solesAwarded, record.soles_ganados ?? 0),
+      });
+    });
+
+    return Array.from(grouped.entries())
+      .sort(([a], [b]) => a - b)
+      .map(([levelNumber, { latest, solesAwarded }]) => {
+        const detail = this.levelDetailFor(levelNumber);
+        const progress = this.progresses().find(
+          (item) => (this.knownLevelNumbers.get(item.nivel) ?? null) === levelNumber || item.nivel === latest.nivel,
+        );
+        const exerciseCount = detail
+          ? detail.ejercicios.filter((exercise) => exercise.obligatorio).length
+          : (progress?.ejercicios_totales || 4);
+        const averageScore = Math.min(
+          20,
+          Math.round((Number(latest.puntaje_total) / Math.max(1, exerciseCount) / 5) * 10) / 10,
+        );
+        return {
+          levelId: levelNumber,
+          levelName: latest.nivel_titulo,
+          completedAt: new Date(latest.fecha_finalizacion).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          solesAwarded,
+          averageScore,
+          maxScore: 20,
+        };
+      });
   }
 
   private asArray<T>(response: ApiCollection<T> | T[]): T[] {
@@ -1130,6 +1379,7 @@ export class GameApiService {
       ejercicios_completados: 0,
     };
     this.burnedSaveProgress(progress);
+    this.syncFrontendState();
     return progress;
   }
 
@@ -1191,7 +1441,14 @@ export class GameApiService {
       fecha_finalizacion: record.fecha_finalizacion,
       ejercicios_completados: required.length,
     });
+    if (this.burned.has(levelNumber + 1)) {
+      const nextProgress = this.burnedProgressOf(levelNumber + 1);
+      if (!nextProgress || nextProgress.estado === 'BLOQUEADO') {
+        this.burnedSaveProgress(this.burnedNewProgress(levelNumber + 1, 'DISPONIBLE'));
+      }
+    }
     this.levelRecords.update((records) => [record, ...records.filter((item) => item.registro_id !== record.registro_id)]);
+    this.syncFrontendState();
     const avatar = this.avatar();
     if (avatar) {
       this.syncAvatarToPlayer(avatar);
@@ -1263,6 +1520,7 @@ export class GameApiService {
     const nowCompleted = this.burnedCompletedIds(levelNumber).size;
     this.burnedSaveProgress({ ...progress, ejercicios_completados: nowCompleted });
     this.attempts.update((attempts) => [attempt, ...attempts]);
+    this.syncFrontendState();
     const avatar = this.avatar();
     if (avatar) {
       this.syncAvatarToPlayer(avatar);

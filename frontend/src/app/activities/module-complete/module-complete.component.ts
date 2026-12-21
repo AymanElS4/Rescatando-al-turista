@@ -75,19 +75,15 @@ export class ModuleCompleteModalComponent {
   get alreadyClaimedHubSoles(): boolean {
     const level = this.hubLevel;
     if (!level) return false;
-    const levelId = this.gameApi.levelData(level)?.nivel_id;
-    return this.playerService.hasLevelSolesReward(level) ||
-      (Boolean(levelId) && this.gameApi.levelRecords().some((record) => record.nivel === levelId));
+    return this.playerService.hasLevelSolesReward(level) || this.gameApi.hasCompletedLevelRecord(level);
   }
 
   get alreadyClaimedSoles(): boolean {
-    return this.playerService.hasLevelSolesReward(1) || this.gameApi.levelRecords().length > 0;
+    return this.playerService.hasLevelSolesReward(1) || this.gameApi.hasCompletedLevelRecord(1);
   }
 
   get alreadyClaimedLevelTwoSoles(): boolean {
-    const levelTwoId = this.gameApi.levelTwo()?.nivel_id;
-    return this.playerService.hasLevelSolesReward(2) ||
-      (Boolean(levelTwoId) && this.gameApi.levelRecords().some((record) => record.nivel === levelTwoId));
+    return this.playerService.hasLevelSolesReward(2) || this.gameApi.hasCompletedLevelRecord(2);
   }
 
   public finishModule(): void {

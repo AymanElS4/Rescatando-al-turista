@@ -8,8 +8,8 @@ import { PlayerService } from '../../services/player.service';
   standalone: true,
   imports: [CommonModule],
   template: `
-    <div class="modal-backdrop" *ngIf="isOpen()">
-      <div class="modal-box rpg-box animate-float">
+    <div class="modal-backdrop" *ngIf="isOpen()" (click)="close()">
+      <div class="modal-box rpg-box animate-float" (click)="$event.stopPropagation()">
         <!-- Header -->
         <div class="modal-header">
           <div>
@@ -50,7 +50,10 @@ import { PlayerService } from '../../services/player.service';
 
           <div *ngFor="let item of history()" class="history-item">
             <div class="item-header">
-              <span class="item-title">{{ item.title }}</span>
+              <span class="item-title">
+                <span class="level-badge">Nivel {{ item.levelId ?? 1 }}</span>
+                {{ item.title }}
+              </span>
               <span class="item-time">{{ item.timestamp }}</span>
             </div>
             <div class="item-details">
@@ -78,20 +81,21 @@ import { PlayerService } from '../../services/player.service';
       align-items: center;
       justify-content: center;
       z-index: 190;
-      padding: 16px;
+      padding: 12px;
     }
 
     .modal-box {
       width: 100%;
       max-width: 440px;
-      padding: 20px;
+      padding: 16px 18px;
       background: #fffbeb;
       border: 4px solid #b45309;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 10px;
       box-shadow: 0 16px 36px rgba(0,0,0,0.6);
-      max-height: 85vh;
+      max-height: 100%;
+      overflow: hidden;
     }
 
     .modal-header {
@@ -186,14 +190,30 @@ import { PlayerService } from '../../services/player.service';
     .item-header {
       display: flex;
       justify-content: space-between;
+      align-items: center;
+      gap: 8px;
       .item-title {
         font-size: 12px;
         font-weight: 800;
         color: #1e293b;
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .level-badge {
+        background: #fef3c7;
+        border: 1px solid #f59e0b;
+        color: #92400e;
+        border-radius: 6px;
+        padding: 1px 6px;
+        font-size: 10px;
+        font-weight: 900;
       }
       .item-time {
         font-size: 10px;
         color: #64748b;
+        flex-shrink: 0;
       }
     }
 
