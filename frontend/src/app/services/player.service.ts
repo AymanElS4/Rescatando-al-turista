@@ -3,15 +3,10 @@ import { PlayerState, PlayerCustomization, InventoryItem, Badge, EquippedAttribu
 import { AudioSynthesisService } from './audio.service';
 
 const DEFAULT_UNLOCKED_CUSTOMIZATIONS = [
-  'head_none',
   'head_chullo',
-  'head_gorra',
   'shirt_white',
   'pants_blue',
   'skin_default',
-  'skin_warm',
-  'skin_light',
-  'skin_deep',
 ];
 
 const DEFAULT_EQUIPPED_ATTRIBUTES: EquippedAttributes = {
@@ -178,11 +173,17 @@ export class PlayerService {
     const equipped = elements.filter((element) => element.equipado);
 
     this.player.update((player) => {
-      const equippedAttributes = {
+      const equippedAttributes: EquippedAttributes = {
         ...DEFAULT_EQUIPPED_ATTRIBUTES,
-        ...(player.equippedAttributes ?? {}),
+        gender: player.equippedAttributes?.gender ?? DEFAULT_EQUIPPED_ATTRIBUTES.gender,
       };
-      const customization = { ...player.customization };
+      const customization: PlayerCustomization = {
+        ...player.customization,
+        skinTone: DEFAULT_PLAYER.customization.skinTone,
+        outfitColor: DEFAULT_PLAYER.customization.outfitColor,
+        pantsColor: DEFAULT_PLAYER.customization.pantsColor,
+        hat: DEFAULT_PLAYER.customization.hat,
+      };
       for (const element of equipped) {
         const attribute = SERVER_ATTRIBUTE_CATALOG[element.recurso_visual];
         if (!attribute || attribute.category !== element.categoria) continue;
@@ -206,7 +207,6 @@ export class PlayerService {
         ...player,
         unlockedCustomizationIds: Array.from(new Set([
           ...DEFAULT_UNLOCKED_CUSTOMIZATIONS,
-          ...(player.unlockedCustomizationIds ?? []),
           ...ownedIds,
         ])),
         equippedAttributes,

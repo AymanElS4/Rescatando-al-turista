@@ -14,15 +14,69 @@ from .serializers import (
 )
 
 
+DEFAULT_AVATAR_ELEMENT_KEYS = (
+    "head_chullo",
+    "shirt_white",
+    "pants_blue",
+    "skin_default",
+)
+
+
+def ensure_default_avatar_elements(avatar):
+    default_elements = list(
+        Elemento.objects.filter(recurso_visual__in=DEFAULT_AVATAR_ELEMENT_KEYS)
+    )
+    if not default_elements:
+        return
+
+    existing_element_ids = set(
+        AvatarElemento.objects.filter(
+            avatar=avatar,
+            elemento_id__in=default_elements,
+        ).values_list("elemento_id_id", flat=True)
+    )
+    equipped_categories = set(
+        AvatarElemento.objects.filter(
+            avatar=avatar,
+            equipado=True,
+        ).values_list("categoria", flat=True)
+    )
+
+    for elemento in default_elements:
+        if elemento.elemento_id in existing_element_ids:
+            continue
+        categoria = elemento.categoria or "ESTETICO"
+        should_equip = categoria not in equipped_categories
+        AvatarElemento.objects.get_or_create(
+            avatar=avatar,
+            elemento_id=elemento,
+            defaults={
+                "nombre": elemento.nombre or "Elemento estético",
+                "categoria": categoria,
+                "equipado": should_equip,
+            },
+        )
+        if should_equip:
+            equipped_categories.add(categoria)
+
+
+@transaction.atomic
+def get_or_create_avatar_with_defaults(user):
+    avatar, created = Avatar.objects.get_or_create(jugador=user)
+    avatar = Avatar.objects.select_for_update().get(pk=avatar.pk)
+    ensure_default_avatar_elements(avatar)
+    return avatar, created
+
+
 class AvatarMeView(APIView):
     permission_classes = (permissions.IsAuthenticated,)
 
     def get(self, request):
-        avatar, _ = Avatar.objects.get_or_create(jugador=request.user)
+        avatar, _ = get_or_create_avatar_with_defaults(request.user)
         return Response(AvatarSerializer(avatar).data)
 
     def post(self, request):
-        avatar, created = Avatar.objects.get_or_create(jugador=request.user)
+        avatar, created = get_or_create_avatar_with_defaults(request.user)
         return Response(
             AvatarSerializer(avatar).data,
             status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
@@ -40,6 +94,7 @@ def purchase_element(user, elemento):
 
     avatar, _ = Avatar.objects.get_or_create(jugador=user)
     avatar = Avatar.objects.select_for_update().get(pk=avatar.pk)
+    ensure_default_avatar_elements(avatar)
     owned_element = AvatarElemento.objects.filter(
         avatar=avatar,
         elemento_id=elemento,

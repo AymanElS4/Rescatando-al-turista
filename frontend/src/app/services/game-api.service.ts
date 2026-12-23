@@ -1797,10 +1797,13 @@ export class GameApiService {
           ...avatar,
           elementos: [
             element,
-            ...avatar.elementos.filter((item) =>
-              item.avatar_elemento_id !== element.avatar_elemento_id &&
-              !(element.equipado && item.categoria === element.categoria),
-            ),
+            ...avatar.elementos
+              .filter((item) => item.avatar_elemento_id !== element.avatar_elemento_id)
+              .map((item) =>
+                element.equipado && item.categoria === element.categoria
+                  ? { ...item, equipado: false }
+                  : item,
+              ),
           ],
         } : avatar);
         const avatar = this.avatar();

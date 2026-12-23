@@ -552,4 +552,87 @@ describe('GameApiService Bitacora Multi-Level Sync', () => {
     expect(api.isLevelCurrentlyCompleted(3)).toBe(false);
     expect(api.pendingSync()).toBe(0);
   });
+
+  it('keeps only 1 default customization item per category and preserves purchased items when switching equipment', () => {
+    const api = TestBed.inject(GameApiService);
+    const player = TestBed.inject(PlayerService);
+    const base = environment.apiBaseUrl;
+
+    // Solo 1 objeto predeterminado por categoría (cabeza, camisa, pantalón, piel)
+    expect(player.isCustomizationUnlocked('head_chullo')).toBe(true);
+    expect(player.isCustomizationUnlocked('shirt_white')).toBe(true);
+    expect(player.isCustomizationUnlocked('pants_blue')).toBe(true);
+    expect(player.isCustomizationUnlocked('skin_default')).toBe(true);
+    expect(player.isCustomizationUnlocked('head_none')).toBe(false);
+    expect(player.isCustomizationUnlocked('head_gorra')).toBe(false);
+    expect(player.isCustomizationUnlocked('skin_light')).toBe(false);
+    expect(player.isCustomizationUnlocked('shirt_red')).toBe(false);
+
+    api.avatar.set({
+      avatar_id: 'av-test',
+      soles: 100,
+      actualizado_en: '2026-01-01T10:00:00Z',
+      elementos: [
+        {
+          avatar_elemento_id: 'ae-white',
+          elemento_id: 'el-white',
+          fecha_seleccion: '2026-01-01T10:00:00Z',
+          nombre: 'Polo Blanco',
+          categoria: 'shirt',
+          equipado: true,
+          recurso_visual: 'shirt_white',
+        },
+      ],
+    });
+    player.setServerSoles(100);
+
+    // Compra Polo Guía por 30 Soles y lo equipa
+    api.purchaseElement('el-red').subscribe();
+    http.expectOne(`${base}/avatars/shop/elements/el-red/purchase/`).flush({
+      elemento: {
+        avatar_elemento_id: 'ae-red',
+        elemento_id: 'el-red',
+        fecha_seleccion: '2026-01-01T10:01:00Z',
+        nombre: 'Polo Guía',
+        categoria: 'shirt',
+        equipado: false,
+        recurso_visual: 'shirt_red',
+      },
+      comprado: true,
+      soles: 70,
+    });
+    expect(player.soles()).toBe(70);
+
+    api.equipElement('ae-red', true).subscribe();
+    http.expectOne(`${base}/avatars/elements/ae-red/`).flush({
+      avatar_elemento_id: 'ae-red',
+      elemento_id: 'el-red',
+      fecha_seleccion: '2026-01-01T10:01:00Z',
+      nombre: 'Polo Guía',
+      categoria: 'shirt',
+      equipado: true,
+      recurso_visual: 'shirt_red',
+    });
+    expect(player.player().equippedAttributes.shirtId).toBe('shirt_red');
+    expect(api.ownedAvatarElement('el-red')).toBeTruthy();
+    expect(api.ownedAvatarElement('el-white')).toBeTruthy();
+
+    // Al cambiar de vuelta al Polo Blanco, el Polo Guía debe seguir comprado y el saldo en 70 Soles
+    api.equipElement('ae-white', true).subscribe();
+    http.expectOne(`${base}/avatars/elements/ae-white/`).flush({
+      avatar_elemento_id: 'ae-white',
+      elemento_id: 'el-white',
+      fecha_seleccion: '2026-01-01T10:00:00Z',
+      nombre: 'Polo Blanco',
+      categoria: 'shirt',
+      equipado: true,
+      recurso_visual: 'shirt_white',
+    });
+    expect(player.soles()).toBe(70);
+    expect(player.player().equippedAttributes.shirtId).toBe('shirt_white');
+    expect(api.ownedAvatarElement('el-red')).toBeTruthy();
+    expect(api.ownedAvatarElement('el-red')?.equipado).toBe(false);
+    expect(api.ownedAvatarElement('el-white')?.equipado).toBe(true);
+    expect(player.isCustomizationUnlocked('shirt_red')).toBe(true);
+  });
 });

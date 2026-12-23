@@ -1,4 +1,5 @@
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
 from rest_framework.test import APIClient
@@ -202,3 +203,96 @@ class AvatarCreationAPITests(TestCase):
         avatar.refresh_from_db()
         self.assertEqual(avatar.soles, 100)
         self.assertFalse(AvatarElemento.objects.filter(avatar=avatar).exists())
+
+    def test_seeded_shop_has_only_one_free_default_per_category_and_initializes_new_users(self):
+        call_command("seed_default_shop")
+
+        shop_elements = Elemento.objects.filter(tienda__nombre="Tienda de personalización")
+        free_elements = sorted(
+            shop_elements.filter(precio_soles=0).values_list("categoria", "recurso_visual")
+        )
+        self.assertEqual(
+            free_elements,
+            [
+                ("head", "head_chullo"),
+                ("pants", "pants_blue"),
+                ("shirt", "shirt_white"),
+                ("skin", "skin_default"),
+            ],
+        )
+
+        user = get_user_model().objects.create_user(
+            email="nuevo-guia@example.com",
+            password="secure-password-123",
+            nombre="Nuevo",
+        )
+        client = self.authenticated_client(user, "secure-password-123")
+
+        me_response = client.get(reverse("avatar-me"))
+        self.assertEqual(me_response.status_code, 200)
+        self.assertEqual(me_response.data["soles"], 0)
+        self.assertEqual(len(me_response.data["elementos"]), 4)
+        self.assertEqual(
+            {(el["categoria"], el["recurso_visual"], el["equipado"]) for el in me_response.data["elementos"]},
+            {
+                ("head", "head_chullo", True),
+                ("shirt", "shirt_white", True),
+                ("pants", "pants_blue", True),
+                ("skin", "skin_default", True),
+            },
+        )
+
+    def test_buying_and_switching_items_keeps_purchased_items_and_soles_consistent(self):
+        call_command("seed_default_shop")
+        user = get_user_model().objects.create_user(
+            email="comprador@example.com",
+            password="secure-password-123",
+            nombre="Comprador",
+        )
+        Avatar.objects.create(jugador=user, soles=100)
+        client = self.authenticated_client(user, "secure-password-123")
+
+        me_response = client.get(reverse("avatar-me"))
+        default_shirt = next(
+            el for el in me_response.data["elementos"] if el["recurso_visual"] == "shirt_white"
+        )
+        red_shirt = Elemento.objects.get(recurso_visual="shirt_red")
+
+        buy_red = client.post(
+            reverse("shop-element-purchase", kwargs={"elemento_id": red_shirt.elemento_id}),
+            {},
+            format="json",
+        )
+        self.assertEqual(buy_red.status_code, 200)
+        self.assertTrue(buy_red.data["comprado"])
+        self.assertEqual(buy_red.data["soles"], 70)
+
+        equip_red = client.patch(
+            reverse(
+                "avatar-element-update",
+                kwargs={"avatar_elemento_id": buy_red.data["elemento"]["avatar_elemento_id"]},
+            ),
+            {"equipado": True},
+            format="json",
+        )
+        self.assertEqual(equip_red.status_code, 200)
+        self.assertTrue(equip_red.data["equipado"])
+
+        # Switch back to default white shirt; red shirt remains owned and soles stay 70.
+        equip_default = client.patch(
+            reverse(
+                "avatar-element-update",
+                kwargs={"avatar_elemento_id": default_shirt["avatar_elemento_id"]},
+            ),
+            {"equipado": True},
+            format="json",
+        )
+        self.assertEqual(equip_default.status_code, 200)
+
+        after_switch = client.get(reverse("avatar-me"))
+        self.assertEqual(after_switch.status_code, 200)
+        self.assertEqual(after_switch.data["soles"], 70)
+        by_key = {el["recurso_visual"]: el for el in after_switch.data["elementos"]}
+        self.assertIn("shirt_red", by_key)
+        self.assertFalse(by_key["shirt_red"]["equipado"])
+        self.assertTrue(by_key["shirt_white"]["equipado"])

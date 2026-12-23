@@ -2,7 +2,7 @@ import * as Phaser from 'phaser';
 import { PlayerService } from '../../services/player.service';
 import { GameService } from '../../services/game.service';
 import { GameApiService } from '../../services/game-api.service';
-import { switchMap, tap } from 'rxjs';
+import { Subscription, switchMap, tap } from 'rxjs';
 import { PlayerCustomization } from '../../models/player.models';
 import {
   buildTopDownPlayerTexture,
@@ -26,9 +26,9 @@ interface AttributeCatalogItem {
 
 const ATTRIBUTE_CATALOG: Record<AttributeCategory, AttributeCatalogItem[]> = {
   head: [
-    { id: 'head_none', category: 'head', name: 'Sin gorro', price: 0, hatValue: 'none' },
     { id: 'head_chullo', category: 'head', name: 'Chullo Andino', price: 0, layerKey: 'fb_head_chullo', hatValue: 'chullo' },
-    { id: 'head_gorra', category: 'head', name: 'Gorra de Guía', price: 0, layerKey: 'fb_head_gorra', hatValue: 'gorra' },
+    { id: 'head_none', category: 'head', name: 'Sin gorro', price: 20, hatValue: 'none' },
+    { id: 'head_gorra', category: 'head', name: 'Gorra de Guía', price: 30, layerKey: 'fb_head_gorra', hatValue: 'gorra' },
     { id: 'head_montera', category: 'head', name: 'Montera Roja', price: 50, layerKey: 'fb_head_montera', hatValue: 'montera' },
     { id: 'head_chullo_dorado', category: 'head', name: 'Chullo Dorado', price: 100, layerKey: 'fb_head_chullo_dorado', hatValue: 'chullo_dorado' },
     { id: 'head_montera_azul', category: 'head', name: 'Montera Real', price: 120, layerKey: 'fb_head_montera_azul', hatValue: 'sombrero' },
@@ -47,10 +47,10 @@ const ATTRIBUTE_CATALOG: Record<AttributeCategory, AttributeCatalogItem[]> = {
     { id: 'pants_green', category: 'pants', name: 'Pantalón Verde', price: 70, layerKey: 'fb_pants_green', colorHex: '#166534' },
   ],
   skin: [
-    { id: 'skin_light', category: 'skin', name: 'Clara', price: 0, layerKey: 'fb_skin_light', colorHex: '#ffe0c8' },
     { id: 'skin_default', category: 'skin', name: 'Natural', price: 0, layerKey: 'fb_skin_default', colorHex: '#f5c29b' },
-    { id: 'skin_warm', category: 'skin', name: 'Cálida', price: 0, layerKey: 'fb_skin_warm', colorHex: '#e0a97d' },
-    { id: 'skin_deep', category: 'skin', name: 'Morena', price: 0, layerKey: 'fb_skin_deep', colorHex: '#b97a52' },
+    { id: 'skin_light', category: 'skin', name: 'Clara', price: 30, layerKey: 'fb_skin_light', colorHex: '#ffe0c8' },
+    { id: 'skin_warm', category: 'skin', name: 'Cálida', price: 30, layerKey: 'fb_skin_warm', colorHex: '#e0a97d' },
+    { id: 'skin_deep', category: 'skin', name: 'Morena', price: 30, layerKey: 'fb_skin_deep', colorHex: '#b97a52' },
   ],
 };
 
@@ -73,6 +73,9 @@ export class CharacterCustomizationScene extends Phaser.Scene {
 
   private slotContainer!: Phaser.GameObjects.Container;
   private isSubmittingAttribute = false;
+  private isLoadingShop = false;
+  private shopRefreshSub?: Subscription;
+  private activeMutationSub?: Subscription;
 
   constructor(
     private playerService?: PlayerService,
@@ -110,6 +113,17 @@ export class CharacterCustomizationScene extends Phaser.Scene {
 
   create(): void {
     const { width, height } = this.cameras.main;
+    this.isSubmittingAttribute = false;
+    this.isLoadingShop = false;
+
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.shopRefreshSub?.unsubscribe();
+      this.shopRefreshSub = undefined;
+      this.activeMutationSub?.unsubscribe();
+      this.activeMutationSub = undefined;
+      this.isSubmittingAttribute = false;
+      this.isLoadingShop = false;
+    });
 
     const equipped = this.playerService?.player().equippedAttributes;
     this.selectedGender = equipped?.gender ?? 'male';
@@ -254,15 +268,33 @@ export class CharacterCustomizationScene extends Phaser.Scene {
     this.renderSlots();
 
     if (this.gameApi) {
-      this.gameApi.loadAvatarAndShop().subscribe({
+      const needsInitialLoad = this.gameApi.shop().length === 0 || !this.gameApi.avatar();
+      if (needsInitialLoad) {
+        this.isLoadingShop = true;
+        this.statusText.setText('Cargando tienda de personalización...');
+        this.statusText.setColor('#fef08a');
+      }
+      this.shopRefreshSub?.unsubscribe();
+      this.shopRefreshSub = this.gameApi.loadAvatarAndShop().subscribe({
         next: () => {
+          this.isLoadingShop = false;
+          if (!this.scene.isActive()) return;
           this.selectedGender = this.playerService?.player().equippedAttributes?.gender ?? this.selectedGender;
           refreshGender();
+          this.statusText.setText('Selecciona o compra atributos con tus Soles');
+          this.statusText.setColor('#fef08a');
           this.refreshSolesDisplay();
           this.refreshCharacterPreview();
           this.renderSlots();
         },
-        error: () => undefined,
+        error: (error: unknown) => {
+          this.isLoadingShop = false;
+          if (!this.scene.isActive()) return;
+          if (needsInitialLoad) {
+            this.statusText.setText(this.gameApi?.getErrorMessage(error) ?? 'No se pudo cargar la tienda.');
+            this.statusText.setColor('#fca5a5');
+          }
+        },
       });
     }
   }
@@ -328,6 +360,17 @@ export class CharacterCustomizationScene extends Phaser.Scene {
     this.slotContainer.removeAll(true);
 
     const { width, height } = this.cameras.main;
+    this.isSubmittingAttribute = false;
+    this.isLoadingShop = false;
+
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.shopRefreshSub?.unsubscribe();
+      this.shopRefreshSub = undefined;
+      this.activeMutationSub?.unsubscribe();
+      this.activeMutationSub = undefined;
+      this.isSubmittingAttribute = false;
+      this.isLoadingShop = false;
+    });
     const items = ATTRIBUTE_CATALOG[this.selectedTab];
     const player = this.playerService?.player();
     const resolved = resolveAvatarAppearance(player?.equippedAttributes, player?.customization);
@@ -357,10 +400,11 @@ export class CharacterCustomizationScene extends Phaser.Scene {
         if (!item) continue;
 
         const shopItem = this.gameApi?.shopElementByKey(item.id);
+        const effectivePrice = shopItem ? shopItem.precio_soles : item.price;
         const owned = shopItem && this.gameApi?.ownedAvatarElement(shopItem.elemento_id);
         const unlocked = this.gameApi && shopItem
-          ? item.price === 0 || !!owned
-          : this.playerService ? this.playerService.isCustomizationUnlocked(item.id) : item.price === 0;
+          ? effectivePrice === 0 || !!owned
+          : this.playerService ? this.playerService.isCustomizationUnlocked(item.id) : effectivePrice === 0;
 
         this.renderSlotIcon(item, x, y, unlocked);
 
@@ -377,8 +421,8 @@ export class CharacterCustomizationScene extends Phaser.Scene {
         const badgeLabel = isEquipped
           ? '✓ Equipado'
           : unlocked
-            ? 'Gratis / Tuyo'
-            : `🪙 ${item.price} Soles`;
+            ? (effectivePrice === 0 ? 'Predeterminado' : '✓ Comprado')
+            : `🪙 ${effectivePrice} Soles`;
         const badgeColor = isEquipped ? '#15803d' : unlocked ? '#0369a1' : '#b45309';
 
         const priceTxt = this.add.text(x, y + 42, badgeLabel, {
@@ -403,9 +447,9 @@ export class CharacterCustomizationScene extends Phaser.Scene {
     if (item.category === 'skin' && item.colorHex) {
       const swatch = this.add.graphics();
       const c = Phaser.Display.Color.HexStringToColor(item.colorHex).color;
-      swatch.fillStyle(c, 1);
+      swatch.fillStyle(c, alpha);
       swatch.fillCircle(x, y - 12, 22);
-      swatch.lineStyle(3, 0x334155, 1);
+      swatch.lineStyle(3, 0x334155, alpha);
       swatch.strokeCircle(x, y - 12, 22);
       this.slotContainer.add(swatch);
       return;
@@ -437,14 +481,20 @@ export class CharacterCustomizationScene extends Phaser.Scene {
 
   private onSelectItem(item: AttributeCatalogItem): void {
     const playerService = this.playerService;
-    if (!playerService || this.isSubmittingAttribute) return;
+    if (!playerService || this.isSubmittingAttribute || this.isLoadingShop) return;
+
+    // Prevent an in-flight initial refresh from overwriting this purchase/equip mutation.
+    this.shopRefreshSub?.unsubscribe();
+    this.shopRefreshSub = undefined;
 
     const shopItem = this.gameApi?.shopElementByKey(item.id);
-    if (!this.gameApi || (!shopItem && item.price === 0)) {
-      const result = playerService.purchaseOrEquipAttribute(item);
+    const effectivePrice = shopItem ? shopItem.precio_soles : item.price;
+
+    if (!this.gameApi || (!shopItem && effectivePrice === 0)) {
+      const result = playerService.purchaseOrEquipAttribute({ ...item, price: effectivePrice });
       if (!result.ok) {
         this.statusText.setText(
-          `🔒 "${item.name}" cuesta ${item.price} Soles (tienes ${playerService.soles()}). ¡Completa niveles!`,
+          `🔒 "${item.name}" cuesta ${effectivePrice} Soles (tienes ${playerService.soles()}). ¡Completa niveles!`,
         );
         this.statusText.setColor('#fca5a5');
         return;
@@ -464,6 +514,20 @@ export class CharacterCustomizationScene extends Phaser.Scene {
     }
 
     const owned = this.gameApi.ownedAvatarElement(shopItem.elemento_id);
+    if (owned?.equipado) {
+      this.statusText.setText(`✓ Ya tienes equipado: ${item.name}`);
+      this.statusText.setColor('#fef08a');
+      return;
+    }
+
+    if (!owned && effectivePrice > 0 && playerService.soles() < effectivePrice) {
+      this.statusText.setText(
+        `🔒 "${item.name}" cuesta ${effectivePrice} Soles (tienes ${playerService.soles()}). ¡Completa niveles!`,
+      );
+      this.statusText.setColor('#fca5a5');
+      return;
+    }
+
     let purchased = false;
     const equipRequest = owned
       ? this.gameApi.equipElement(owned.avatar_elemento_id, true)
@@ -473,12 +537,15 @@ export class CharacterCustomizationScene extends Phaser.Scene {
       );
     this.isSubmittingAttribute = true;
     this.statusText.setText(`Guardando "${item.name}"...`);
-    equipRequest.subscribe({
+    this.statusText.setColor('#fef08a');
+    this.activeMutationSub?.unsubscribe();
+    this.activeMutationSub = equipRequest.subscribe({
       next: () => {
         this.isSubmittingAttribute = false;
-        playerService.applyBackendAttribute(item);
+        playerService.applyBackendAttribute({ ...item, price: effectivePrice });
+        if (!this.scene.isActive()) return;
         this.statusText.setText(
-          purchased ? `🎉 ¡Compraste y equipaste "${item.name}" por ${item.price} Soles!` : `✨ Equipado: ${item.name}`,
+          purchased ? `🎉 ¡Compraste y equipaste "${item.name}" por ${effectivePrice} Soles!` : `✨ Equipado: ${item.name}`,
         );
         this.statusText.setColor(purchased ? '#86efac' : '#fef08a');
         this.refreshSolesDisplay();
@@ -487,8 +554,12 @@ export class CharacterCustomizationScene extends Phaser.Scene {
       },
       error: (error: unknown) => {
         this.isSubmittingAttribute = false;
+        if (!this.scene.isActive()) return;
         this.statusText.setText(this.gameApi?.getErrorMessage(error) ?? 'No se pudo guardar el atributo.');
         this.statusText.setColor('#fca5a5');
+        this.refreshSolesDisplay();
+        this.refreshCharacterPreview();
+        this.renderSlots();
       },
     });
   }
