@@ -26,6 +26,7 @@ class ProgresoNivelSerializer(serializers.ModelSerializer):
     nivel_titulo = serializers.CharField(source="nivel.titulo", read_only=True)
     ejercicios_completados = serializers.SerializerMethodField()
     ejercicios_totales = serializers.SerializerMethodField()
+    recompensa_otorgada = serializers.SerializerMethodField()
 
     class Meta:
         model = ProgresoNivel
@@ -39,8 +40,15 @@ class ProgresoNivelSerializer(serializers.ModelSerializer):
             "fecha_reinicio",
             "ejercicios_completados",
             "ejercicios_totales",
+            "recompensa_otorgada",
         )
         read_only_fields = fields
+
+    def get_recompensa_otorgada(self, progress):
+        return RegistroNivel.objects.filter(
+            jugador=progress.jugador,
+            nivel=progress.nivel,
+        ).exists()
 
     def get_ejercicios_completados(self, progress):
         attempts = Intento.objects.filter(

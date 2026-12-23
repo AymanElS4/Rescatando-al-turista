@@ -900,3 +900,149 @@ class ProgressWorkflowAPITests(TestCase):
         self.assertEqual(res.status_code, 201, res.data)
         self.assertTrue(res.data["completado"])
         self.assertTrue(res.data["es_correcto"])
+
+    def test_reset_level_blocks_subsequent_levels_and_clears_active_records(self):
+        levels = [
+            Nivel.objects.create(numero=num, titulo=f"Nivel {num}")
+            for num in (1, 2, 3)
+        ]
+        exercises = [
+            Ejercicio.objects.create(
+                nivel=level,
+                tipo=Ejercicio.Tipo.SELECCION,
+                orden=1,
+                enunciado=f"Pregunta nivel {level.numero}.",
+            )
+            for level in levels
+        ]
+        options = [
+            Opcion.objects.create(ejercicio=exercise, texto="Correcta", es_correcta=True)
+            for exercise in exercises
+        ]
+
+        # Completar niveles 1 y 2 para desbloquear el nivel 3
+        for idx in (0, 1):
+            start_res = self.client.post(
+                reverse("start-level", kwargs={"nivel_id": levels[idx].nivel_id}),
+                format="json",
+            )
+            self.assertEqual(start_res.status_code, 200, start_res.data)
+            submit_res = self.client.post(
+                reverse("submit-attempt"),
+                {
+                    "ejercicio": str(exercises[idx].ejercicio_id),
+                    "opcion_seleccionada": str(options[idx].opcion_id),
+                },
+                format="json",
+            )
+            self.assertEqual(submit_res.status_code, 201, submit_res.data)
+            fin_res = self.client.post(
+                reverse("finalize-level", kwargs={"nivel_id": levels[idx].nivel_id}),
+                format="json",
+            )
+            self.assertEqual(fin_res.status_code, 201, fin_res.data)
+
+        records_before = self.client.get(reverse("level-records"))
+        self.assertEqual(records_before.status_code, 200)
+        self.assertEqual(len(records_before.data["results"]), 2)
+        self.assertEqual(
+            ProgresoNivel.objects.get(jugador=self.user, nivel=levels[2]).estado,
+            ProgresoNivel.Estado.DISPONIBLE,
+        )
+
+        # Reiniciar Nivel 2: Nivel 1 sigue completado, Nivel 2 queda disponible y Nivel 3 se bloquea
+        reset_l2 = self.client.post(
+            reverse("reset-level", kwargs={"nivel_id": levels[1].nivel_id}),
+            format="json",
+        )
+        self.assertEqual(reset_l2.status_code, 201, reset_l2.data)
+        self.assertEqual(
+            ProgresoNivel.objects.get(jugador=self.user, nivel=levels[0]).estado,
+            ProgresoNivel.Estado.COMPLETADO,
+        )
+        self.assertEqual(
+            ProgresoNivel.objects.get(jugador=self.user, nivel=levels[1]).estado,
+            ProgresoNivel.Estado.DISPONIBLE,
+        )
+        self.assertEqual(
+            ProgresoNivel.objects.get(jugador=self.user, nivel=levels[2]).estado,
+            ProgresoNivel.Estado.BLOQUEADO,
+        )
+        blocked_l3_start = self.client.post(
+            reverse("start-level", kwargs={"nivel_id": levels[2].nivel_id}),
+            format="json",
+        )
+        self.assertEqual(blocked_l3_start.status_code, 400)
+
+        records_after_l2_reset = self.client.get(reverse("level-records"))
+        self.assertEqual(len(records_after_l2_reset.data["results"]), 1)
+        self.assertEqual(
+            str(records_after_l2_reset.data["results"][0]["nivel"]),
+            str(levels[0].nivel_id),
+        )
+
+        # Volver a completar Nivel 2: no vuelve a dar los 100 soles de finalización, pero vuelve a abrir Nivel 3
+        self.client.post(
+            reverse("start-level", kwargs={"nivel_id": levels[1].nivel_id}),
+            format="json",
+        )
+        self.client.post(
+            reverse("submit-attempt"),
+            {
+                "ejercicio": str(exercises[1].ejercicio_id),
+                "opcion_seleccionada": str(options[1].opcion_id),
+            },
+            format="json",
+        )
+        recomplete_l2 = self.client.post(
+            reverse("finalize-level", kwargs={"nivel_id": levels[1].nivel_id}),
+            format="json",
+        )
+        self.assertEqual(recomplete_l2.status_code, 201, recomplete_l2.data)
+        self.assertEqual(recomplete_l2.data["soles_ganados"], 0)
+        self.assertEqual(
+            ProgresoNivel.objects.get(jugador=self.user, nivel=levels[2]).estado,
+            ProgresoNivel.Estado.DISPONIBLE,
+        )
+        self.assertEqual(len(self.client.get(reverse("level-records")).data["results"]), 2)
+
+        # Reiniciar Nivel 1: tanto Nivel 2 como Nivel 3 quedan BLOQUEADOS y la bitácora sin registros activos
+        reset_l1 = self.client.post(
+            reverse("reset-level", kwargs={"nivel_id": levels[0].nivel_id}),
+            format="json",
+        )
+        self.assertEqual(reset_l1.status_code, 201, reset_l1.data)
+        self.assertEqual(
+            ProgresoNivel.objects.get(jugador=self.user, nivel=levels[0]).estado,
+            ProgresoNivel.Estado.DISPONIBLE,
+        )
+        self.assertEqual(
+            ProgresoNivel.objects.get(jugador=self.user, nivel=levels[1]).estado,
+            ProgresoNivel.Estado.BLOQUEADO,
+        )
+        self.assertEqual(
+            ProgresoNivel.objects.get(jugador=self.user, nivel=levels[2]).estado,
+            ProgresoNivel.Estado.BLOQUEADO,
+        )
+        self.assertEqual(
+            self.client.post(
+                reverse("start-level", kwargs={"nivel_id": levels[1].nivel_id}),
+                format="json",
+            ).status_code,
+            400,
+        )
+        self.assertEqual(
+            self.client.post(
+                reverse("start-level", kwargs={"nivel_id": levels[2].nivel_id}),
+                format="json",
+            ).status_code,
+            400,
+        )
+        self.assertEqual(self.client.get(reverse("level-records")).data["results"], [])
+
+        progress_list = {
+            str(item["nivel"]): item
+            for item in self.client.get(reverse("my-progress")).data["results"]
+        }
+        self.assertTrue(progress_list[str(levels[0].nivel_id)]["recompensa_otorgada"])
+        self.assertTrue(progress_list[str(levels[1].nivel_id)]["recompensa_otorgada"])

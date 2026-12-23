@@ -144,6 +144,7 @@ export interface BackendProgress {
   fecha_reinicio?: string | null;
   ejercicios_completados: number;
   ejercicios_totales: number;
+  recompensa_otorgada?: boolean;
 }
 
 export interface BackendAttempt {
@@ -297,6 +298,7 @@ export class GameApiService {
   );
 
   constructor() {
+    this.registerLevelNumbers(this.burned.levelSummaries());
     if (typeof window !== 'undefined') {
       window.addEventListener('online', () => {
         this.isOnline.set(true);
@@ -390,7 +392,7 @@ export class GameApiService {
             this.shop.set(data.shop);
             this.syncAvatarToPlayer(data.avatar);
             this.syncFrontendState(true);
-            this.prefetchUnlockedDetails(levels, data.progressList, data.records);
+            this.prefetchUnlockedDetails(levels);
             void this.syncBurned();
           }),
           map(() => undefined),
@@ -684,11 +686,11 @@ export class GameApiService {
     }>(`${this.apiUrl}/progress/levels/${levelId}/reset/`, {}).pipe(
       map((response) => ({ ...response.progreso, fecha_reinicio: response.reinicio.fecha_reinicio })),
       tap((progress) => {
-        this.progresses.update((items) => [
+        this.applyLevelReset(
+          levelNumber,
           progress,
-          ...items.filter((item) => item.nivel !== progress.nivel),
-        ]);
-        this.syncFrontendState();
+          progress.fecha_reinicio ?? new Date().toISOString(),
+        );
       }),
     );
   }
@@ -714,7 +716,16 @@ export class GameApiService {
           ...records.filter((item) => item.registro_id !== record.registro_id),
         ]);
         this.progresses.update((items) =>
-          items.map((item) => item.nivel === levelId ? { ...item, estado: 'COMPLETADO' } : item),
+          items.map((item) =>
+            item.nivel === levelId
+              ? {
+                ...item,
+                estado: 'COMPLETADO',
+                fecha_finalizacion: record.fecha_finalizacion,
+                recompensa_otorgada: true,
+              }
+              : item,
+          ),
         );
         this.syncFrontendState();
       }),
@@ -776,11 +787,11 @@ export class GameApiService {
     }>(`${this.apiUrl}/progress/levels/${levelId}/reset/`, {}).pipe(
       map((response) => ({ ...response.progreso, fecha_reinicio: response.reinicio.fecha_reinicio })),
       tap((progress) => {
-        this.progresses.update((items) => [
+        this.applyLevelReset(
+          2,
           progress,
-          ...items.filter((item) => item.nivel !== progress.nivel),
-        ]);
-        this.syncFrontendState();
+          progress.fecha_reinicio ?? new Date().toISOString(),
+        );
       }),
     );
   }
@@ -793,13 +804,11 @@ export class GameApiService {
     }>(`${this.apiUrl}/progress/levels/${levelId}/reset/`, {}).pipe(
       map((response) => ({ ...response.progreso, fecha_reinicio: response.reinicio.fecha_reinicio })),
       tap((progress) => {
-        this.progress.set(progress);
-        this.progresses.update((items) => [
+        this.applyLevelReset(
+          1,
           progress,
-          ...items.filter((item) => item.nivel !== progress.nivel),
-        ]);
-        this.questService.restartLevelOne();
-        this.syncFrontendState(true);
+          progress.fecha_reinicio ?? new Date().toISOString(),
+        );
       }),
     );
   }
@@ -906,7 +915,16 @@ export class GameApiService {
           ...records.filter((item) => item.registro_id !== record.registro_id),
         ]);
         this.progresses.update((items) =>
-          items.map((item) => item.nivel === levelId ? { ...item, estado: 'COMPLETADO' } : item),
+          items.map((item) =>
+            item.nivel === levelId
+              ? {
+                ...item,
+                estado: 'COMPLETADO',
+                fecha_finalizacion: record.fecha_finalizacion,
+                recompensa_otorgada: true,
+              }
+              : item,
+          ),
         );
         this.syncFrontendState();
       }),
@@ -930,7 +948,17 @@ export class GameApiService {
         ]);
         const progress = this.progress();
         if (progress) {
-          this.progress.set({ ...progress, estado: 'COMPLETADO' });
+          const completedProgress: BackendProgress = {
+            ...progress,
+            estado: 'COMPLETADO',
+            fecha_finalizacion: record.fecha_finalizacion,
+            recompensa_otorgada: true,
+          };
+          this.progress.set(completedProgress);
+          this.progresses.update((items) => [
+            completedProgress,
+            ...items.filter((item) => item.nivel !== levelId),
+          ]);
         }
         this.syncFrontendState();
       }),
@@ -955,9 +983,25 @@ export class GameApiService {
     return this.levelData(levelNumber);
   }
 
-  /** Indica si existe al menos un registro de finalización para el nivel indicado. */
+  /** Indica si existe al menos un registro de finalización activo para el nivel indicado. */
   hasCompletedLevelRecord(levelNumber: number): boolean {
     return this.levelRecords().some((record) => this.recordLevelNumber(record) === levelNumber);
+  }
+
+  /** Indica si el nivel indicado figura como completado actualmente (sin reinicio posterior). */
+  isLevelCurrentlyCompleted(levelNumber: number): boolean {
+    return this.progressForLevel(levelNumber)?.estado === 'COMPLETADO';
+  }
+
+  /** Indica si la recompensa única de 100 Soles por finalizar el nivel ya fue otorgada. */
+  hasClaimedLevelReward(levelNumber: number): boolean {
+    if (this.hasCompletedLevelRecord(levelNumber)) {
+      return true;
+    }
+    if (this.progressForLevel(levelNumber)?.recompensa_otorgada) {
+      return true;
+    }
+    return (this.burned.state.rewardedLevels ?? []).includes(levelNumber);
   }
 
   private registerLevelNumbers(levels: ReadonlyArray<Pick<BackendLevel, 'nivel_id' | 'numero'>>): void {
@@ -966,6 +1010,43 @@ export class GameApiService {
         this.knownLevelNumbers.set(item.nivel_id, item.numero);
       }
     });
+  }
+
+  private progressLevelNumber(progress: BackendProgress): number | null {
+    const known = this.knownLevelNumbers.get(progress.nivel);
+    if (known !== undefined) {
+      return known;
+    }
+    const byCurrent = this.levels().find((item) => item.nivel_id === progress.nivel)?.numero;
+    if (byCurrent !== undefined) {
+      return byCurrent;
+    }
+    const normalizedTitle = progress.nivel_titulo.trim().toLowerCase();
+    return this.levels().find((item) => item.titulo.trim().toLowerCase() === normalizedTitle)?.numero ?? null;
+  }
+
+  private progressForLevel(levelNumber: number): BackendProgress | null {
+    if (levelNumber === 1) {
+      const levelOneProgress = this.progress();
+      if (levelOneProgress) {
+        return levelOneProgress;
+      }
+    }
+    const levelId = this.levelDetailFor(levelNumber)?.nivel_id ??
+      this.levels().find((item) => item.numero === levelNumber)?.nivel_id;
+    return this.progresses().find(
+      (item) => (levelId && item.nivel === levelId) || this.progressLevelNumber(item) === levelNumber,
+    ) ?? null;
+  }
+
+  private unlockedLevelNumbers(): Set<number> {
+    const unlocked = new Set<number>([1]);
+    for (const lvl of [1, 2, 3, 4, 5] as const) {
+      if (unlocked.has(lvl) && this.isLevelCurrentlyCompleted(lvl)) {
+        unlocked.add(lvl + 1);
+      }
+    }
+    return unlocked;
   }
 
   private recordLevelNumber(record: BackendLevelRecord): number | null {
@@ -981,30 +1062,146 @@ export class GameApiService {
     return this.levels().find((item) => item.titulo.trim().toLowerCase() === normalizedTitle)?.numero ?? null;
   }
 
-  private prefetchUnlockedDetails(
-    levels: BackendLevel[],
-    progressList: BackendProgress[],
-    records: BackendLevelRecord[],
-  ): void {
-    const unlockedOrRecorded = new Set<number>();
-    progressList.forEach((item) => {
-      if (item.estado !== 'BLOQUEADO') {
-        const num = this.knownLevelNumbers.get(item.nivel);
-        if (num && num >= 2) unlockedOrRecorded.add(num);
-      }
-    });
-    records.forEach((record) => {
-      const num = this.recordLevelNumber(record);
-      if (num && num >= 2) unlockedOrRecorded.add(num);
-    });
-
+  private prefetchUnlockedDetails(levels: BackendLevel[]): void {
+    const unlocked = this.unlockedLevelNumbers();
     levels.forEach((item) => {
-      if (item.numero === 2 && unlockedOrRecorded.has(2) && !this.levelTwo()) {
+      if (item.numero === 2 && unlocked.has(2) && !this.levelTwo()) {
         this.loadLevelTwoData().subscribe({ error: () => undefined });
-      } else if (item.numero >= 3 && !this.burned.has(item.numero) && unlockedOrRecorded.has(item.numero)) {
+      } else if (item.numero >= 3 && !this.burned.has(item.numero) && unlocked.has(item.numero)) {
         this.loadLevelData(item.numero).subscribe({ error: () => undefined });
       }
     });
+  }
+
+  private applyLevelReset(
+    levelNumber: number,
+    resetProgress: BackendProgress | null,
+    resetAt: string,
+  ): void {
+    if (levelNumber === 1 && resetProgress) {
+      this.progress.set(resetProgress);
+    }
+
+    this.progresses.update((items) => {
+      const updated = items.map((item) => {
+        const num = this.progressLevelNumber(item);
+        if (num === levelNumber && resetProgress) {
+          return resetProgress;
+        }
+        if (num !== null && num > levelNumber) {
+          return {
+            ...item,
+            estado: 'BLOQUEADO' as const,
+            fecha_inicio: null,
+            fecha_finalizacion: null,
+            fecha_reinicio: resetAt,
+            ejercicios_completados: 0,
+          };
+        }
+        return item;
+      });
+      if (resetProgress && !updated.some((item) => item.nivel === resetProgress.nivel)) {
+        return [resetProgress, ...updated];
+      }
+      return updated;
+    });
+
+    if (this.burned.enabled) {
+      const affectedBurnedNumbers = [3, 4, 5, 6].filter((num) => num >= levelNumber);
+      const affectedExerciseIds = new Set<string>();
+      for (const num of affectedBurnedNumbers) {
+        this.burned.detail(num)?.ejercicios.forEach((ex) => affectedExerciseIds.add(ex.ejercicio_id));
+      }
+
+      const removedPending = this.burned.state.pending.filter((item) => item.level >= levelNumber);
+      if (removedPending.length) {
+        const removedSoles = removedPending.reduce((sum, item) => sum + (item.soles || 0), 0);
+        this.burned.state.soles = Math.max(0, this.burned.state.soles - removedSoles);
+        const unsyncedRewardedExercises = new Set(
+          removedPending
+            .filter((item) => item.kind === 'attempt' && item.soles > 0 && item.ejercicio)
+            .map((item) => item.ejercicio!),
+        );
+        const unsyncedRewardedLevels = new Set(
+          removedPending
+            .filter((item) => item.kind === 'finalize' && item.soles > 0)
+            .map((item) => item.level),
+        );
+        this.burned.state.rewarded = this.burned.state.rewarded.filter(
+          (id) => !unsyncedRewardedExercises.has(id),
+        );
+        this.burned.state.rewardedLevels = this.burned.state.rewardedLevels.filter(
+          (lvl) => !unsyncedRewardedLevels.has(lvl),
+        );
+        this.burned.state.pending = this.burned.state.pending.filter((item) => item.level < levelNumber);
+        this.pendingSync.set(this.burned.state.pending.length);
+      }
+
+      const removedAttemptIds = new Set(
+        this.burned.state.attempts
+          .filter((attempt) => affectedExerciseIds.has(attempt.ejercicio))
+          .map((attempt) => attempt.intento_id),
+      );
+      if (removedAttemptIds.size) {
+        this.burned.state.attempts = this.burned.state.attempts.filter(
+          (attempt) => !removedAttemptIds.has(attempt.intento_id),
+        );
+        this.attempts.update((attempts) =>
+          attempts.filter((attempt) => !removedAttemptIds.has(attempt.intento_id)),
+        );
+      }
+
+      this.burned.state.records = this.burned.state.records.filter((record) => {
+        const num = this.recordLevelNumber(record);
+        return num === null || num < levelNumber;
+      });
+
+      for (const num of affectedBurnedNumbers) {
+        const existing = this.burnedProgressOf(num);
+        if (num === levelNumber && resetProgress) {
+          this.burned.state.progresses = [
+            resetProgress,
+            ...this.burned.state.progresses.filter((item) => item.nivel !== resetProgress.nivel),
+          ];
+        } else if (existing || num === levelNumber) {
+          const base = this.burnedNewProgress(num, num === levelNumber ? 'DISPONIBLE' : 'BLOQUEADO');
+          const nextProgress: BackendProgress = {
+            ...base,
+            fecha_inicio: null,
+            fecha_finalizacion: null,
+            fecha_reinicio: resetAt,
+            ejercicios_completados: 0,
+          };
+          this.burned.state.progresses = [
+            nextProgress,
+            ...this.burned.state.progresses.filter((item) => item.nivel !== nextProgress.nivel),
+          ];
+        }
+      }
+      this.burned.save();
+      this.progresses.update((items) => this.withBurnedProgresses(items));
+    }
+
+    this.levelRecords.update((records) =>
+      records.filter((record) => {
+        const num = this.recordLevelNumber(record);
+        return num === null || num < levelNumber;
+      }),
+    );
+
+    if (levelNumber <= 1) {
+      this.questService.restartLevelOne();
+    }
+    if (levelNumber <= 2) {
+      this.questService.resetLevelTwoPassportState(false);
+    }
+    this.questService.resetLevelHubSearchState(false);
+
+    const avatar = this.avatar();
+    if (avatar) {
+      this.syncAvatarToPlayer(avatar);
+    }
+    this.syncFrontendState(levelNumber === 1);
   }
 
   private syncFrontendState(syncZone: boolean = false): void {
@@ -1053,31 +1250,13 @@ export class GameApiService {
       this.questService.syncProgressFromBackend(questStep, completedLevel, started, syncZone);
     }
 
-    const completedLevels = this.toCompletedLevels(this.levelRecords());
-    const unlockedSet = new Set<number>([1]);
-    this.progresses().forEach((item) => {
-      if (item.estado !== 'BLOQUEADO') {
-        const num = this.knownLevelNumbers.get(item.nivel) ?? this.levels().find((lvl) => lvl.nivel_id === item.nivel)?.numero;
-        if (num !== undefined) {
-          unlockedSet.add(num);
-        }
-      }
-    });
-    completedLevels.forEach((record) => {
-      unlockedSet.add(record.levelId);
-      if (record.levelId < 6) {
-        unlockedSet.add(record.levelId + 1);
-      }
-    });
-    const maxUnlocked = Math.max(...unlockedSet);
-    for (let lvl = 1; lvl <= maxUnlocked; lvl++) {
-      unlockedSet.add(lvl);
-    }
+    const unlockedLevels = this.unlockedLevelNumbers();
+    const completedLevels = this.toCompletedLevels(this.levelRecords(), unlockedLevels);
 
     this.gameService.syncBackendRecords(
-      this.toAllLevelsHistory(),
+      this.toAllLevelsHistory(unlockedLevels),
       completedLevels,
-      Array.from(unlockedSet),
+      Array.from(unlockedLevels),
     );
     const avatar = this.avatar();
     if (avatar) {
@@ -1091,9 +1270,12 @@ export class GameApiService {
     this.playerService.syncBackendAttributes(avatar.elementos);
   }
 
-  private toAllLevelsHistory(): ActivityHistoryItem[] {
+  private toAllLevelsHistory(unlockedLevels: Set<number>): ActivityHistoryItem[] {
     const levels: BackendLevelDetail[] = [];
     for (const num of [1, 2, 3, 4, 5, 6]) {
+      if (!unlockedLevels.has(num)) {
+        continue;
+      }
       const detail = this.levelDetailFor(num);
       if (detail) {
         levels.push(detail);
@@ -1105,8 +1287,10 @@ export class GameApiService {
 
   private toLevelHistory(levelDetail: BackendLevelDetail): ActivityHistoryItem[] {
     const levelNumber = levelDetail.numero;
-    const progress = this.progresses().find((item) => item.nivel === levelDetail.nivel_id) ??
-      (levelNumber === 1 ? this.progress() : null);
+    const progress = this.progressForLevel(levelNumber);
+    if (progress?.estado === 'BLOQUEADO') {
+      return [];
+    }
     const resetAt = progress?.fecha_reinicio ? Date.parse(progress.fecha_reinicio) : 0;
     const levelExerciseIds = new Set(levelDetail.ejercicios.map((exercise) => exercise.ejercicio_id));
     const currentAttempts = this.attempts().filter((attempt) =>
@@ -1228,7 +1412,10 @@ export class GameApiService {
     });
   }
 
-  private toCompletedLevels(records: BackendLevelRecord[]): CompletedLevelRecord[] {
+  private toCompletedLevels(
+    records: BackendLevelRecord[],
+    unlockedLevels: Set<number>,
+  ): CompletedLevelRecord[] {
     const grouped = new Map<number, {
       latest: BackendLevelRecord;
       solesAwarded: number;
@@ -1236,7 +1423,15 @@ export class GameApiService {
 
     records.forEach((record) => {
       const levelNumber = this.recordLevelNumber(record);
-      if (levelNumber === null) {
+      if (levelNumber === null || !unlockedLevels.has(levelNumber)) {
+        return;
+      }
+      const progress = this.progressForLevel(levelNumber);
+      if (!progress || progress.estado !== 'COMPLETADO') {
+        return;
+      }
+      const resetAt = progress.fecha_reinicio ? Date.parse(progress.fecha_reinicio) : 0;
+      if (resetAt && Date.parse(record.fecha_finalizacion) <= resetAt) {
         return;
       }
       const existing = grouped.get(levelNumber);
@@ -1258,9 +1453,7 @@ export class GameApiService {
       .sort(([a], [b]) => a - b)
       .map(([levelNumber, { latest, solesAwarded }]) => {
         const detail = this.levelDetailFor(levelNumber);
-        const progress = this.progresses().find(
-          (item) => (this.knownLevelNumbers.get(item.nivel) ?? null) === levelNumber || item.nivel === latest.nivel,
-        );
+        const progress = this.progressForLevel(levelNumber);
         const exerciseCount = detail
           ? detail.ejercicios.filter((exercise) => exercise.obligatorio).length
           : (progress?.ejercicios_totales || 4);
@@ -1299,12 +1492,28 @@ export class GameApiService {
   }
 
   private withBurnedProgresses(progresses: BackendProgress[]): BackendProgress[] {
-    const local = this.burned.state.progresses;
-    if (!local.length) {
+    if (!this.burned.enabled) {
       return progresses;
     }
-    const localLevelIds = new Set(local.map((item) => item.nivel));
-    return [...progresses.filter((item) => !localLevelIds.has(item.nivel)), ...local];
+    const local = this.burned.state.progresses;
+    const localLevelNumbers = new Set(
+      local
+        .map((item) => this.progressLevelNumber(item))
+        .filter((num): num is number => num !== null),
+    );
+    const filtered = progresses
+      .filter((item) => {
+        const num = this.progressLevelNumber(item);
+        return num === null || !localLevelNumbers.has(num);
+      })
+      .map((item) => {
+        const num = this.progressLevelNumber(item);
+        if (num !== null && this.burned.has(num)) {
+          return { ...item, nivel: this.burned.detail(num)!.nivel_id };
+        }
+        return item;
+      });
+    return [...filtered, ...local];
   }
 
   private burnedLevelNumberOf(levelId: string): number | null {
@@ -1371,15 +1580,15 @@ export class GameApiService {
 
   private burnedReset(levelNumber: number): BackendProgress {
     const base = this.burnedNewProgress(levelNumber, 'DISPONIBLE');
+    const resetAt = new Date().toISOString();
     const progress: BackendProgress = {
       ...base,
       fecha_inicio: null,
       fecha_finalizacion: null,
-      fecha_reinicio: new Date().toISOString(),
+      fecha_reinicio: resetAt,
       ejercicios_completados: 0,
     };
-    this.burnedSaveProgress(progress);
-    this.syncFrontendState();
+    this.applyLevelReset(levelNumber, progress, resetAt);
     return progress;
   }
 
@@ -1415,18 +1624,23 @@ export class GameApiService {
     attempts.filter((attempt) => attempt.completado).forEach((attempt) => {
       bestScores.set(attempt.ejercicio, Math.max(bestScores.get(attempt.ejercicio) ?? 0, Number(attempt.puntuacion)));
     });
-    const reward = previousRecord ? 0 : 100;
+    const alreadyRewarded =
+      (this.burned.state.rewardedLevels ?? []).includes(levelNumber) || Boolean(previousRecord);
+    const reward = alreadyRewarded ? 0 : 100;
     const record: BackendLevelRecord & { soles_ganados: number } = {
       registro_id: `burned-record-${levelNumber}-${Date.now()}`,
       nivel: level.nivel_id,
       nivel_titulo: level.titulo,
-      fecha_finalizacion: new Date().toISOString(),
+      fecha_finalizacion: new Date(Math.max(Date.now(), resetAt + 1)).toISOString(),
       puntaje_total: Array.from(bestScores.values()).reduce((sum, value) => sum + value, 0),
       cantidad_aciertos: new Set(attempts.filter((attempt) => attempt.es_correcto).map((attempt) => attempt.ejercicio)).size,
       cantidad_errores: attempts.filter((attempt) => !attempt.es_correcto).length,
       soles_ganados: reward,
     };
     this.burned.state.records = [record, ...this.burned.state.records];
+    if (reward > 0 && !this.burned.state.rewardedLevels.includes(levelNumber)) {
+      this.burned.state.rewardedLevels = [...this.burned.state.rewardedLevels, levelNumber];
+    }
     this.burned.state.soles += reward;
     this.enqueueSync({
       kind: 'finalize',
@@ -1440,6 +1654,7 @@ export class GameApiService {
       estado: 'COMPLETADO',
       fecha_finalizacion: record.fecha_finalizacion,
       ejercicios_completados: required.length,
+      recompensa_otorgada: true,
     });
     if (this.burned.has(levelNumber + 1)) {
       const nextProgress = this.burnedProgressOf(levelNumber + 1);
@@ -1484,11 +1699,12 @@ export class GameApiService {
       this.burned.state.rewarded = [...this.burned.state.rewarded, exerciseId];
       this.burned.state.soles += soles;
     }
+    const resetAt = progress.fecha_reinicio ? Date.parse(progress.fecha_reinicio) : 0;
     const attempt: BackendAttempt = {
       intento_id: newAttemptId(),
       ejercicio: exerciseId,
       tipo_intento: type,
-      fecha_hora: new Date().toISOString(),
+      fecha_hora: new Date(Math.max(Date.now(), resetAt + 1)).toISOString(),
       completado: result.completado,
       es_correcto: result.es_correcto,
       puntuacion: result.puntuacion,

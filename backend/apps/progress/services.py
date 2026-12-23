@@ -43,17 +43,22 @@ class ProgressService:
         return progress
 
     @staticmethod
+    def _ensure_previous_level_completed(user, level):
+        previous = Nivel.objects.filter(numero__lt=level.numero).order_by("-numero").first()
+        if previous:
+            previous_progress = ProgresoNivel.objects.filter(
+                jugador=user,
+                nivel=previous,
+            ).first()
+            if not previous_progress or previous_progress.estado != ProgresoNivel.Estado.COMPLETADO:
+                raise ValidationError("Debes completar el nivel anterior antes de iniciar este nivel.")
+
+    @staticmethod
     @transaction.atomic
     def start_level(user, level):
         progress = ProgressService.get_or_create_progress(user, level)
         progress = ProgresoNivel.objects.select_for_update().get(pk=progress.pk)
-        if progress.estado == ProgresoNivel.Estado.BLOQUEADO:
-            previous = Nivel.objects.filter(numero__lt=level.numero).order_by("-numero").first()
-            if previous:
-                previous_progress = ProgresoNivel.objects.filter(jugador=user,
-                                                                 nivel=previous).first()
-                if not previous_progress or previous_progress.estado != ProgresoNivel.Estado.COMPLETADO:
-                    raise ValidationError("Debes completar el nivel anterior antes de iniciar este nivel.")
+        ProgressService._ensure_previous_level_completed(user, level)
         if progress.estado == ProgresoNivel.Estado.COMPLETADO:
             return progress
         progress.estado = ProgresoNivel.Estado.EN_PROGRESO
@@ -335,6 +340,7 @@ class ProgressService:
         progress = ProgresoNivel.objects.select_for_update().get(pk=progress.pk)
         if progress.estado == ProgresoNivel.Estado.BLOQUEADO:
             raise ValidationError("Este nivel todavía está bloqueado.")
+        ProgressService._ensure_previous_level_completed(user, exercise.nivel)
 
         player_attempts = Intento.objects.filter(
             jugador=user,
@@ -533,6 +539,22 @@ class ProgressService:
         progress.save(
             update_fields=("estado", "fecha_inicio", "fecha_finalizacion", "fecha_reinicio")
         )
+        # Al reiniciar un nivel, los niveles posteriores vuelven a bloquearse hasta completarlo de nuevo.
+        subsequent_progresses = list(
+            ProgresoNivel.objects.select_for_update().filter(
+                jugador=user,
+                nivel__numero__gt=level.numero,
+            )
+        )
+        if subsequent_progresses:
+            ProgresoNivel.objects.filter(
+                pk__in=[item.pk for item in subsequent_progresses],
+            ).update(
+                estado=ProgresoNivel.Estado.BLOQUEADO,
+                fecha_inicio=None,
+                fecha_finalizacion=None,
+                fecha_reinicio=reset_record.fecha_reinicio,
+            )
         return reset_record, progress
 
     @staticmethod
@@ -555,6 +577,7 @@ class ProgressService:
             raise ValidationError("El nivel figura como completado, pero no tiene un registro de finalización.")
         if progress.estado == ProgresoNivel.Estado.BLOQUEADO:
             raise ValidationError("Este nivel todavía está bloqueado.")
+        ProgressService._ensure_previous_level_completed(user, level)
 
         exercise_ids = list(
             Ejercicio.objects.filter(nivel=level, obligatorio=True).values_list("pk", flat=True)

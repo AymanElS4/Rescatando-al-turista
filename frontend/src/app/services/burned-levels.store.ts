@@ -16,6 +16,8 @@ export interface BurnedState {
   records: BackendLevelRecord[];
   /** ejercicio_id cuya recompensa de soles ya se entregó (una sola vez por ejercicio). */
   rewarded: string[];
+  /** Números de nivel cuya recompensa de finalización ya se entregó (una sola vez por nivel). */
+  rewardedLevels: number[];
   /** Soles ganados localmente en los niveles 3-6 (se suman al saldo del backend). */
   soles: number;
   /** Cola de sincronización con el backend (ver burned-levels.sync.ts), en orden cronológico. */
@@ -23,7 +25,15 @@ export interface BurnedState {
 }
 
 function emptyState(): BurnedState {
-  return { progresses: [], attempts: [], records: [], rewarded: [], soles: 0, pending: [] };
+  return {
+    progresses: [],
+    attempts: [],
+    records: [],
+    rewarded: [],
+    rewardedLevels: [],
+    soles: 0,
+    pending: [],
+  };
 }
 
 /**
@@ -36,15 +46,18 @@ export class BurnedLevelsStore {
   state: BurnedState = emptyState();
 
   private readonly exerciseIndex = new Map<string, { level: number; exercise: BackendExercise; keys?: BurnedLevelKeys }>();
+  private readonly levelById = new Map<string, number>();
 
   constructor() {
     if (!this.enabled) {
       return;
     }
     for (const [levelKey, level] of Object.entries(BURNED_LEVELS)) {
+      const levelNumber = Number(levelKey);
+      this.levelById.set(level.nivel.nivel_id, levelNumber);
       for (const exercise of level.nivel.ejercicios) {
         this.exerciseIndex.set(exercise.ejercicio_id, {
-          level: Number(levelKey),
+          level: levelNumber,
           exercise,
           keys: level.claves[exercise.ejercicio_id],
         });
@@ -101,11 +114,22 @@ export class BurnedLevelsStore {
         return;
       }
       const parsed = JSON.parse(raw) as Partial<BurnedState>;
+      const records = parsed.records ?? [];
+      const fallbackRewardedLevels = Array.from(
+        new Set(
+          records
+            .map((record) => this.levelById.get(record.nivel))
+            .filter((num): num is number => num !== undefined),
+        ),
+      );
       this.state = {
         progresses: parsed.progresses ?? [],
         attempts: parsed.attempts ?? [],
-        records: parsed.records ?? [],
+        records,
         rewarded: parsed.rewarded ?? [],
+        rewardedLevels: Array.isArray(parsed.rewardedLevels)
+          ? parsed.rewardedLevels
+          : fallbackRewardedLevels,
         soles: parsed.soles ?? 0,
         pending: parsed.pending ?? [],
       };

@@ -293,6 +293,7 @@ export class AirportScene extends Phaser.Scene {
       activityPanel.setVisible(false);
       if (!this.gameApi) {
         this.questService.restartLevelOne();
+        this.gameService.resetLocalLevelProgress(1);
         this.scene.restart();
         return;
       }
@@ -832,6 +833,12 @@ export class AirportScene extends Phaser.Scene {
       this.questService.activeActivityModal.set('none');
       this.gameService.closeFeedback();
       this.scene.start('LevelSelectScene');
+      return;
+    }
+
+    if (this.questService.pendingLevelOneReplay()) {
+      this.questService.clearLevelOneReplay();
+      this.scene.restart();
       return;
     }
 

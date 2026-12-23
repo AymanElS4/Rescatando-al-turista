@@ -75,15 +75,15 @@ export class ModuleCompleteModalComponent {
   get alreadyClaimedHubSoles(): boolean {
     const level = this.hubLevel;
     if (!level) return false;
-    return this.playerService.hasLevelSolesReward(level) || this.gameApi.hasCompletedLevelRecord(level);
+    return this.playerService.hasLevelSolesReward(level) || this.gameApi.hasClaimedLevelReward(level);
   }
 
   get alreadyClaimedSoles(): boolean {
-    return this.playerService.hasLevelSolesReward(1) || this.gameApi.hasCompletedLevelRecord(1);
+    return this.playerService.hasLevelSolesReward(1) || this.gameApi.hasClaimedLevelReward(1);
   }
 
   get alreadyClaimedLevelTwoSoles(): boolean {
-    return this.playerService.hasLevelSolesReward(2) || this.gameApi.hasCompletedLevelRecord(2);
+    return this.playerService.hasLevelSolesReward(2) || this.gameApi.hasClaimedLevelReward(2);
   }
 
   public finishModule(): void {
@@ -218,6 +218,7 @@ export class ModuleCompleteModalComponent {
       next: () => {
         this.isSubmitting = false;
         this.questService.activeActivityModal.set('none');
+        this.questService.requestLevelOneReplay();
       },
       error: (error: unknown) => {
         this.isSubmitting = false;

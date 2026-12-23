@@ -79,8 +79,8 @@ export class LevelSelectScene extends Phaser.Scene {
       .setInteractive({ useHandCursor: true });
     backBtn.on('pointerdown', () => this.scene.start('MainMenuScene'));
 
-    // Estado por nivel: completado y desbloqueado (cada nivel se abre al completar el anterior,
-    // y no vuelve a bloquearse si se reinicia un nivel anterior ya completado).
+    // Estado por nivel: completado y desbloqueado (cada nivel posterior solo se abre si todos los
+    // niveles anteriores están completados; al reiniciar un nivel, los posteriores se bloquean).
     const done = new Map<LevelNumber, boolean>();
     LEVEL_BUTTONS.forEach(({ level }) => {
       done.set(level, this.isLevelComplete(level));
@@ -88,8 +88,6 @@ export class LevelSelectScene extends Phaser.Scene {
     const unlocked = computeMapUnlockState(
       LEVEL_BUTTONS.map((item) => item.level),
       (level) => done.get(level) === true,
-      (level) => this.gameApi?.hasCompletedLevelRecord(level) ?? false,
-      (level) => this.isLevelUnlockedInProgress(level),
       BURNED_LEVELS_ENABLED && BURNED_LEVELS_UNLOCK_ALL,
     );
     const hasUnlockedAfterOne = LEVEL_BUTTONS.some(({ level }) => level > 1 && unlocked.get(level) === true);
@@ -148,7 +146,7 @@ export class LevelSelectScene extends Phaser.Scene {
           syncSelection();
         });
       }
-      if (done.get(level)) {
+      if (unlocked.get(level) && done.get(level)) {
         this.add.text(x, y - height * 0.12, '✓ COMPLETADO', {
           fontFamily: 'Outfit, sans-serif',
           fontSize: '11px',
@@ -237,6 +235,7 @@ export class LevelSelectScene extends Phaser.Scene {
     if (level === 2) {
       if (!this.gameApi) {
         this.questService?.resetLevelTwoPassportState(false);
+        this.gameService?.resetLocalLevelProgress(2);
         this.scene.start('LoadingScene', { targetScene: 'LevelTwoScene' });
         return;
       }
@@ -253,6 +252,7 @@ export class LevelSelectScene extends Phaser.Scene {
     }
     if (!this.gameApi) {
       this.questService?.restartLevelOne();
+      this.gameService?.resetLocalLevelProgress(1);
       this.scene.start('LoadingScene', { targetScene: 'AirportScene' });
       return;
     }
@@ -276,37 +276,18 @@ export class LevelSelectScene extends Phaser.Scene {
   }
 
   private isLevelOneComplete(): boolean {
-    return this.gameApi?.progress()?.estado === 'COMPLETADO' ||
-      this.questService?.quest().status === 'completed';
+    if (this.gameApi && (this.gameApi.progress() || this.gameApi.progresses().length)) {
+      return this.gameApi.isLevelCurrentlyCompleted(1);
+    }
+    return this.questService?.quest().status === 'completed';
   }
 
-  /** Nivel completado según el progreso del backend (el nivel 1 también mira el estado local). */
+  /** Nivel completado según el progreso actual (el nivel 1 también mira el estado local si no hay API). */
   private isLevelComplete(level: LevelNumber): boolean {
     if (level === 1) {
       return this.isLevelOneComplete();
     }
-    const levelId = this.levelIdFor(level);
-    if (!levelId) {
-      return false;
-    }
-    return this.gameApi?.progresses().some(
-      (item) => item.nivel === levelId && item.estado === 'COMPLETADO',
-    ) ?? false;
-  }
-
-  private isLevelUnlockedInProgress(level: LevelNumber): boolean {
-    const levelId = this.levelIdFor(level);
-    if (!levelId) {
-      return false;
-    }
-    return this.gameApi?.progresses().some(
-      (item) => item.nivel === levelId && item.estado !== 'BLOQUEADO',
-    ) ?? false;
-  }
-
-  private levelIdFor(level: LevelNumber): string | undefined {
-    return (level === 2 ? this.gameApi?.levelTwo() : this.gameApi?.levelData(level))?.nivel_id ??
-      this.gameApi?.levels().find((item) => item.numero === level)?.nivel_id;
+    return this.gameApi?.isLevelCurrentlyCompleted(level) ?? false;
   }
 
   private startLevelTwo(
@@ -372,6 +353,7 @@ export class LevelSelectScene extends Phaser.Scene {
   private replayHubLevel(level: LevelHubLevel): void {
     const targetScene = LEVEL_HUB_SCENE_CONFIGS[level].sceneKey;
     if (!this.gameApi) {
+      this.gameService?.resetLocalLevelProgress(level);
       this.scene.start('LoadingScene', { targetScene });
       return;
     }

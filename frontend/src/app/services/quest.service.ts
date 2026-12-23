@@ -115,6 +115,7 @@ export class QuestService {
   public activeDialogueNodeId = signal<string | null>(null);
   public activeLevelTwoDialogue = signal<LevelTwoOverlayDialogue | null>(null);
   public pendingLevelSelectReturn = signal<boolean>(false);
+  public pendingLevelOneReplay = signal<boolean>(false);
   public pendingLevelTwoSelectReturn = signal<boolean>(false);
   public pendingLevelTwoReplay = signal<boolean>(false);
 
@@ -174,6 +175,14 @@ export class QuestService {
     this.pendingLevelSelectReturn.set(false);
   }
 
+  public requestLevelOneReplay(): void {
+    this.pendingLevelOneReplay.set(true);
+  }
+
+  public clearLevelOneReplay(): void {
+    this.pendingLevelOneReplay.set(false);
+  }
+
   public requestLevelTwoSelectReturn(): void {
     this.pendingLevelTwoSelectReturn.set(true);
   }
@@ -227,6 +236,7 @@ export class QuestService {
     this.activeDialogueNpcId.set(null);
     this.activeDialogueNodeId.set(null);
     this.pendingLevelSelectReturn.set(false);
+    this.pendingLevelOneReplay.set(false);
     this.airportZone.set('interior');
     this.cameraShot.set('general');
     this.pendingWalkToTaxi.set(false);

@@ -1,3 +1,4 @@
+from django.db.models import Exists, OuterRef, Q
 from rest_framework import generics, permissions, status
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
@@ -39,9 +40,31 @@ class MyLevelRecordsView(generics.ListAPIView):
     permission_classes = (permissions.IsAuthenticated,)
 
     def get_queryset(self):
-        return RegistroNivel.objects.filter(jugador=self.request.user).select_related(
-            "nivel"
-        ).order_by("-fecha_finalizacion", "-registro_id")
+        # Solo devuelve registros de niveles actualmente completados, no invalidados por un reinicio
+        # y sin niveles previos pendientes por completar.
+        active_progress = ProgresoNivel.objects.filter(
+            jugador=self.request.user,
+            nivel=OuterRef("nivel"),
+            estado=ProgresoNivel.Estado.COMPLETADO,
+        ).filter(
+            Q(fecha_reinicio__isnull=True)
+            | Q(fecha_reinicio__lt=OuterRef("fecha_finalizacion"))
+        )
+        completed_previous_progress = ProgresoNivel.objects.filter(
+            jugador=self.request.user,
+            nivel=OuterRef("pk"),
+            estado=ProgresoNivel.Estado.COMPLETADO,
+        )
+        incomplete_previous = Nivel.objects.filter(
+            numero__lt=OuterRef("nivel__numero"),
+        ).filter(~Exists(completed_previous_progress))
+        return (
+            RegistroNivel.objects.filter(jugador=self.request.user)
+            .filter(Exists(active_progress))
+            .filter(~Exists(incomplete_previous))
+            .select_related("nivel")
+            .order_by("-fecha_finalizacion", "-registro_id")
+        )
 
 
 class MyProgressResetHistoryView(generics.ListAPIView):

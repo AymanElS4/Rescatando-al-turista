@@ -8,6 +8,7 @@ import {
   ModuleInfo,
 } from '../models/game.models';
 import { MODULES_DATA } from '../data/modules.data';
+import { BURNED_STORAGE_KEY } from '../data/burned-levels.config';
 import { AudioSynthesisService } from './audio.service';
 
 export interface FeedbackModalState {
@@ -256,6 +257,14 @@ export class GameService {
     this.feedbackModal.set(null);
   }
 
+  public resetLocalLevelProgress(levelId: number): void {
+    this.history.update((items) => items.filter((item) => (item.levelId ?? 1) < levelId));
+    this.completedLevels.update((items) => items.filter((item) => item.levelId < levelId));
+    this.modules.update((mods) =>
+      mods.map((m) => (m.id > levelId ? { ...m, isUnlocked: false } : m)),
+    );
+  }
+
   public resetAllProgress(): void {
     try {
       localStorage.removeItem('rpg_modules');
@@ -264,6 +273,7 @@ export class GameService {
       localStorage.removeItem('rpg_history');
       localStorage.removeItem('rpg_completed_levels');
       localStorage.removeItem('rpg_avatar_customized');
+      localStorage.removeItem(BURNED_STORAGE_KEY);
     } catch {}
     this.modules.set(MODULES_DATA);
     this.history.set([]);
