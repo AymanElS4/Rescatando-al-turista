@@ -396,7 +396,7 @@ export class AirportScene extends Phaser.Scene {
     });
     const promptText = this.add.text(0, 0, '💬 [E] Hablar', {
       fontFamily: 'Outfit, sans-serif',
-      fontSize: '12px',
+      fontSize: '16px',
       color: '#ffffff',
       fontStyle: 'bold'
     }).setOrigin(0.5, 0.5);
