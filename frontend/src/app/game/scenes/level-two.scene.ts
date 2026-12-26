@@ -253,7 +253,7 @@ export class LevelTwoScene extends Phaser.Scene {
     promptBackground.strokeRoundedRect(-67, -19, 134, 38, 13);
     const promptLabel = this.add.text(0, 0, 'E  Hablar', {
       fontFamily: 'Outfit, sans-serif',
-      fontSize: '15px',
+      fontSize: '16px',
       fontStyle: 'bold',
       color: '#9a3412',
     }).setOrigin(0.5);
@@ -285,7 +285,7 @@ export class LevelTwoScene extends Phaser.Scene {
     });
     const passportPromptText = this.add.text(0, 0, '🛂 [R] Seleccionar', {
       fontFamily: 'Outfit, sans-serif',
-      fontSize: '12px',
+      fontSize: '16px',
       fontStyle: 'bold',
       color: '#ffffff',
     }).setOrigin(0.5);

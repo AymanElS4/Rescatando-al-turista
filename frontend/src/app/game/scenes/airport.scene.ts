@@ -420,7 +420,7 @@ export class AirportScene extends Phaser.Scene {
     });
     const bagPromptText = this.add.text(0, 0, '🎒 [R] Seleccionar', {
       fontFamily: 'Outfit, sans-serif',
-      fontSize: '12px',
+      fontSize: '16px',
       color: '#ffffff',
       fontStyle: 'bold'
     }).setOrigin(0.5, 0.5);
@@ -622,7 +622,7 @@ export class AirportScene extends Phaser.Scene {
       padding: { left: 5, right: 5, top: 2, bottom: 2 }
     }).setOrigin(0.5, 0.5);
 
-    const indicator = this.add.text(0, -50, '❓', { fontSize: '14px' }).setOrigin(0.5, 0.5);
+    const indicator = this.add.text(0, -50, '❓', { fontSize: '16px' }).setOrigin(0.5, 0.5);
     this.tweens.add({
       targets: indicator,
       y: -56,
